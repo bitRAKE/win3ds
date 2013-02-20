@@ -171,7 +171,35 @@ bump_triangle_z:
        cdq
        idiv    ebx
        push    eax
-if Ext>=SSE
+if Ext>=SSE2
+       sub	 esp,16
+       cvtsi2ss  xmm3,ebx
+       cvtsi2ss  xmm4,[i255d]
+       rcpss	 xmm3,xmm3
+       mulss	 xmm3,xmm4
+       shufps	 xmm3,xmm3,0
+
+       movd	 xmm7,[.b_x1]
+       pxor	 xmm4,xmm4
+       movd	 xmm6,[.e_x1]
+       punpcklwd xmm7,xmm4
+       punpcklwd xmm6,xmm4
+       punpcklqdq xmm7,xmm6
+
+       movd	 xmm6,[.b_x2]
+       movd	 xmm5,[.e_x2]
+       punpcklwd xmm6,xmm4
+       punpcklwd xmm5,xmm4
+       punpcklqdq xmm6,xmm5
+
+       psubd	 xmm6,xmm7
+       cvtdq2ps  xmm6,xmm6
+       mulps	 xmm6,xmm3
+       shufps	 xmm6,xmm6,00011011b
+       cvtps2dq  xmm6,xmm6
+       movups	 .dey12,xmm6
+
+else if Ext=SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
@@ -286,7 +314,35 @@ end if
   ;    mov    .dz13,eax
        push    eax
 
-if Ext>=SSE
+if Ext>=SSE2
+       sub	 esp,16
+       cvtsi2ss  xmm3,ebx
+       cvtsi2ss  xmm4,[i255d]
+       rcpss	 xmm3,xmm3
+       mulss	 xmm3,xmm4
+       shufps	 xmm3,xmm3,0
+
+       movd	 xmm7,[.b_x1]
+       pxor	 xmm4,xmm4
+       movd	 xmm6,[.e_x1]
+       punpcklwd xmm7,xmm4
+       punpcklwd xmm6,xmm4
+       punpcklqdq xmm7,xmm6
+
+       movd	 xmm6,[.b_x3]
+       movd	 xmm5,[.e_x3]
+       punpcklwd xmm6,xmm4
+       punpcklwd xmm5,xmm4
+       punpcklqdq xmm6,xmm5
+
+       psubd	 xmm6,xmm7
+       cvtdq2ps  xmm6,xmm6
+       mulps	 xmm6,xmm3
+       shufps	 xmm6,xmm6,00011011b
+       cvtps2dq  xmm6,xmm6
+       movups	 .dey13,xmm6
+
+else if Ext=SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
@@ -400,7 +456,35 @@ end if
       ; mov     .dz23,eax
        push    eax
       ;  sub     esp,40
-if Ext>=SSE
+ if Ext>=SSE2
+       sub	 esp,16
+       cvtsi2ss  xmm3,ebx
+       cvtsi2ss  xmm4,[i255d]
+       rcpss	 xmm3,xmm3
+       mulss	 xmm3,xmm4
+       shufps	 xmm3,xmm3,0
+
+       movd	 xmm7,[.b_x2]
+       pxor	 xmm4,xmm4
+       movd	 xmm6,[.e_x2]
+       punpcklwd xmm7,xmm4
+       punpcklwd xmm6,xmm4
+       punpcklqdq xmm7,xmm6
+
+       movd	 xmm6,[.b_x3]
+       movd	 xmm5,[.e_x3]
+       punpcklwd xmm6,xmm4
+       punpcklwd xmm5,xmm4
+       punpcklqdq xmm6,xmm5
+
+       psubd	 xmm6,xmm7
+       cvtdq2ps  xmm6,xmm6
+       mulps	 xmm6,xmm3
+       shufps	 xmm6,xmm6,00011011b
+       cvtps2dq  xmm6,xmm6
+       movups	 .dey23,xmm6
+
+else if Ext=SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
@@ -837,7 +921,24 @@ end if
 	mov	ebx,.x2
 	sub	ebx,.x1
 
-if  Ext >= SSE
+if  Ext >= SSE2
+
+       sub	 esp,16
+       cvtsi2ss  xmm3,ebx	     ;rcps
+       shufps	 xmm3,xmm3,0
+
+       movups	 xmm0,.bx1
+       movups	 xmm1,.bx2
+       psubd	 xmm1,xmm0
+       cvtdq2ps  xmm1,xmm1
+
+       divps	 xmm1,xmm3
+
+       shufps	 xmm1,xmm1,00011011b ;10110001b
+       cvtps2dq  xmm1,xmm1
+       movups	 .dey,xmm1
+
+else if  Ext = SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps

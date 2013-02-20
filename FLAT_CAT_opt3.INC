@@ -341,8 +341,8 @@ flat_line_z:
      mov	[.czI],ebx
      movd	xmm1,edx
      shufps	xmm1,xmm1,0
-     paddd	xmm1,xmm1
-     paddd	xmm1,xmm1
+     pslld	xmm1,2
+
 
      add	ebx,edx
      mov	[.czII],ebx
@@ -373,10 +373,24 @@ flat_line_z:
      pmovmskb	eax,xmm3	  ; check cause if all bits are zeroed
      or 	eax,eax
      jz 	@f
+if Ext <= SSE2
      maskmovdqu xmm0,xmm3	  ; draw color
      xchg	esi,edi
      maskmovdqu xmm2,xmm3	  ; actulaize z buffer
      xchg	esi,edi
+else		  ;  sse4.1
+     movaps	xmm7,xmm0
+     movaps	xmm0,xmm3	  ; xmm0 - mask
+     movups	xmm6,[edi]
+     pblendvb	xmm6,xmm7	  ; draw color
+     movups	[edi],xmm6
+     movups	xmm5,[esi]
+     pblendvb	xmm5,xmm2	  ; actulaize z buffer
+     movups	[esi],xmm5
+     movaps	xmm0,xmm7
+end if
+
+
    @@:
      add	edi,16
      add	esi,16

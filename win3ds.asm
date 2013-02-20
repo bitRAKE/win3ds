@@ -1,8 +1,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds - demonstration of several graphics
-;;          effect without openGL using.
+;; program: Win3ds01 - demonstration of several graphics
+;;          effect.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
@@ -11,11 +11,13 @@
 ;;          beetwen displaying models: flat, smooth
 ;;          shading, spherical environment, texture,
 ;;          bump, smooth + texture, two texture and bump
-;;          + texture mapping pararell; TAB - generate
-;;          three unlinear lights (Phong illumination);
-;;          +/- keys - zoom in/out; ESC - exit.
+;;          + texture mapping pararell, edges only;
+;;          TAB - generate three unlinear lights (Phong
+;;          illumination); +/- keys - zoom in/out;
+;;          ESC - exit.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Progaram needs SSE2 extension.
+;; Progaram needs SSE2 or SSE4.1 extension.
+
 format PE GUI 4.0
 entry start
 
@@ -32,10 +34,11 @@ TEX_SHIFT = 9
 TRIANGLES_COUNT equ 4
 POINTS_COUNT equ 4
 ROUND equ 8
-NON  = 0
-MMX  = 1
-SSE  = 2
+NON  = 0  ; --\
+MMX  = 1  ;    > this definitions are only for upside down
+SSE  = 2  ; --/  compatible reasons
 SSE2 = 3
+SSE4.1 = 5
 Ext  = SSE2
 
 
@@ -151,10 +154,10 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     jmp .finish
   .vescape_or_set_shading:
     cmp [wparam],VK_SPACE
-    jne @f				    ; possible shading models
-    inc [draw_flag]			    ; - gouraud (smooth)
-    cmp [draw_flag],8			    ; - flat
-    jne  @f				    ; - flat optimized on sse2 with float Zbuffer
+    jne @f
+    inc [draw_flag]
+    cmp [draw_flag],9
+    jne  @f
     mov [draw_flag],0
   @@:
     cmp   [wparam],VK_TAB
@@ -378,8 +381,8 @@ local .counter dd ?
     cmp   [draw_flag],2
     je	  .env_mapping
 ;    je    .flat_draw_float
-;    cmp   [draw_flag],3
-;    je    .env_mapping
+;    cmp   [draw_flag],8
+;    je    .flat_draw_float
     cmp   [draw_flag],3
     je	  .bump_mapping
     cmp   [draw_flag],4
@@ -390,6 +393,8 @@ local .counter dd ?
     je	  .two_tex
     cmp   [draw_flag],5
     je	  .grd_tex
+    cmp   [draw_flag],8
+    je	  .grd_line
 
 
      .grd_draw: 	       ;****Gouraud shading****
@@ -502,6 +507,73 @@ end if
     mov   edi,buffer
     call  gouraud_triangle_z
     jmp   .end_draw
+
+  .grd_line:		    ;****Gouraud line****
+	fninit
+
+
+	mov	esi,third_p_index
+	mov	ecx,3
+      .again_grd_line_param:
+	mov	eax,[esi]
+	add	eax,points_normals_rotated
+	fld	dword[eax]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	[.x_temp_var]	 ; x temp variables
+	fld	dword[eax+4]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	[.y_temp_var]
+
+	mov	eax,[.y_temp_var]
+	shl	eax,TEX_SHIFT
+	add	eax,[.x_temp_var]
+	lea	eax,[4*eax+color_map]
+	mov	eax,dword[eax]
+	mov	[ecx*4+col1-4],eax
+
+	sub	 esi,4
+	dec	 ecx			; decode all 3 edges
+	jnz	 .again_grd_line_param
+
+
+	mov	edi,buffer
+	mov	esi,Zbuffer
+
+	mov	eax,[col1]
+	movzx	bx,al
+	push	bx		  ; b
+	movzx	bx,ah
+	push	bx
+	rol	eax,16
+	xor	ah,ah
+	push	ax
+	push	word[zz1]
+
+	mov	eax,[.xy1]
+	ror	eax,16
+	push	eax
+
+	mov	eax,[col2]
+	movzx	bx,al
+	push	bx		  ; b
+	movzx	bx,ah
+	push	bx
+	rol	eax,16
+	xor	ah,ah
+	push	ax
+	push	[zz2]
+
+	mov	 eax,[.xy2]
+	ror	 eax,16
+	push	 eax
+
+	call	smooth_line	; draw only one edge
+
+    jmp   .end_draw
+
+
 
 
     .grd_tex:
@@ -665,6 +737,7 @@ end if
 	mov	edx,Zbuffer
   ;      mov     edx,[Zbuffer_ptr]
 	call	tex_triangle_z
+
 	jmp	.end_draw
 
 if 0
@@ -1261,12 +1334,13 @@ include 'bump_cat.inc'
 include 'bump_tex.inc'
 include 'two_tex.inc'
 include 'grd_tex.inc'
+include 'grd_line.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 section '.data' data readable writeable
-    _class TCHAR     'Win3ds',0
-    _title TCHAR     'Ave Cruce Salus Mea.',0
+    _class TCHAR     'grtest',0
+    _title TCHAR     'Ave Cruce Salus Mea',0
     _error TCHAR     'Startup failed.',0
     _tsc_title TCHAR 'Clocks number',0
     SourceFile:
@@ -1302,7 +1376,7 @@ section '.data' data readable writeable
     correct_tex dw  255
 
 
-    scale	dd 10.0
+    scale	dd 3.0
     scale_plus	dd 1.2
     scale_minus dd 0.8
     xxadd      dw XRES/2
@@ -1354,6 +1428,8 @@ section '.data' data readable writeable
  align 16
     mask_blend:
        dd -1,-1,-1,-1
+    tex_cutter:
+       dd TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE, TEXTURE_SIZE
     blur_sub:
        dd 0x01010101, 0x01010101, 0x01010101, 0x01010101
  align 16
@@ -1368,6 +1444,10 @@ align 16
        dd 1.0
        dd 2.0
        dd 3.0
+align 16
+mask_line:
+	   dq 0xffffffff00ffffff
+	   dq 0xffffffffffffffff
     msg  MSG
     rect RECT
 
@@ -1402,6 +1482,10 @@ align 16
     points_normals_rotated:
        rb 100000
 
+    col1:
+		   dd ?
+    col2	   dd ?
+    col3	   dd ?
     first_p_index:
 		   dd ?
     second_p_index dd ?

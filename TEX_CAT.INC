@@ -429,22 +429,41 @@ textured_line_z:
   .dz	   equ dword [ebp-12]
   .cz	   equ dword [ebp-16]
   .c_tex_x equ dword [ebp-20]  ; current tex x
-;  .tex_dyIV  equ dword [ebp-24]
-;  .tex_dyIII equ dword [ebp-28]
-;  .tex_dyII  equ dword [ebp-32]
-;  .tex_dyI   equ dword [ebp-36]
-;  .tex_dxIV  equ dword [ebp-40]
-;  .tex_dxIII equ dword [ebp-44]
-;  .tex_dxII  equ dword [ebp-48]
-;  .tex_dxI   equ dword [ebp-52]
-;  .dzIV      equ dword [ebp-56]
-;  .dzIII     equ dword [ebp-60]
-;  .dzII      equ dword [ebp-64]
-;  .dzI       equ dword [ebp-68]
-  .m_sft1 equ ebp-24
-  .m_sft2 equ ebp-28
-;  .c_tex_xM equ ebp+14
-  .tex_dxM  equ ebp-8
+  .c_tex_y equ dword [ebp-24]
+  .rest    equ ebp-28
+
+  .tex_dyI    equ dword ebx	    ;      sse_repository
+  .tex_dyII   equ dword ebx+4	    ;      sse_repository
+  .tex_dyIII  equ dword ebx+8	    ;      sse_repository
+  .tex_dyIV   equ dword ebx+12	    ;      sse_repository
+  .tex_dxI    equ dword ebx+16	    ;      sse_repository
+  .tex_dxII   equ dword ebx+20	    ;      sse_repository
+  .tex_dxIII  equ dword ebx+24	    ;      sse_repository
+  .tex_dxIV   equ dword ebx+28	    ;      sse_repository
+  .dzI	      equ dword ebx+32	    ;      sse_repository
+  .dzII       equ dword ebx+36	    ;      sse_repository
+  .dzIII      equ dword ebx+40	    ;      sse_repository
+  .dzIV       equ dword ebx+44	    ;      sse_repository
+  .cyI	      equ dword ebx+48	    ;      sse_repository
+  .cyII       equ dword ebx+52	    ;      sse_repository
+  .cyIII      equ dword ebx+56	    ;      sse_repository
+  .cyIV       equ dword ebx+60	    ;      sse_repository
+  .cxI	      equ dword ebx+64	    ;      sse_repository
+  .cxII       equ dword ebx+68	    ;      sse_repository
+  .cxIII      equ dword ebx+72	    ;      sse_repository
+  .cxIV       equ dword ebx+76	    ;      sse_repository
+  .czI	      equ dword ebx+80	    ;      sse_repository
+  .czII       equ dword ebx+84	    ;      sse_repository
+  .czIII      equ dword ebx+88	    ;      sse_repository
+  .czIV       equ dword ebx+92	    ;      sse_repository
+  .tex_ptrI   equ dword ebx+96	    ;      sse_repository
+  .tex_ptrII  equ dword ebx+100     ;      sse_repository
+  .tex_ptrIII equ dword ebx+104     ;      sse_repository
+  .tex_ptrIV  equ dword ebx+108     ;      sse_repository
+  .colI       equ dword ebx+112     ;      sse_repository
+  .colII      equ dword ebx+116     ;      sse_repository
+  .colIII     equ dword ebx+120     ;      sse_repository
+  .colIV      equ dword ebx+124     ;      sse_repository
 
 	mov	ebp,esp
 
@@ -535,71 +554,190 @@ textured_line_z:
 
 	mov	cx,.x2
 	sub	cx,.x1
+	jz	.tl_quit
 	movzx	ecx,cx
 
 	mov	eax,dword[.tex_x1]
-	mov	ebx,dword[.tex_y1]
+   ;     mov     ebx,dword[.tex_y1]
 	push	.z1	      ; .cz
-	push	eax	      ;.c_tex_x
- ;       sub     esp,100
+	push	eax	      ; .c_tex_x
+	push	dword[.tex_y1]
+	sub	esp,100
+
+	mov	 esi,.z_ptr
+
+	mov	  word [.rest],0
+	shr	  ecx,1
+	jnc	  @f
+	add	  word [.rest],1
+    @@:
+	shr	  ecx,1
+	jnc	  @f
+	add	  word	[.rest],2
+    @@:
+	cmp	  ecx,0
+	jz	  .draw_last1
 
  ;       movd    xmm0,.dz
  ;       shufps  xmm0,xmm0
 
+	 mov	  ebx,sse_repository
+	 movd	  xmm1,eax
+	 shufps   xmm1,xmm1,0
+	 movd	  xmm0,.tex_dx
+	 shufps   xmm0,xmm0,0
+	 movaps   xmm7,xmm0		   ; xmm7 -> dx
+	 cvtdq2ps xmm0,xmm0
+	 mulps	  xmm0,[muler0123]
+	 cvtps2dq xmm0,xmm0
+	 paddd	  xmm1,xmm0
+	 movaps   [.cxI],xmm1
+	 pslld	  xmm7,2
+	 movaps   [.tex_dxI],xmm7
 
-	mov	edx,.z_ptr
+	 movd	  xmm1,dword[.tex_y1]
+	 shufps   xmm1,xmm1,0
+	 movd	  xmm0,.tex_dy
+	 shufps   xmm0,xmm0,0
+	 movaps   xmm7,xmm0		   ; xmm7 -> dy
+	 cvtdq2ps xmm0,xmm0
+	 mulps	  xmm0,[muler0123]
+	 cvtps2dq xmm0,xmm0
+	 paddd	  xmm1,xmm0
+	 movaps   [.cyI],xmm1
+	 pslld	  xmm7,2
+	 movaps   [.tex_dyI],xmm7
+
+	 movd	  xmm7,.tex_ptr
+	 shufps   xmm7,xmm7,0
+	 movaps   [.tex_ptrI],xmm7
+
+	 movd	  xmm1,.z1
+	 shufps   xmm1,xmm1,0
+	 movd	  xmm0,.dz
+	 shufps   xmm0,xmm0,0
+	 movaps   xmm7,xmm0		   ; xmm7 -> dz
+	 cvtdq2ps xmm0,xmm0
+	 mulps	  xmm0,[muler0123]
+	 cvtps2dq xmm0,xmm0
+	 paddd	  xmm1,xmm0
+	 movaps   [.czI],xmm1	       ; xmm1 -> cz
+	 pslld	  xmm7,2
+	 movaps   [.dzI],xmm7
+
+	 movaps   xmm7,[.cyI]
+	 movaps   xmm6,[.cxI]
+	 movaps   xmm5,[tex_cutter]
+	 movaps   xmm4,[.tex_ptrI]
 
      .tl_loop:
 
-;if Ext >= MMX
-;        cmp     ebx,[edx]                       ;  ebx - current z
-;        jge     @f
-;        movq    mm2,mm0
-;        psrad   mm2,ROUND
-;        movq    mm3,mm2
-;        psrlq   mm2,32-TEX_SHIFT
-;        paddd   mm3,mm2
-;        movd    esi,mm3
-;        mov     dword[edx],ebx    ; renew z buffer
-;else
-							;  eax - temp
-	mov	eax,.cz 			;  ebx - cur tex y shl ROUND
-	cmp	eax,[edx]			;  ecx - l.lenght
-	jge	@f	   ; ebx - cur tex_y ;  edx - temp
-	mov	esi,ebx 		;  edi - scr buff
-	sar	esi,ROUND		;  esi - tex_ptr temp
-	shl	esi,TEX_SHIFT		;  .z_ptr - cur pointer to z buff
-	mov	eax,.c_tex_x		;  .cz - cur z coord shl CATMULL_SHIFT
+	 movups     xmm0,[esi]
+	 pcmpgtd    xmm0,xmm1	      ; packed compare Z buffer
+	 pmovmskb   eax,xmm0	      ; check cause if all bits are zeroed
+	 or	    eax,eax	      ; xmm0 -> mask
+	 jz	    @f
+
+	 movaps     xmm2,xmm7 ;[.cyI]
+	 psrad	    xmm2,ROUND
+	 pslld	    xmm2,TEX_SHIFT
+	 movaps     xmm3,xmm6 ;[.cxI]
+	 psrad	    xmm3,ROUND
+	 paddd	    xmm2,xmm3
+	 pand	    xmm2,xmm5 ;[tex_cutter]
+	 pslld	    xmm2,2
+	 paddd	    xmm2,xmm4 ;[.tex_ptrI]
+if Ext <= SSE2
+	 xchg	    esi,edi
+	 maskmovdqu xmm1,xmm0	      ; actulize z buffer
+	 xchg	    esi,edi
+	 movd	    eax,xmm2
+	 mov	    eax,[eax]
+	 mov	    [.colI],eax
+	 psrldq     xmm2,4
+	 movd	    eax,xmm2
+	 mov	    eax,[eax]
+	 mov	    [.colII],eax
+	 psrldq     xmm2,4
+	 movd	    eax,xmm2
+	 mov	    eax,[eax]
+	 mov	    [.colIII],eax
+	 psrldq     xmm2,4
+	 movd	    eax,xmm2
+	 mov	    eax,[eax]
+	 mov	    [.colIV],eax
+	 movaps     xmm2,[.colI]
+	 maskmovdqu xmm2,xmm0	      ; put conditionally 4 pixels
+else
+       movaps	  [.cyI],xmm7
+       movd	  eax,xmm2
+       pinsrd	  xmm7,[eax],0 ; insert double word into first position
+       psrldq	  xmm2,4
+       movd	  eax,xmm2
+       pinsrd	  xmm7,[eax],1 ; insert double word into second position
+       psrldq	  xmm2,4
+       movd	  eax,xmm2
+       pinsrd	  xmm7,[eax],2 ; insert double word into 3th position
+       psrldq	  xmm2,4
+       movd	  eax,xmm2
+       pinsrd	  xmm7,[eax],3 ; insert double word into 4th position
+       movaps	  [.cxI],xmm6
+       movups	  xmm6,[edi]
+       pblendvb   xmm6,xmm7	    ; draw color
+       movaps	  xmm7,[.cyI]
+       movups	  [edi],xmm6
+       movups	  xmm6,[esi]
+       pblendvb   xmm6,xmm1	    ; actualize z buffer
+       movups	  [esi],xmm6
+       movaps	  xmm6,[.cxI]
+end if
+    @@:
+	 add	    edi,16
+	 add	    esi,16
+	 paddd	    xmm6,[.tex_dxI]
+	 paddd	    xmm7,[.tex_dyI]
+	 paddd	    xmm1,[.dzI]
+
+	 dec	    ecx
+	 jnz	    .tl_loop
+
+   .draw_last:
+	movd	.cz,xmm1
+	movd	.c_tex_x,xmm6
+	movd	.c_tex_y,xmm7
+
+   .draw_last1:
+	movzx	ecx,word[.rest]
+	jecxz	.tl_quit
+	mov	edx,.cz
+    .ddraw:
+	cmp	[esi],edx
+	jle	@f
+	mov	[esi],edx  ;renew z buffer
+	mov	ebx,.c_tex_x
+	sar	ebx,ROUND
+	mov	eax,.c_tex_y
 	sar	eax,ROUND
-	add	esi,eax
-	mov	eax,.cz
-	mov	dword[edx],eax	  ; renew z buffer
-;end if
-	and	esi,TEXTURE_SIZE
-      ;  lea     esi,[esi*3]
-	shl	esi,2
-	add	esi,.tex_ptr
-	movsd
-	jmp	.no_skip
+	shl	eax,TEX_SHIFT
+	add	eax,ebx
+	shl	eax,2
+	add	eax,.tex_ptr
+	mov	eax,[eax]
+	mov	[edi],eax
+
       @@:
+	add	esi,4
 	add	edi,4
-     .no_skip:
-	add	edx,4
-;if Ext >= MMX
-;        add     ebx,eax
-;        paddd   mm0,mm1
-;else
-	mov	eax,.dz
-	add	.cz,eax
+	add	edx,.dz
 	mov	eax,.tex_dx
 	add	.c_tex_x,eax
-	add	ebx,.tex_dy
-;end if
-	loop	.tl_loop
- .tl_quit:
+	mov	eax,.tex_dy
+	add	.c_tex_y,eax
+	loop	.ddraw
+
+   .tl_quit:
 
 	mov	esp,ebp
 
 ret 30+8
-.muler:
-  dd 1,2,3,4
+

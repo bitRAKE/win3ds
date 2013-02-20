@@ -732,7 +732,7 @@ gouraud_line_z:
     @@:
 	 shr	    ecx,1
 	 jnc	    @f
-	 add	    word  [.rest],2
+	 add	    word [.rest],2
     @@:
 	 or	    ecx,ecx
 	 jz	    .draw_last
@@ -742,11 +742,8 @@ gouraud_line_z:
 	 movups     xmm3,[esi]	      ; esi -> pointer to z buffer
 	 pcmpgtd    xmm3,xmm4	      ; packed compare Z buffer
 	 pmovmskb   eax,xmm3	      ; check cause if all bits are zeroed
-	 or	    eax,eax
+	 or	    eax,eax	      ; xmm3 -> mask
 	 jz	    @f
-	 xchg	    esi,edi	      ; xmm3 -> mask
-	 maskmovdqu xmm4,xmm3	      ; actulize z buffer
-	 xchg	    esi,edi
 
 	 movaps     xmm5,xmm0;[.cbI]
 	 psrld	    xmm5,ROUND
@@ -764,8 +761,25 @@ gouraud_line_z:
 	 punpcklbw  xmm5,[mask_blend]
 	 punpcklbw  xmm7,xmm6
 	 punpcklwd  xmm7,xmm5
+if Ext <= SSE2
 	 maskmovdqu xmm7,xmm3	    ; draw in screen buffer
+	 xchg	    esi,edi
+	 maskmovdqu xmm4,xmm3	      ; actulize z buffer
+	 xchg	    esi,edi
 
+else
+     movaps	xmm5,xmm0
+  ;   movaps     [.cbI].xmm0
+     movaps	xmm0,xmm3	  ; xmm0 - mask
+     movups	xmm6,[edi]
+     pblendvb	xmm6,xmm7	  ; draw color
+     movups	[edi],xmm6
+     movups	xmm6,[esi]
+     pblendvb	xmm6,xmm4	  ; actulaize z buffer
+     movups	[esi],xmm6
+     movaps	xmm0,xmm5
+  ;  movaps     xmm0,[.cbI]
+end if
       @@:
 	add	edi,16
 	add	esi,16
@@ -787,24 +801,23 @@ gouraud_line_z:
     .draw_last:
       movzx	 ecx,word[.rest]
       jecxz	 .gl_quit
-      psrldq	 xmm4,12
 
-      movd	 ebx,xmm4  ; ebx -> cur z
-      movaps	 [.cbI],xmm0
-      movaps	 [.cgI],xmm1
-      movaps	 [.crI],xmm2
+      movd	ebx,xmm4  ; ebx -> cur z
+      movd	.cb,xmm0
+      movd	.cg,xmm1
+      movd	.cr,xmm2
     .ddraw_last:
      cmp	ebx,dword[esi]
      jge	@f
      mov	dword[esi],ebx
 
-     mov	eax,[.crIV]
+     mov	eax,.cr
      shr	eax,ROUND
      stosb
-     mov	eax,[.cgIV]
+     mov	eax,.cg
      shr	eax,ROUND
      stosb
-     mov	eax,[.cbIV]
+     mov	eax,.cb
      shr	eax,ROUND
      stosb
      mov	al,0xff
@@ -816,11 +829,11 @@ gouraud_line_z:
      add	esi,4
      add	ebx,.dz
      mov	eax,.dc_r
-     add	[.crIV],eax
+     add	.cr,eax
      mov	eax,.dc_g
-     add	[.cgIV],eax
+     add	.cg,eax
      mov	eax,.dc_b
-     add	[.cbIV],eax
+     add	.cb,eax
      loop	.ddraw_last
 
    .gl_quit:
