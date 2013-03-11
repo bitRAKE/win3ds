@@ -1,23 +1,25 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds01 - demonstration of several graphics
-;;          effect.
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; program: Win3ds02 - 3ds files viewer + demonstration
+;;          of several graphics effect.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Key description : SPACE -  switching
 ;;          beetwen displaying models: flat, smooth
 ;;          shading, spherical environment, texture,
 ;;          bump, smooth + texture, two texture and bump
-;;          + texture mapping pararell, edges only;
+;;          + texture mapping pararell, edges only, flat
+;;          with float single precision Z coordinate;
 ;;          TAB - generate three unlinear lights (Phong
 ;;          illumination); +/- keys - zoom in/out;
-;;          ESC - exit.
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Progaram needs SSE2 or SSE4.1 extension.
-
+;;          F1 - motion blur on/off;  ESC - exit.
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Progaram needs SSE2, SSE3, SSE4.1 or AVX extension.
+;; Coding style is rather not perfect. Other words it's
+;; my own mess :D.
 format PE GUI 4.0
 entry start
 
@@ -38,8 +40,10 @@ NON  = 0  ; --\
 MMX  = 1  ;    > this definitions are only for upside down
 SSE  = 2  ; --/  compatible reasons
 SSE2 = 3
+SSE3 = 4
 SSE4.1 = 5
-Ext  = SSE2
+AVX = 6
+Ext  = SSE4.1
 
 
 section '.text' code readable executable
@@ -90,7 +94,12 @@ start:
     invoke timeGetTime
     mov [s_time],eax	     ;initialize start time
     pushad
+    mov    eax,YRES / 2
+    cvtsi2ss xmm0,eax
+    movss  [scale],xmm0
+    call   open_file
     call   read_from_file
+    call   normalize_object
 
     call   init_triangles_normals2
     call   init_point_normals
@@ -156,7 +165,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     cmp [wparam],VK_SPACE
     jne @f
     inc [draw_flag]
-    cmp [draw_flag],9
+    cmp [draw_flag],10
     jne  @f
     mov [draw_flag],0
   @@:
@@ -166,14 +175,19 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     call  normalize_all_light_vectors
     call  do_color_buffer
     call  init_envmap2
-;  @@:
-;    cmp   [wparam],VK_F1
+  @@:
+    cmp   [wparam],VK_F1
+    jne   @f
+    not   [blur_flag]
+  @@:
+;    cmp   [wparam],VK_F2
 ;    jne   @f
-;    not   [blur_flag]
-;    cmp   [blur_flag],0
-;    je    @f
-;    mov   ecx,2
-;    call  blur_screen
+;    call  open_file
+;    call  read_from_file
+;    call  normalize_object
+;    call  init_triangles_normals2
+;    call  init_point_normals
+
   @@:
     cmp   [wparam],VK_ADD
     jne    @f
@@ -197,6 +211,71 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
   .finish: 
     ret
 endp
+open_file:
+;   xor     eax,eax
+;   mov     edi,fname
+;   cld
+;   mov     ecx,260/4
+;   rep     stosd
+
+   mov	   [ofn.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
+   invoke  GetOpenFileName,ofn
+   or	   eax,eax
+   jz	   .cancel
+
+   invoke  CreateFile,fname,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0
+   mov	   [hfile],eax
+   cmp	   eax,-1
+   je	   .failed
+   invoke  GetFileSize,[hfile],0
+   cmp	   eax,-1
+   je	   .failed
+   mov	   [FileSize],eax
+   cmp	   [pmem],0
+   jne	   .heap_realloc
+   invoke  GetProcessHeap
+   mov	   [hheap],eax
+   invoke  HeapAlloc,[hheap],0,[FileSize]
+   jmp	   .read_file
+
+ .heap_realloc:
+   invoke  HeapReAlloc,[hheap],0,[pmem],[FileSize]
+
+ .read_file:
+   mov	   [pmem],eax
+   mov	   ebx,eax
+   invoke  ReadFile,[hfile],[pmem],[FileSize],BytesRead,0
+   or	   eax,eax
+   jz	   .read_error
+   invoke  CloseHandle,[hfile]
+   mov	   [hfile],0
+
+   mov	   eax,[BytesRead]
+   mov	   cx,WORD [ebx]
+   cmp	   cx,'MM'
+   jne	   .read_error
+;  mov     edx,[ebx+2]
+   mov	   [File_ptr],ebx
+   invoke  InvalidateRect,[hwnd],0,1
+   xor	   eax,eax
+   ret
+
+
+ .read_error:
+   invoke  HeapFree,[hheap],0,[pmem]
+   mov	   [pmem],0
+
+ .failed:
+   cmp	   [hfile],0
+   je	   @f
+   invoke  CloseHandle,[hfile]
+  @@:
+   invoke  MessageBox,[hwnd],_not3ds,0,MB_OK
+   .cancel:
+   invoke ReleaseDC,[hwnd],[hdc]
+   invoke DestroyWindow,[hwnd]
+   invoke ExitProcess,[msg.wParam]
+ret
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; g_draw - draw to screen buffer; main program proc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -221,14 +300,17 @@ local .counter dd ?
     cld
     mov   ecx,XRES * YRES
     rep   stosd
+    jmp   .no_blur
   @@:
-
-;    cmp   [draw_flag],2
-;    je    @f
+    mov   ecx,1
+    call  blur_screen
+  .no_blur:
+    cmp   [draw_flag],9
+    je	  @f
     mov   eax,5000*65536    ; make background to Zbuffer
-;    jmp   .m_back
-;  @@:
-;    mov   eax,-6000.1
+    jmp   .m_back
+  @@:
+    mov   eax,6000.1
   .m_back:
     mov   edi,Zbuffer
     mov   ecx,XRES * YRES
@@ -240,8 +322,15 @@ local .counter dd ?
     fild   [ccounter]
     fmul   [one_deg]
     fsincos
-    fstp   [cos_beta]
-    fstp   [sin_beta]
+    fst   dword[cos_beta]
+    fchs
+    fstp  [neg_cos_beta]
+    fst   [sin_beta]
+    fchs
+    fstp  [neg_sin_beta]
+
+
+
     mov    [.rot_flag],0
  .rot_points_and_normals:
     mov    esi,points_r 	; rotate points
@@ -252,26 +341,54 @@ local .counter dd ?
     mov    edi,points_normals_rotated
  .do_rot:
     movzx  ecx,[points_count_var]
+
  .again_rot:
+
+if Ext >= SSE3
+    movlps xmm0,[esi+4]
+    shufps xmm0,xmm0,01000100b
+    movaps xmm1,[cos_beta]
+    shufps xmm1,xmm1,00110100b
+    mulps  xmm0,xmm1
+    haddps xmm0,xmm0
+    shufps xmm0,xmm0,11100001b
+    movlps [edi+4],xmm0
+
+else
     fld    dword[esi+4]
-    fmul   [cos_beta]
+    fmul   dword[cos_beta]
     fld    dword[esi+8]
     fmul   [sin_beta]
     faddp
     fld    dword[esi+4]
     fmul   [sin_beta]
     fchs
-    fld     dword[esi+8]
-    fmul   [cos_beta]
+    fld    dword[esi+8]
+    fmul   dword[cos_beta]
     faddp
     fstp   dword[edi+8]
     fstp   dword[edi+4]
+end if
     push   dword[esi]
     pop    dword[edi]
 
+if Ext>=SSE3
+    movups xmm2,[edi]
+    shufps xmm2,xmm2,10001000b
+    movaps xmm3,[cos_beta]
+    shufps xmm3,xmm3,00011100b
+    mulps  xmm3,xmm2
+    haddps xmm3,xmm3
+ ;   shufps xmm3,xmm3,11000001b
+
+    movss  [edi+8],xmm3
+    psrldq xmm3,4
+    movss  [edi],xmm3
+else
+
     fld    dword[edi]
     fld    st
-    fmul   [cos_beta]
+    fmul   dword[cos_beta]
     fld    dword[edi+8]
     fmul   [sin_beta]
     fchs
@@ -279,15 +396,38 @@ local .counter dd ?
     fstp   dword[edi]
     fmul   [sin_beta]
     fld    dword[edi+8]
-    fmul   [cos_beta]
+    fmul   dword[cos_beta]
     faddp
     fstp   dword[edi+8]
-
+end if
     add    esi,12
     add    edi,12
   ;  cmp    dword[esi],-1
   ;  jnz    @b
-    loop   .again_rot
+  ;  loop   .again_rot
+    dec    ecx
+    jnz    .again_rot
+if 0
+    mov       edi,points_rotated
+    movss     xmm1,[scale]
+    shufps    xmm1,xmm1,0
+    movlps    xmm2,[xxadd]
+    pxor      xmm3,xmm3
+    punpcklwd xmm2,xmm3
+    cvtdq2ps  xmm2,xmm2
+    movzx     ecx,[points_count_var]
+  @@:
+    movups    xmm0,[edi]
+    mulps     xmm0,xmm1
+    addps     xmm0,xmm2
+    movlps    [edi],xmm0
+    psrldq    xmm0,8
+    movss     [edi+8],xmm0
+    add       edi,12
+    loop      @b
+
+end if
+
     inc    [.rot_flag]
     cmp    [.rot_flag],1
     jle    .rot_normals
@@ -295,8 +435,6 @@ local .counter dd ?
     push   dword[esi]
     pop    dword[edi]
 
-
-    fninit
 
     mov   esi,triangles 	   ; draw triangles
     movzx ecx,[triangles_count_var]
@@ -310,7 +448,7 @@ local .counter dd ?
     add   edx,points_rotated
     fld   dword[edx]
     fmul  [scale]
-    fiadd [xxadd]
+    fiadd word[xxadd]
     fistp [.xx1]
     movzx eax,[.xx1]
     shl   eax,16
@@ -332,7 +470,7 @@ local .counter dd ?
     add   edx,points_rotated
     fld   dword[edx]
     fmul  [scale]
-    fiadd [xxadd]
+    fiadd word[xxadd]
     fistp [.xx2]
     movzx ebx,[.xx2]
     shl   ebx,16
@@ -354,7 +492,7 @@ local .counter dd ?
     add   edx,points_rotated
     fld   dword[edx]
     fmul  [scale]
-    fiadd [xxadd]
+    fiadd word[xxadd]
     fistp [.xx3]
     movzx ecx,[.xx3]
     shl   ecx,16
@@ -395,6 +533,8 @@ local .counter dd ?
     je	  .grd_tex
     cmp   [draw_flag],8
     je	  .grd_line
+    cmp   [draw_flag],9
+    je	  .flat_draw_float
 
 
      .grd_draw: 	       ;****Gouraud shading****
@@ -740,7 +880,7 @@ end if
 
 	jmp	.end_draw
 
-if 0
+;if 0
  .flat_draw_float:
     push  [.zz3f]
     push  [.zz2f]
@@ -748,6 +888,46 @@ if 0
 
 ; calc color of triangle light vector dependent
 
+	fninit
+	push	eax
+	push	ebx
+	push	ecx
+
+	mov	eax,[first_p_index]
+	add	eax,points_normals_rotated
+	fld	dword[eax]
+	mov	ebx,[second_p_index]
+	add	ebx,points_normals_rotated
+	fadd	dword[ebx]
+	mov	ecx,[third_p_index]
+	add	ecx,points_normals_rotated
+	fadd	dword[ecx]
+
+	fidiv	[i3]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	dword[.x_temp_var] ;[esp-4]    ; x temp variables
+	fld	dword[eax+4]	; y cooficient of normal vector
+	fadd	dword[ebx+4]
+	fadd	dword[ecx+4]
+	fidiv	[i3]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	dword[.y_temp_var];[esp-8]   ;  y
+	mov	edx,[.x_temp_var]  ; dword[esp-8]
+	shl	edx,TEX_SHIFT
+	add	edx,[.y_temp_var] ;dword[esp-4]
+	lea	eax,[4*edx+color_map]
+	mov	edx,dword[eax]
+	or	edx,0xff000000	 ; edx - color
+
+	pop	ecx
+	pop	ebx
+	pop	eax
+
+
+
+if 0
     mov   esi,light_vect
     mov   edi,points_normals_rotated
     add   edi,[first_p_index]
@@ -788,18 +968,17 @@ if 0
 ;    pminub    xmm3,[maximum255]
     packuswb  xmm3,xmm3
     movd      edx,xmm3
+end if
+
+
+
 
     mov   esi,Zbuffer
     mov   edi,buffer
-;    movzx edx,[.zz1]
 
-;    sub   edx,90
-;    mov   dh,dl
-  ;  mov   dh,dl
-  ;  movzx edx,dx
     call  flat_triangle_z_float
     jmp     .end_draw
-end if
+;end if
 
   .tex_mapping:
 	push	[zz3]
@@ -1090,9 +1269,9 @@ read_from_file:
 	mov	[points_count_var],0
 	mov	[triangles_count_var],0
   ; if USE_LFN = 0
-	mov	esi,SourceFile
+      ;  mov     esi,SourceFile
   ; else
-  ;      mov     esi,[fptr]
+	mov	esi,[File_ptr]
   ; end if
 	cmp	[esi],word 4D4Dh
 	jne	.exit ;Must be legal .3DS file
@@ -1324,10 +1503,14 @@ init_point_normals:
 	mov	  esp,ebp
 ret
 
-include 'grd_cat.inc' ;'grd_cat_opt.inc'
+include 'grd_cat.inc'
 include 'tex_cat.inc'
-include 'flat_cat_opt3.inc'
-;include 'flat_cat_opt3_floatZ.inc'
+include 'flat_cat.inc'
+if Ext >= AVX
+  include 'flat_cat_floatZavx.inc'
+else
+  include 'flat_cat_floatZ.inc'
+end if
 include '3DMATH.INC'
 include 'procs_a.inc'
 include 'bump_cat.inc'
@@ -1339,12 +1522,13 @@ include 'grd_line.inc'
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 section '.data' data readable writeable
-    _class TCHAR     'grtest',0
-    _title TCHAR     'Ave Cruce Salus Mea',0
-    _error TCHAR     'Startup failed.',0
-    _tsc_title TCHAR 'Clocks number',0
+    _class     TCHAR	 'grtest',0
+    _title     TCHAR	 'Ave Cruce Salus Mea',0
+    _error     TCHAR	 'Startup failed.',0
+    _tsc_title TCHAR	 'Clocks number',0
+    File_ptr	dd ?
     SourceFile:
-    file	'knot.3ds'
+;    file        'knot.3ds'
     EndFile	dd ?
     up		dd 0
     s_time	dd 0
@@ -1376,14 +1560,15 @@ section '.data' data readable writeable
     correct_tex dw  255
 
 
-    scale	dd 3.0
+    scale	dd 200.0
     scale_plus	dd 1.2
     scale_minus dd 0.8
-    xxadd      dw XRES/2
-    yyadd      dw YRES/2
-    zzadd      dw 1000
-    draw_flag  db 0
-    blur_flag  db 0
+    xxadd:
+		dw XRES/2
+    yyadd	dw YRES/2
+    zzadd	dw 1000
+    draw_flag	db 0
+    blur_flag	db 0
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
@@ -1439,21 +1624,44 @@ section '.data' data readable writeable
        dd 3.0
        dd 4.0
 align 16
+    muler0_7:
     muler0123:
        dd 0.0
        dd 1.0
        dd 2.0
        dd 3.0
+       dd 4.0
+       dd 5.0
+       dd 6.0
+       dd 7.0
 align 16
 mask_line:
 	   dq 0xffffffff00ffffff
 	   dq 0xffffffffffffffff
+
+filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
+		   'All files (*.*)',0,'*.*',0,0
+_not3ds    TCHAR   'Not an 3ds file or read error.',0
+
+
     msg  MSG
     rect RECT
+    ofn  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
+
 
     wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,COLOR_BTNFACE+1,NULL,_class
-    cos_beta  dd ?
+    fname     rb      260 ;MAXSIZE
+    BytesRead dd ?
+    hfile     dd ?
+    FileSize  dd ?
+    hheap     dd ?
+    pmem      dd ?
+align 16
+    cos_beta:
+	      rd 1
     sin_beta  dd ?
+    neg_cos_beta dd ?
+    neg_sin_beta dd ?
     rand_seed dw ?
     hwnd      dd ?
     hdc       dd ?
@@ -1496,16 +1704,22 @@ mask_line:
     zz3 dw ? ;-> don't change order
 
     vectors rb 24
+    angles  rb 24
     matrix  rb 36
     cos_tab rd 360
     sin_tab rd 360
 
 
 section '.idata' import data readable writeable
-    library kernel32,'KERNEL32',\user32,'USER32',\gdi32,'GDI32',\winmm,'WINMM';,\
-	 ;   timing,'timing.dll'
+    library kernel32,'KERNEL32',\user32,'USER32',\gdi32,'GDI32',\winmm,'WINMM',\
+    comdlg32,'COMDLG32'    ;   timing,'timing.dll'
     include '\include\api\kernel32.inc'
     include '\include\api\user32.inc'
     include '\include\api\gdi32.inc'
+    include '\include\api\comdlg32.inc'
  ;   include 'timing.inc'
     import winmm,timeGetTime,'timeGetTime'
+
+
+
+

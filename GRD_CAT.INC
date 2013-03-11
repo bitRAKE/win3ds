@@ -761,7 +761,7 @@ gouraud_line_z:
 	 punpcklbw  xmm5,[mask_blend]
 	 punpcklbw  xmm7,xmm6
 	 punpcklwd  xmm7,xmm5
-if Ext <= SSE2
+if (Ext=SSE2)|(Ext=SSE3)
 	 maskmovdqu xmm7,xmm3	    ; draw in screen buffer
 	 xchg	    esi,edi
 	 maskmovdqu xmm4,xmm3	      ; actulize z buffer

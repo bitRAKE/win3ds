@@ -1,13 +1,66 @@
+normalize_object:
+
+       xor    ebx,ebx
+       xorps  xmm7,xmm7    ;xmm7 - maxxx, max of all maxes
+    .find_again_min_max:
+       movzx  ecx,[points_count_var]
+       dec    ecx
+       mov    edi,points_r
+       movss  xmm0,dword[edi+ebx]
+       movss  xmm1,dword[edi+ebx]
+     @@:
+       maxss  xmm0,dword[edi+ebx+12]	; xmm0 - max
+       minss  xmm1,dword[edi+ebx+12]	; xmm1 - min
+
+       add    edi,12
+       loop   @b
+
+       addss  xmm0,xmm1 	    ; xmm0 - substraction
+       mov    eax,2
+       cvtsi2ss xmm2,eax
+       divss  xmm0,xmm2 	    ; xmm0 - center
+
+  ;     mov    eax,0x7fffffff
+  ;     cvtsi2ss xmm1,eax
+  ;     orps   xmm0,xmm1             ; find absolute value
+
+       mov    edi,points_r
+       movzx  ecx,[points_count_var]
+    @@:
+       movss  xmm2,[edi+ebx]   ; xmm0 - center
+       subss  xmm2,xmm0
+       movss  [edi+ebx],xmm2
+       maxss  xmm7,xmm2        ; xmm7 - maximum of all
+       add    edi,12	       ; cooficientes
+       loop   @b
+       add    ebx,4
+       cmp    ebx,12
+       jne    .find_again_min_max
+
+       mov    edi,points_r
+       movzx  ecx,[points_count_var]
+       rcpss  xmm7,xmm7
+       shufps xmm7,xmm7,0
+     @@:
+       movups xmm6,[edi]
+       mulps  xmm6,xmm7
+       movlps [edi],xmm6
+       psrldq xmm6,8
+       movss  [edi+8],xmm6
+       add    edi,12
+       loop   @b
+
+ret
 
 blur_screen:
-if 0 ;blur n times  ; blur or fire
+;blur n times  ; blur or fire
 ;in - ecx  times count
 ;.counter equ dword[esp-4]
 .counter1 equ dword[esp-8]
 
 	 push	    ebp
 	 mov	    ebp,esp
-	 movups     xmm5,[blur_sub]
+	 movaps     xmm5,[blur_sub]
      .again_blur:
 	 push	    ecx
 	 mov	    edi,buffer
@@ -18,18 +71,18 @@ if 0 ;blur n times  ; blur or fire
 	 mov	    ecx,(SIZE_X*(SIZE_Y-4))*4/16
      .blr:
      @@:
-	 movups     xmm0,[edi+SIZE_X*4]
-	 movups     xmm1,[edi-SIZE_X*4]
-	 movups     xmm2,[edi-4]
-	 movups     xmm3,[edi+4]
+	 movaps     xmm0,[edi+SIZE_X*4]
+	 movaps     xmm1,[edi-SIZE_X*4]
+	 movaps     xmm2,[edi-16]
+	 movaps     xmm3,[edi+16]
 
 	 pavgb	    xmm0,xmm1
 	 pavgb	    xmm2,xmm3
 	 pavgb	    xmm0,xmm2
 
 	 psubusb    xmm0,xmm5  ; importand if fire
-       int3
-	 movups     [edi],xmm0
+
+	 movaps     [edi],xmm0
 	 add	    edi,16
 
 	 loop	    .blr
@@ -41,7 +94,7 @@ if 0 ;blur n times  ; blur or fire
 	 loop	    .again_blur
 	 mov	    esp,ebp
 	 pop	    ebp
-end if
+ret
 if 0
 	 emms
 	 push	    ebp

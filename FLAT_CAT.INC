@@ -373,7 +373,7 @@ flat_line_z:
      pmovmskb	eax,xmm3	  ; check cause if all bits are zeroed
      or 	eax,eax
      jz 	@f
-if Ext <= SSE2
+if (Ext=SSE2)|(Ext=SSE3)
      maskmovdqu xmm0,xmm3	  ; draw color
      xchg	esi,edi
      maskmovdqu xmm2,xmm3	  ; actulaize z buffer
@@ -399,7 +399,7 @@ end if
    .draw_last:
      movzx	ecx,word[.rest]
      jecxz	.fl_quit
-     psrldq	xmm2,12
+   ;  psrldq     xmm2,12
      movd	ebx,xmm2  ; ebx -> cur z
      mov	eax,.col
      or 	eax,0xff000000

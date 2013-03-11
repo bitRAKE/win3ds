@@ -156,38 +156,38 @@ init_sincos_tab:
      pop	ebp
 ret
 ;------
-; esi - offset (pointer) to angles, edi offset to 3x3 matrix
+; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
-   .sinx   equ dword[ebp-4]
-   .cosx   equ dword[ebp-8]
-   .siny   equ dword[ebp-12]
-   .cosy   equ dword[ebp-16]
-   .sinz   equ dword[ebp-20]
-   .cosz   equ dword[ebp-24]
-     push      ebp
+   .sinx   equ dword[ebp+4]
+   .cosx   equ dword[ebp+8]
+   .siny   equ dword[ebp+12]
+   .cosy   equ dword[ebp+16]
+   .sinz   equ dword[ebp+20]
+   .cosz   equ dword[ebp+24]
+;     push      ebp
      mov       ebp,esp
-     sub       esp,24
+;     sub       esp,24
 
-     movzx     ebx,word[esi]
-     shl       ebx,2
-     mov       eax,dword[sin_tab+ebx]
-     mov       .sinx,eax
-     mov       edx,dword[cos_tab+ebx]
-     mov       .cosx,edx
+;     movzx     ebx,word[esi]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .sinx,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosx,edx
 
-     movzx     ebx,word[esi+2]
-     shl       ebx,2
-     mov       eax,dword[sin_tab+ebx]
-     mov       .siny,eax
-     mov       edx,dword[cos_tab+ebx]
-     mov       .cosy,edx
+;     movzx     ebx,word[esi+2]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .siny,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosy,edx
 
-     movzx     ebx,word[esi+4]
-     shl       ebx,2
-     mov       eax,dword[sin_tab+ebx]
-     mov       .sinz,eax
-     mov       edx,dword[cos_tab+ebx]
-     mov       .cosz,edx
+;     movzx     ebx,word[esi+4]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .sinz,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosz,edx
 
      fninit
      fld       .cosy
@@ -245,8 +245,8 @@ make_rotation_matrix:
      fstp      dword[edi+32]
 
      mov       esp,ebp
-     pop       ebp
-ret
+
+ret 24
 ;---------------------
 ;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
 ;       edi - ptr to rotated points(normals)

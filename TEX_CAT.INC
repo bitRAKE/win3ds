@@ -647,7 +647,7 @@ textured_line_z:
 	 pand	    xmm2,xmm5 ;[tex_cutter]
 	 pslld	    xmm2,2
 	 paddd	    xmm2,xmm4 ;[.tex_ptrI]
-if Ext <= SSE2
+if (Ext=SSE2)|(Ext=SSE3)
 	 xchg	    esi,edi
 	 maskmovdqu xmm1,xmm0	      ; actulize z buffer
 	 xchg	    esi,edi
