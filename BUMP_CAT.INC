@@ -1092,7 +1092,7 @@ end if
 	shl	eax,TEX_SHIFT	;-
 	add	esi,eax 	;-  ; esi - current bump map index
 
-if Ext = SSE2
+if Ext >= SSE2
 	movd	xmm0,esi
 	shufps	xmm0,xmm0,0
 	paddd	xmm0,xmm2

@@ -1,8 +1,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds02 - 3ds files viewer + demonstration
-;;          of several graphics effect.
+;; program: Win3ds03 - 3ds files viewer + demonstration
+;;          of several graphics effects.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
@@ -11,13 +11,17 @@
 ;;          beetwen displaying models: flat, smooth
 ;;          shading, spherical environment, texture,
 ;;          bump, smooth + texture, two texture and bump
-;;          + texture mapping pararell, edges only, flat
+;;          + texture mapping pararell, edges only
+;;          (smooth shaded, textured lines), flat
 ;;          with float single precision Z coordinate;
-;;          TAB - generate three unlinear lights (Phong
-;;          illumination); +/- keys - zoom in/out;
-;;          F1 - motion blur on/off;  ESC - exit.
+;;          TAB - generate three unlinear lights (Phongs
+;;          illumination); F3/F4 keys - zoom in/out;
+;;          F1 - motion blur on/off; F2 - switching between
+;;          objects (from file and predefined); ESC - exit.
+;;          After run program shows dialog to open file.
+;;          Choose 3ds file and ...admire.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Progaram needs SSE2, SSE3, SSE4.1 or AVX extension.
+;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's
 ;; my own mess :D.
 format PE GUI 4.0
@@ -25,8 +29,8 @@ entry start
 
 include '/include/win32a.inc'
 
-XRES equ 800 ;1600 ;1200 ;800      ;choose screen size
-YRES equ 450 ;900 ; 675 ;450
+XRES equ 1200 ;800 ;1600 ;1200 ;800      ;choose screen size
+YRES equ 675  ;450 ;900 ; 675 ;450
 SIZE_X	equ XRES
 SIZE_Y	equ YRES
 TEX_X = 512    ; texture size
@@ -43,7 +47,7 @@ SSE2 = 3
 SSE3 = 4
 SSE4.1 = 5
 AVX = 6
-Ext  = SSE4.1
+Ext  = AVX
 
 
 section '.text' code readable executable
@@ -51,6 +55,24 @@ section '.text' code readable executable
 ;; start and message loop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 start:
+; threads is present and future :)
+;                     invoke  GetCurrentProcess
+;                     invoke  GetProcessAffinityMask,eax,ProcessAffinityMask,SystemAffinityMask
+;
+;                        lea  edi,[ThreadMaskArray]
+;                        mov  eax,[ProcessAffinityMask]
+;                        xor  ecx,ecx
+;                  @@:   mov  ebx,eax
+;                        sub  eax,1
+;                        and  eax,ebx
+;                        xor  ebx,eax
+;                        add  ecx,1
+;                        mov  [edi],ebx
+;                        add  edi,4
+;                       test  eax,eax
+;                        jnz  @b
+;                        mov  [CoreCount],ecx
+
     invoke GetModuleHandle,0
     mov [wc.hInstance],eax
     invoke LoadIcon,0,IDI_APPLICATION
@@ -60,7 +82,7 @@ start:
 
     mov [bmi.biSize],sizeof.BITMAPINFOHEADER
     mov [bmi.biWidth],XRES
-    mov [bmi.biHeight],-YRES
+    mov [bmi.biHeight],-YRES-30
     mov [bmi.biPlanes],1
     mov [bmi.biBitCount],32
     mov [bmi.biCompression],BI_RGB
@@ -73,8 +95,8 @@ start:
 
     mov [rect.left],0
     mov [rect.top],0
-    mov [rect.right],XRES
-    mov [rect.bottom],YRES
+    mov [rect.right],XRES+0
+    mov [rect.bottom],YRES+30
     invoke AdjustWindowRect,rect,WS_POPUP or WS_SYSMENU or WS_CAPTION,0 
 
     invoke RegisterClass,wc
@@ -97,7 +119,9 @@ start:
     mov    eax,YRES / 2
     cvtsi2ss xmm0,eax
     movss  [scale],xmm0
+;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
     call   open_file
+  ;  invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPYCCOPY
     call   read_from_file
     call   normalize_object
 
@@ -110,6 +134,7 @@ start:
     call   calc_bumpmap
     call   calc_bumpmap_coords
     call   generate_texture2
+;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
     popad
 msg_loop:
     invoke timeGetTime
@@ -119,10 +144,25 @@ msg_loop:
     stdcall g_draw
     inc  [ccounter]
     and  [ccounter],0x000000ff
-    invoke StretchDIBits,[hdc],0,0,XRES,YRES,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
+    invoke StretchDIBits,[hdc],0,30,XRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
+ ;   BOOL TextOut(
+ ; _In_  HDC hdc,
+ ; _In_  int nXStart,
+ ; _In_  int nYStart,
+ ; _In_  LPCTSTR lpString,
+ ; _In_  int cchString
+
+ ;   invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+
+    movzx  eax,[draw_flag]
+    mov    ebx,36
+    mul    ebx
+    add    eax,sh_model
+    invoke TextOut,[hdc],10,10,eax,36
+
   ;  invoke StretchDIBits,[hdc],0,0,TEX_X,TEX_Y,0,0,TEX_X,TEX_Y,color_map,bmi,0,SRCCOPY
 
-    invoke Sleep,1
+;    invoke Sleep,1
 
     invoke PeekMessage,msg,0,0,0,PM_NOREMOVE
     or eax,eax
@@ -131,9 +171,9 @@ msg_loop:
     invoke GetMessage,msg,NULL,0,0
     or eax,eax
     je end_loop
+
     invoke TranslateMessage,msg
     invoke DispatchMessage,msg
-
     jmp msg_loop
 
 error:
@@ -147,6 +187,7 @@ end_loop:
 ;; WindowProc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
+;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
     cmp [wmsg],WM_KEYDOWN
     je .wmkeydown
     cmp [wmsg],WM_DESTROY
@@ -163,12 +204,14 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     jmp .finish
   .vescape_or_set_shading:
     cmp [wparam],VK_SPACE
-    jne @f
+    jne .next_cmp
     inc [draw_flag]
-    cmp [draw_flag],10
+    cmp [draw_flag],13
     jne  @f
     mov [draw_flag],0
-  @@:
+   @@:
+    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+  .next_cmp:
     cmp   [wparam],VK_TAB
     jne   @f
     call  make_random_lights
@@ -180,6 +223,25 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     jne   @f
     not   [blur_flag]
   @@:
+    cmp   [wparam],VK_F2
+    jne   .next_mes
+    not   [hrt_flag]
+    cmp   [hrt_flag],0
+    je	  @f
+    call  read_hrt
+    jmp   .skip11
+  @@:
+    pushad
+    call   read_from_file
+    popad
+  .skip11:
+    call   normalize_object
+    pushad
+    call   init_triangles_normals2
+    call   init_point_normals
+    popad
+    call   calc_bumpmap_coords
+
 ;    cmp   [wparam],VK_F2
 ;    jne   @f
 ;    call  open_file
@@ -188,15 +250,23 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 ;    call  init_triangles_normals2
 ;    call  init_point_normals
 
-  @@:
-    cmp   [wparam],VK_ADD
-    jne    @f
+  .next_mes:
+    cmp   [wparam],VK_F3  ;ADD
+;       call   init_triangles_normals2
+;    call   init_point_normals
+;    call   normalize_all_light_vectors
+;    call   init_envmap2
+;    call   do_color_buffer
+;    mov    edi,bump_map
+;    call   calc_bumpmap
+;    call   calc_bumpmap_coords
+ jne	@f
     fninit
     fld   [scale]
     fmul  [scale_plus]
     fstp  [scale]
   @@:
-    cmp   [wparam],VK_SUBTRACT
+    cmp   [wparam],VK_F4  ;SUBTRACT
     jne    @f
     fninit
     fld   [scale]
@@ -208,7 +278,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
   .wmdestroy:
     invoke PostQuitMessage,0
     xor eax,eax
-  .finish: 
+  .finish:
     ret
 endp
 open_file:
@@ -305,7 +375,7 @@ local .counter dd ?
     mov   ecx,1
     call  blur_screen
   .no_blur:
-    cmp   [draw_flag],9
+    cmp   [draw_flag],10
     je	  @f
     mov   eax,5000*65536    ; make background to Zbuffer
     jmp   .m_back
@@ -321,6 +391,12 @@ local .counter dd ?
     fninit
     fild   [ccounter]
     fmul   [one_deg]
+
+;    cmp    [hrt_flag],0
+;    jne    @f
+;    fld    st
+;   @@:
+    fld    st
     fsincos
     fst   dword[cos_beta]
     fchs
@@ -329,8 +405,27 @@ local .counter dd ?
     fchs
     fstp  [neg_sin_beta]
 
+    cmp    [hrt_flag],0
+    je	   @f
+    mov   dword[cos_gamma],0.98480775301220805936674302458952
+    mov   [sin_gamma],0.17364817766693034885171662676931
+    mov   [neg_cos_gamma],-0.98480775301220805936674302458952
+    mov   [neg_sin_gamma],-0.17364817766693034885171662676931
+    jmp   .skip2
+  @@:
+    fld1
+    fld1
+    faddp
+    fmulp
 
-
+    fsincos
+    fst   dword[cos_gamma]
+    fchs
+    fstp  [neg_cos_gamma]
+    fst   [sin_gamma]
+    fchs
+    fstp  [neg_sin_gamma]
+ .skip2:
     mov    [.rot_flag],0
  .rot_points_and_normals:
     mov    esi,points_r 	; rotate points
@@ -343,32 +438,31 @@ local .counter dd ?
     movzx  ecx,[points_count_var]
 
  .again_rot:
-
 if Ext >= SSE3
     movlps xmm0,[esi+4]
     shufps xmm0,xmm0,01000100b
-    movaps xmm1,[cos_beta]
+    movaps xmm1,[cos_gamma]
     shufps xmm1,xmm1,00110100b
     mulps  xmm0,xmm1
     haddps xmm0,xmm0
-    shufps xmm0,xmm0,11100001b
+    shufps xmm0,xmm0,11100100b
     movlps [edi+4],xmm0
-
 else
     fld    dword[esi+4]
-    fmul   dword[cos_beta]
+    fmul   dword[cos_gamma]
     fld    dword[esi+8]
-    fmul   [sin_beta]
+    fmul   [sin_gamma]
     faddp
     fld    dword[esi+4]
-    fmul   [sin_beta]
+    fmul   [sin_gamma]
     fchs
     fld    dword[esi+8]
-    fmul   dword[cos_beta]
+    fmul   dword[cos_gamma]
     faddp
     fstp   dword[edi+8]
     fstp   dword[edi+4]
 end if
+
     push   dword[esi]
     pop    dword[edi]
 
@@ -514,27 +608,33 @@ end if
     push  esi
     pushad
 
-    cmp   [draw_flag],0
+    cmp   [draw_flag],1
     je	  .flat_draw
-    cmp   [draw_flag],2
+    cmp   [draw_flag],3
     je	  .env_mapping
 ;    je    .flat_draw_float
 ;    cmp   [draw_flag],8
 ;    je    .flat_draw_float
-    cmp   [draw_flag],3
-    je	  .bump_mapping
     cmp   [draw_flag],4
-    je	  .tex_mapping
-    cmp   [draw_flag],7
-    je	  .bump_tex_mapping
-    cmp   [draw_flag],6
-    je	  .two_tex
+    je	  .bump_mapping
     cmp   [draw_flag],5
-    je	  .grd_tex
+    je	  .tex_mapping
     cmp   [draw_flag],8
-    je	  .grd_line
+    je	  .bump_tex_mapping
+    cmp   [draw_flag],7
+    je	  .two_tex
+    cmp   [draw_flag],6
+    je	  .grd_tex
     cmp   [draw_flag],9
+    je	  .grd_line
+    cmp   [draw_flag],10
     je	  .flat_draw_float
+    cmp   [draw_flag],0
+    je	  .draw_dots
+    cmp   [draw_flag],11
+    je	  .tex_line
+    cmp   [draw_flag],12
+    je	  .tex_line
 
 
      .grd_draw: 	       ;****Gouraud shading****
@@ -648,6 +748,84 @@ end if
     call  gouraud_triangle_z
     jmp   .end_draw
 
+  .draw_dots:
+	mov	edi,buffer
+;------------
+	mov	eax,[.xy1]
+
+	cmp	ax,SIZE_Y
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	movzx	ebx,ax
+	ror	eax,16
+
+	cmp	ax,SIZE_X
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	movzx	ebx,ax
+	mov	edx,SIZE_X
+	ror	eax,16
+	cwde
+	mul	edx
+	add	eax,ebx
+	shl	eax,2
+	add	eax,edi
+	mov	dword[eax],-1
+;------------------
+	mov	eax,[.xy2]
+
+	cmp	ax,SIZE_Y
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	ror	eax,16
+
+	cmp	ax,SIZE_X
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	movzx	ebx,ax
+	mov	edx,SIZE_X
+	ror	eax,16
+
+	cwde
+	mul	edx
+	add	eax,ebx
+	shl	eax,2
+	add	eax,edi
+	mov	dword[eax],-1
+;------------------
+	mov	eax,[.xy3]
+
+	cmp	ax,SIZE_Y
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	ror	eax,16
+
+	cmp	ax,SIZE_X
+	jge	.end_draw
+	or	ax,ax
+	jle	.end_draw
+
+	movzx	ebx,ax
+	mov	edx,SIZE_X
+	ror	eax,16
+	cwde
+	mul	edx
+	add	eax,ebx
+	shl	eax,2
+	add	eax,edi
+	mov	dword[eax],-1
+
+	jmp   .end_draw
   .grd_line:		    ;****Gouraud line****
 	fninit
 
@@ -715,9 +893,84 @@ end if
 
 
 
+  .tex_line:		    ;****textured line****
+
+
+	cmp	[draw_flag],12
+	je	@f
+
+	fninit
+	sub	esp,4
+	mov	edx,[first_p_index]
+	add	edx,points_normals_rotated    ;point_normals_rotated
+	; texture x=(rotated point normal -> x * 255)+255
+	fld	dword[edx]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	word[esp]
+	; texture y=(rotated point normal -> y * 255)+255
+	fld	dword[edx+4]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	word[esp+2]
+	jmp	.pushzbuff1
+     @@:
+	mov    eax,[first_p_index]	; bump map coords
+	cdq
+	idiv   [i3]
+	add    eax,tex_points
+	push   dword[eax]
+     .pushzbuff1:
+	push	word[zz1]
+
+	mov	eax,[.xy1]
+	ror	eax,16
+	push	eax
+
+	cmp	[draw_flag],12
+	je	@f
+	sub	esp,4
+	mov	edx,[second_p_index]
+	add	edx,points_normals_rotated    ;point_normals_rotated
+	; texture x=(rotated point normal -> x * 255)+255
+	fld	dword[edx]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	word[esp]
+	; texture y=(rotated point normal -> y * 255)+255
+	fld	dword[edx+4]
+	fimul	[correct_tex]
+	fiadd	[correct_tex]
+	fistp	word[esp+2]
+	jmp	.pushzbuff2
+     @@:
+	mov    eax,[second_p_index]	 ; bump map coords
+	cdq
+	idiv   [i3]
+	add    eax,tex_points
+	push   dword[eax]
+     .pushzbuff2:
+
+	push	[zz2]
+
+	mov	 eax,[.xy2]
+	ror	 eax,16
+	push	 eax
+
+	mov	edi,buffer
+	mov	esi,Zbuffer
+	mov	edx,envmap
+	cmp	[draw_flag],12
+	jne	@f
+	mov	edx,texmap
+     @@:
+	call	tex_line     ; draw only one edge
+
+    jmp   .end_draw
+
+
 
     .grd_tex:
-
 
 	fninit
 
@@ -1259,6 +1512,42 @@ normalize_all_light_vectors:
 	cmp	edi,lightsend	;ecx
 	jl	@b
 ret
+read_hrt:
+	fninit
+	mov    esi,hrt_triangles
+	mov    edi,triangles
+	cld
+	mov    [triangles_count_var],hrt_triangles_count
+	mov    ecx,hrt_triangles_count
+     @@:
+	movsd
+	movsw
+	loop   @b
+;        inc    [triangles_count_var]
+;        cmp    dword[esi],-1
+;        jne    @b
+	movsd	    ; copy end mark too
+
+;        mov    [triangles_count_var],hrt_triangles_count
+
+	mov    esi,hrt_points
+	mov    edi,points_r
+	mov    [points_count_var],0
+      @@:
+	fild   word[esi]
+	fstp   dword[edi]
+	fild   word[esi+2]
+	fstp   dword[edi+4]
+	fild   word[esi+4]
+	fstp   dword[edi+8]
+	inc    [points_count_var]
+	add    edi,12
+	add    esi,6
+	cmp    dword[esi],-1
+	jne    @b
+	movsd	 ;copy  end mark too
+
+ret
 
 read_from_file:
 	fninit
@@ -1382,11 +1671,12 @@ read_from_file:
 ret
 
 init_triangles_normals2:
+	fninit
     ;    mov     ebx,[triangles_normals_ptr]
 	mov	ebx,triangles_normals
     ;    mov     ebp,[triangles_ptr]
 	mov	ebp,triangles
-	movzx	ecx,[points_count_var]
+	movzx	ecx,[triangles_count_var]
      @@:
 	push	ecx
 	push	ebx
@@ -1425,9 +1715,9 @@ init_triangles_normals2:
 	add	ebp,6
 	add	ebx,12
 	pop	ecx
-    ;    loop    @b    why loop version don't works correct ?
-	cmp	dword[ebp],-1
-	jne	@b
+	loop	@b
+    ;    cmp     dword[ebp],-1
+      ;  jne     @b
 ret
 
 init_point_normals:
@@ -1518,14 +1808,41 @@ include 'bump_tex.inc'
 include 'two_tex.inc'
 include 'grd_tex.inc'
 include 'grd_line.inc'
+include 'tex_line.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 section '.data' data readable writeable
     _class     TCHAR	 'grtest',0
-    _title     TCHAR	 'Ave Cruce Salus Mea',0
+    _title     TCHAR	 'Ave Cruce Salus Mea'
+  if Ext = SSE2
+     .exxt     TCHAR	 ' SSE2'
+  else if Ext = SSE3
+     .exxt     TCHAR	 ' SSE3'
+  else if Ext = SSE4.1
+     .exxt     TCHAR	 ' SSE4.1'
+  else if Ext = AVX
+     .exxt     TCHAR	 ' AVX'
+  end if
+  fakebitmap   dd  0,0,0,0
+    .end TCHAR 0
     _error     TCHAR	 'Startup failed.',0
     _tsc_title TCHAR	 'Clocks number',0
+    sh_model   TCHAR	 'Nodes of object                     '
+	.fl    TCHAR	 'Flat Shading                        '
+	.gr    TCHAR	 'Gouraud Shading                     '
+	.sp    TCHAR	 'Spherical Environment Mapping       '
+	.bm    TCHAR	 'Bump Mapping                        '
+	.tx    TCHAR	 'Texture Maping                      '
+	.grtx  TCHAR	 'Gouraud Shading and Texture Mapping '
+	.dtxx  TCHAR	 'Double Texture Mapping              '
+	.bmtx  TCHAR	 'Bump and Texture Mapping Pararell   '
+	.grl   TCHAR	 'Gouraud Shaded Line                 '
+	.flf   TCHAR	 'Flat Shading with Float zBuffer     '
+	.txl   TCHAR	 'Textured Line - Env. Mapping        '
+	.tx12  TCHAR	 'Textured Line                       '
+
+;    no_display  dw 11    ; Number of displaying models    '
     File_ptr	dd ?
     SourceFile:
 ;    file        'knot.3ds'
@@ -1537,6 +1854,13 @@ section '.data' data readable writeable
     ccounter	   dd 0
     triangles_count_var  dw TRIANGLES_COUNT
     points_count_var	 dw POINTS_COUNT
+
+;    splines     dd -0.5,-0.5,0.0
+;                dd  0.0,0.5,-0.2
+;                dd  0.5,-0.5,0.2
+;    spline_steps     dd 20
+;    curr_arc_index   dw 0
+;    spl_index        dw 0
 
  ;   points_r:
  ;     dd -1.0, -1.0, 1.0
@@ -1569,6 +1893,7 @@ section '.data' data readable writeable
     zzadd	dw 1000
     draw_flag	db 0
     blur_flag	db 0
+    hrt_flag	db 0
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
@@ -1644,12 +1969,76 @@ filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
 _not3ds    TCHAR   'Not an 3ds file or read error.',0
 
 
+; Sanctssimi Cordis Christi section
+   hrt_points:
+;cordis
+dw 125,175,0, 175,175,0, 212,212,0, 250,175,0, 300,175,0, 325,200,0, 325,250,0
+dw 300,300,0, 212,350,0, 125,300,0, 100,250,0, 100,200,0,175,250,-20,250,250,-20
+;crux
+dw 175,125,0, 200,125,0, 200,100,0, 225,100,0, 225,125,0, 250,125,0, 250,150,0
+dw 225,150,0, 225,200,0, 200,200,0, 200,150,0, 175,150,0
+;cordis next layer
+dw 125,175,20, 175,175,20, 212,212,20, 250,175,20, 300,175,20, 325,200,20
+dw 325,250,20, 300,300,20, 212,350,20, 125,300,20, 100,250,20, 100,200,20
+dw 175,250,40, 250,250,40
+;crux
+dw 175,125,20, 200,125,20, 200,100,20, 225,100,20, 225,125,20, 250,125,20
+dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
+;crown
+dw 50,250,-25, 50,250,25, 100,250,75, 175,250,100,  275,250,100, 350,250,75
+dw 380,250,25, 380,250,-25,350,250,-75,275,250,-100,175,250,-100, 100,250,-75
+dw 50,265,-25, 100,265,75, 275,265,100,380,265,25,  350,265,-75, 175,265,-100
+;thorns
+dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
+
+	hrt_points_count = ($-hrt_points)/6
+dd -1
+    hrt_triangles:
+dw 0,1,12, 1,2,12, 8,9,12, 9,10,12, 10,11,12, 11,0,12, 12,13,2, 12,13,8, 2,3,13
+dw 3,4,13, 4,5,13, 5,6,13, 6,7,13, 7,8,13
+;crux
+dw 21,22,23, 23,24,21, 24,25,14, 24,14,18, 24,18,20, 18,19,20, 15,16,18
+dw 16,17,18
+;cordis next layer
+dw 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38,37,26,38,38,39,34,28,29,39
+dw 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 38,39,28
+; crux next layer
+dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,42,44
+dw 42,43,44, 46,50,44, 44,45,46
+;border cordis
+dw 0,1,26, 26,27,1, 1,2,27, 27,28,2, 2,3,28, 28,29,3, 3,4,29, 29,30,4, 4,5,30
+dw 30,31,5, 5,6,31, 31,32,6, 6,7,32, 32,33,7, 7,8,33, 33,34,8, 8,9,34, 34,35,9
+dw 9,10,35, 35,36,10, 10,11,36, 36,37,11, 11,0,37, 37,26,0
+;border crux
+dw 14,15,40, 40,41,15, 15,16,41, 41,42,16, 16,17,42, 42,43,17, 17,18,43
+dw 43,44,18, 18,19,44, 44,45,19, 19,20,45, 45,46,20, 20,21,46, 46,47,21
+dw 21,22,47, 47,48,22, 23,24,49, 49,50,24, 24,25,50, 50,51,25, 25,14,51
+dw 14,51,40
+;crown
+dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
+dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
+;thorns
+dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
+	hrt_triangles_count = ($-hrt_triangles)/6
+dd -1
+
+
+
+
     msg  MSG
     rect RECT
     ofn  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
 
+     wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
+;    wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,COLOR_BTNFACE+1,NULL,_class
+ ; threads is present and future :)
+;    hThreadArray        dq 64 dup ?
+;    ThreadMaskArray     dq 64 dup ?
+;    ProcessAffinityMask dd ?
+;    SystemAffinityMask  dd ?
+; align 8
+;    CoreCount           dd ?
 
-    wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,COLOR_BTNFACE+1,NULL,_class
     fname     rb      260 ;MAXSIZE
     BytesRead dd ?
     hfile     dd ?
@@ -1658,10 +2047,17 @@ _not3ds    TCHAR   'Not an 3ds file or read error.',0
     pmem      dd ?
 align 16
     cos_beta:
-	      rd 1
-    sin_beta  dd ?
-    neg_cos_beta dd ?
-    neg_sin_beta dd ?
+		  rd 1
+    sin_beta	  dd ?
+    neg_cos_beta  dd ?
+    neg_sin_beta  dd ?
+align 16
+    cos_gamma:
+		  rd 1
+    sin_gamma	  dd ?
+    neg_cos_gamma dd ?
+    neg_sin_gamma dd ?
+
     rand_seed dw ?
     hwnd      dd ?
     hdc       dd ?
