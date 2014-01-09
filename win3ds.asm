@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds03 - 3ds files viewer + demonstration
+;; program: Win3ds04 - 3ds files viewer + demonstration
 ;;          of several graphics effects.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
@@ -17,9 +17,14 @@
 ;;          TAB - generate three unlinear lights (Phongs
 ;;          illumination); F3/F4 keys - zoom in/out;
 ;;          F1 - motion blur on/off; F2 - switching between
-;;          objects (from file and predefined); ESC - exit.
+;;          objects (from file and predefined: heart and 
+;;          tetrahedron); F5 - choose bumps mapping planar
+;;          od spherical; F6 - switching between random 
+;;          bumps and texture dependent; F7 - select 
+;;          texture: red white stripes and 2d version of
+;;          one predefined 3d object; ESC - exit.
 ;;          After run program shows dialog to open file.
-;;          Choose 3ds file and ...admire.
+;;          Choose 3ds file and ...admire. ;)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's
@@ -47,8 +52,7 @@ SSE2 = 3
 SSE3 = 4
 SSE4.1 = 5
 AVX = 6
-Ext  = AVX
-
+Ext  = SSE2
 
 section '.text' code readable executable
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -123,7 +127,12 @@ start:
     call   open_file
   ;  invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPYCCOPY
     call   read_from_file
-    call   normalize_object
+    pushad
+    push   dword points_r
+    movzx  ecx,[points_count_var]
+    push   ecx
+    call   normalize_object1
+    popad
 
     call   init_triangles_normals2
     call   init_point_normals
@@ -145,6 +154,7 @@ msg_loop:
     inc  [ccounter]
     and  [ccounter],0x000000ff
     invoke StretchDIBits,[hdc],0,30,XRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
+ ;;  invoke StretchDIBits,[hdc],0,30,TEX_X,TEX_Y+30,0,0,TEX_X,TEX_Y,texmap,bmi,0,SRCCOPY
  ;   BOOL TextOut(
  ; _In_  HDC hdc,
  ; _In_  int nXStart,
@@ -162,7 +172,7 @@ msg_loop:
 
   ;  invoke StretchDIBits,[hdc],0,0,TEX_X,TEX_Y,0,0,TEX_X,TEX_Y,color_map,bmi,0,SRCCOPY
 
-;    invoke Sleep,1
+    invoke Sleep,2
 
     invoke PeekMessage,msg,0,0,0,PM_NOREMOVE
     or eax,eax
@@ -206,7 +216,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     cmp [wparam],VK_SPACE
     jne .next_cmp
     inc [draw_flag]
-    cmp [draw_flag],13
+    cmp [draw_flag],14
     jne  @f
     mov [draw_flag],0
    @@:
@@ -225,18 +235,36 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
   @@:
     cmp   [wparam],VK_F2
     jne   .next_mes
-    not   [hrt_flag]
-    cmp   [hrt_flag],0
-    je	  @f
+    inc   [hrt_flag]
+    cmp   [hrt_flag],3
+    jne   @f
+    mov   [hrt_flag],0
+  @@:
+    cmp   [hrt_flag],1
+    jne   @f
     call  read_hrt
     jmp   .skip11
+  @@:
+    cmp   [hrt_flag],2
+    jne    @f
+    call   load_tetrahedron
+    jmp   .skip11
+  @@:
+ ;   cmp   [hrt_flag],3
+ ;   jne    @f
+ ;   call   load_tetrahedron
+ ;   jmp   .skip11
   @@:
     pushad
     call   read_from_file
     popad
   .skip11:
-    call   normalize_object
+
     pushad
+    push   dword points_r
+    movzx  ecx,[points_count_var]
+    push   ecx
+    call   normalize_object1
     call   init_triangles_normals2
     call   init_point_normals
     popad
@@ -252,6 +280,8 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 
   .next_mes:
     cmp   [wparam],VK_F3  ;ADD
+    je	  @f
+
 ;       call   init_triangles_normals2
 ;    call   init_point_normals
 ;    call   normalize_all_light_vectors
@@ -260,19 +290,58 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 ;    mov    edi,bump_map
 ;    call   calc_bumpmap
 ;    call   calc_bumpmap_coords
- jne	@f
+    cmp   [wparam],VK_ADD
+    jne   .next_mes6
+  @@:
     fninit
     fld   [scale]
     fmul  [scale_plus]
     fstp  [scale]
-  @@:
+  .next_mes6:
     cmp   [wparam],VK_F4  ;SUBTRACT
-    jne    @f
+    je	  @f
+    cmp   [wparam],VK_SUBTRACT
+    jne   .next_mes5
+  @@:
     fninit
     fld   [scale]
     fmul  [scale_minus]
     fstp  [scale]
+  .next_mes5:
+    cmp   [wparam],VK_F5
+    jne   .next_mes2
+    inc   [map_flag]	     ; bump, texture - spherical or planar mapping ?
+    cmp   [map_flag],2
+    jne   @f
+    mov   [map_flag],0
   @@:
+    call  calc_bumpmap_coords
+  .next_mes2:
+    cmp   [wparam],VK_F6
+    jne   .next_mes3	      ; bumps - random or texture dependent ?
+    inc   [bump_flag]
+    cmp   [bump_flag],2
+    jne   @f
+    mov   [bump_flag],0
+  @@:
+    call  calc_bumpmap
+  .next_mes3:
+    cmp   [wparam],VK_F7
+    jne   .next_mes4	      ; bumps - random or texture dependent ?
+    inc   [tex_flag]
+    cmp   [tex_flag],2
+    jne   @f
+    mov   [tex_flag],0
+  @@:
+    cmp   [tex_flag],0
+    jne   @f
+    call  generate_texture2    ; draw stripes
+    call  calc_bumpmap	       ; should I recreate bumps ?
+    jmp   .next_mes4
+  @@:
+    call  generate_texture1	; draw heart
+    call  calc_bumpmap		; should I recrete bumps ?
+  .next_mes4:
     cmp [wparam],VK_ESCAPE
     jne .finish
   .wmdestroy:
@@ -407,6 +476,8 @@ local .counter dd ?
 
     cmp    [hrt_flag],0
     je	   @f
+    cmp    [hrt_flag],2
+    je	   @f
     mov   dword[cos_gamma],0.98480775301220805936674302458952
     mov   [sin_gamma],0.17364817766693034885171662676931
     mov   [neg_cos_gamma],-0.98480775301220805936674302458952
@@ -445,7 +516,7 @@ if Ext >= SSE3
     shufps xmm1,xmm1,00110100b
     mulps  xmm0,xmm1
     haddps xmm0,xmm0
-    shufps xmm0,xmm0,11100100b
+;    shufps xmm0,xmm0,11100100b
     movlps [edi+4],xmm0
 else
     fld    dword[esi+4]
@@ -635,6 +706,8 @@ end if
     je	  .tex_line
     cmp   [draw_flag],12
     je	  .tex_line
+    cmp   [draw_flag],13
+    je	  .flat_line
 
 
      .grd_draw: 	       ;****Gouraud shading****
@@ -895,6 +968,33 @@ end if
 
   .tex_line:		    ;****textured line****
 
+if 0
+
+    ;  10 lines below - - test goals
+
+       push  dword 1 * 65536 + 1
+       push  word[zz1]
+       push  dword 100 *65536 + 100
+       push  dword 500 * 65536 + 500
+       push  word [zz2]
+       push  dword 100 *65536 + 400
+
+	mov	edi,buffer
+	mov	esi,Zbuffer
+     ;   mov     edx,envmap
+     ;   cmp     [draw_flag],12
+     ;   jne     @f
+	mov	edx,texmap
+  ;   @@:int3
+	call	tex_line
+
+
+       jmp   .end_draw
+
+
+
+end if
+
 
 	cmp	[draw_flag],12
 	je	@f
@@ -968,6 +1068,41 @@ end if
 
     jmp   .end_draw
 
+  .flat_line:		     ;****simple line****
+			     ; without z coord. interpolation
+
+    mov 	eax,[.xy1]	; check if parameters exceedes screen area
+    mov 	ecx,[.xy2]
+    or		eax,ecx
+    test	eax,80008000h
+    jne 	.end_draw
+
+    mov 	eax,[.xy1]	; check if parameters exceedes screen area
+    mov 	ecx,[.xy2]
+    cmp 	ax,SIZE_Y
+    jg		.end_draw
+    cmp 	cx,SIZE_Y
+    jg		.end_draw
+    ror 	eax,16
+    cmp 	ax,SIZE_X
+    jg		.end_draw
+    ror 	ecx,16
+    cmp 	cx,SIZE_X
+    jg		.end_draw
+
+	mov	 eax,[.xy1]
+    ;    ror      eax,16
+	movzx	 ebx,ax
+	shr	 eax,16
+	mov	 ecx,[.xy2]
+   ;     ror      ecx,16
+	movzx	 edx,cx
+	shr	 ecx,16
+      ;  push     dword 0x00ffffff
+
+	call	 linea
+
+	jmp	.end_draw
 
 
     .grd_tex:
@@ -1237,7 +1372,8 @@ end if
 	push	[zz3]
 	push	[zz2]
 	push	word[zz1]
-
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
+   ;  je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
@@ -1255,7 +1391,13 @@ end if
 	idiv   [i3]
 	add    eax,tex_points
 	push   dword[eax]
+  ;      jmp    .no_tetra
+  ;  @@:
+  ;      push dword 256 * 65536 + 1
+  ;      push dword 511 * 65536 + 511
+  ;      push dword 1   * 65536 + 511
 
+    .no_tetra:
 	mov    eax,[.xy1]
 	mov    ebx,[.xy2]
 	mov    ecx,[.xy3]
@@ -1264,8 +1406,6 @@ end if
 	mov	esi,texmap
 	mov	edx,Zbuffer
 	call	tex_triangle_z
-
-
 
 	jmp	.end_draw
 
@@ -1360,6 +1500,9 @@ end if
 	dec	[.counter]
 	jnz	@b
 
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
+   ;  je     @f
+
 	mov    eax,[third_p_index]	; tex coords
 	cdq
 	idiv   [i3]
@@ -1377,6 +1520,15 @@ end if
 	idiv   [i3]
 	add    eax,tex_points
 	push   dword[eax]
+    ;    jmp    .no_tetra1
+    ;@@:
+    ;    push dword 256 * 65536 + 1
+    ;    push dword 511 * 65536 + 511
+    ;    push dword 1   * 65536 + 511
+
+    ;.no_tetra1:
+
+
 
 	mov    eax,[.xy1]
 	mov    ebx,[.xy2]
@@ -1441,6 +1593,8 @@ end if
 	dec	[.counter]
 	jnz	@b
 
+    ; cmp    [hrt_flag],3          ; check tetrahedron object cause
+    ; je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
@@ -1458,6 +1612,16 @@ end if
 	idiv   [i3]
 	add    eax,tex_points
 	push   dword[eax]
+
+   ;     jmp    .no_tetra2
+   ; @@:
+   ;
+   ;     push dword 511 * 65536 + 511
+   ;     push dword 1   * 65536 + 511
+   ;     push dword 256 * 65536 + 1
+   ; .no_tetra2:
+
+
 
 	mov    eax,[.xy1]
 	mov    ebx,[.xy2]
@@ -1549,7 +1713,7 @@ read_hrt:
 
 ret
 
-read_from_file:
+read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	fninit
     ;    mov     edi,[triangles_ptr]
 	mov	edi,triangles
@@ -1809,6 +1973,7 @@ include 'two_tex.inc'
 include 'grd_tex.inc'
 include 'grd_line.inc'
 include 'tex_line.inc'
+include 'line.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1841,6 +2006,7 @@ section '.data' data readable writeable
 	.flf   TCHAR	 'Flat Shading with Float zBuffer     '
 	.txl   TCHAR	 'Textured Line - Env. Mapping        '
 	.tx12  TCHAR	 'Textured Line                       '
+	.line  TCHAR	 'Simple line without z coord. interp.'
 
 ;    no_display  dw 11    ; Number of displaying models    '
     File_ptr	dd ?
@@ -1852,6 +2018,8 @@ section '.data' data readable writeable
     e_time	dd 0
     num_animations dd 3
     ccounter	   dd 0
+    screen_width_var dd SIZE_X
+    line_buffer_var dd buffer
     triangles_count_var  dw TRIANGLES_COUNT
     points_count_var	 dw POINTS_COUNT
 
@@ -1891,9 +2059,12 @@ section '.data' data readable writeable
 		dw XRES/2
     yyadd	dw YRES/2
     zzadd	dw 1000
-    draw_flag	db 0
+    draw_flag	db 11
     blur_flag	db 0
     hrt_flag	db 0
+    map_flag	db 0
+    bump_flag	db 0
+    tex_flag	db 0
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
@@ -2021,9 +2192,42 @@ dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
 	hrt_triangles_count = ($-hrt_triangles)/6
 dd -1
+;box
 
 
+tetra_points_r:
+dd -1.0, -1.0, 1.0
+dd  1.0, -1.0, 1.0
+dd  0.0,  1.0, 0.0
+dd  0.0, -1.0,-1.0
+tetra_points_count = 4
+dd -1 ;<- end marker
 
+tetra_triangles:
+dw 0,2,1, 3,2,0, 1,2,3,  0,1,3
+tetra_triangles_count = 4
+dd -1 ;<- end marker
+tetra_tex_points:
+    dw 1,256, 511,511, 511,1
+    dw 1,256, 511,511, 511,1
+    dw 1,256, 511,511, 511,1
+    dw 1,256, 511,511, 511,1
+    dd -1
+
+;box_points:
+;    dw 100,0,0, 200,0,0, 200,200,0, 100,100,0
+;    dw 100,0,100, 200,0,100, 200,200,100, 100,100,100
+;box_points_count = ($-box_points)/6
+;    dd -1
+;box_triangles:
+;    dw 0,1,2, 0,2,3, 4,5,6, 4,6,7
+;box_triangles_count = ($-box_triangles)/6
+;    dd -1
+;box_tex_points:
+;    dw 1,1, 511,1, 511,511, 1,511 ,1,1, 511,1, 511,511, 1,511
+;    dd -1
+;;box_tex_triangles
+;;    dw 1,2,3, 1,3,4, 1,2,3, 1,3,4
 
     msg  MSG
     rect RECT
@@ -2075,6 +2279,8 @@ align 16
     points_rotated rb 100000
     tex_points	rb 100000	; bump_map  and texture coords
 				; each point word x, word y
+    hrt_points_r:
+       rb 100000
     points_r:
        rb 100000
     triangles:

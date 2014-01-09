@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds03 - 3ds files viewer + demonstration
+;; program: Win3ds04 - 3ds files viewer + demonstration
 ;;          of several graphics effects.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
@@ -17,9 +17,14 @@
 ;;          TAB - generate three unlinear lights (Phongs
 ;;          illumination); F3/F4 keys - zoom in/out;
 ;;          F1 - motion blur on/off; F2 - switching between
-;;          objects (from file and predefined); ESC - exit.
+;;          objects (from file and predefined: heart and 
+;;          tetrahedron); F5 - choose bumps mapping planar
+;;          od spherical; F6 - switching between random 
+;;          bumps and texture dependent; F7 - select 
+;;          texture: red white stripes and 2d version of
+;;          one predefined 3d object; ESC - exit.
 ;;          After run program shows dialog to open file.
-;;          Choose 3ds file and ...admire.
+;;          Choose 3ds file and ...admire. ;)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's

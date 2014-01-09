@@ -1,4 +1,4 @@
-;-procedure draws textured lines with z coordinate interpolation----
+;-procedure draws textured line with z coordinate interpolation-----
 ;-author: Maciej Guba (www.macgub.hekko.pl)-------------------------
 ;-in : -------------------------------------------------------------
 ;----- edi - pointer to screen buffer ------------------------------
@@ -7,6 +7,7 @@
 ;------ constans : SIZE_X, SIZE_Y - screen width and height---------
 ;----------------- ROUND - fixed point shift------------------------
 ;------ other parameters via stack----------------------------------
+
 tex_line:
 .x1	 equ  ebp+4
 .y1	 equ  ebp+6
@@ -42,39 +43,20 @@ tex_line:
 ;.lasty          equ ebp-72
 macro .update_cur_var
 {
-if Ext=NON
-     mov	 ebx,[.dz]
-     add	 [.cz],ebx
+;     movq        mm0,[.cz]    ; .z and .y at once
+;     paddd       mm0,[.dz]
+;     movq        [.cz],mm0
+     mov	 eax,[.dz]
      mov	 ebx,[.dtex_x]
+     mov	 edx,[.dtex_y]
+     add	 [.cz],eax
      add	 [.ctex_x],ebx
-     mov	 ebx,[.dtex_y]
-     add	 [.ctex_y],ebx
-elseif Ext>=MMX | Ext<=SSE
-     movq	 mm0,[.cz]
-     movq	 mm1,[.ctex_x]
-     paddd	 mm0,mm2 ;[.dz]
-     paddd	 mm1,mm3 ;[.dg]
-     movq	 [.cz],mm0
-     movq	 [.cg],mm1
-elseif Ext >= SSE2
-;     movups      xmm1,[.cz]
-     paddd	 xmm1,xmm0
-;     movups      [.cz],xmm1
-end if
+     add	 [.ctex_y],edx
+
 }
 macro .draw_pixel
 {
     mov 	[esi],ebx	       ; actualize Z buffer
-;if Ext>=SSE2
-;    movaps      xmm7,xmm1 ;[.cb] ;;xmm1
-;    shufps      xmm7,xmm7,00111001b
-;    psrld       xmm7,ROUND
-;    packssdw    xmm7,xmm7
-;    packuswb    xmm7,xmm7
-;    pand        xmm7,xmm6 ;[.mask]
-;    movd        [edi],xmm7
-
-;else
 
     mov 	eax,[.ctex_y]
     sar 	eax,ROUND
@@ -87,6 +69,7 @@ macro .draw_pixel
     add 	eax,[.tex_buffer]
     mov 	eax,[eax]
     mov 	[edi],eax
+
 }
 macro .sort
 {
@@ -108,8 +91,6 @@ end if
     xchg	dx,[.tex_y2]
     mov 	[.tex_y1],dx
 }
-
-
 
     emms
     mov 	ebp,esp
@@ -168,46 +149,36 @@ end if
 
     mov 	bx,[.x2]
     sub 	bx,[.x1]
-    movsx	ebx,bx
-    cmp 	ebx,0	 ;line lenght equql 0
+    movzx	ebx,bx
+    cmp 	ebx,0	 ;line lenght equal 0
     je		.end_line
     mov 	[.delta_x],ebx
 
     call	.calc_delta
 
     mov 	eax,SIZE_X
-    movsx	ebx,word[.y1]
+    movzx	ebx,word[.y1]
     mul 	ebx
-    shl 	eax,2
-    add 	esi,eax
+    movzx	ebx,word[.x1]
+    add 	eax,ebx
+    shl 	eax,2		    ; esi - z buffer
+    add 	esi,eax 	    ; edi - screen buffer
     add 	edi,eax
-    movsx	eax,word[.x1]
-  ;  add         esi,eax
-   ; lea         eax,[eax*3]
-    shl 	eax,2
-    add 	edi,eax
-    add 	esi,eax
 
     mov 	ecx,[.delta_x]
 
     movsx	ebx,word[.tex_x1]
     shl 	ebx,ROUND
     mov 	[.ctex_x],ebx
-    movsx	ebx,word[.tex_y1]
-    shl 	ebx,ROUND
-    mov 	[.ctex_y],ebx
-    movsx	ebx,word[.z1]
-    shl 	ebx,ROUND
-    mov 	[.cz],ebx
-if Ext >= SSE2
-    movups	xmm1,[.cz]
-end if
+    movsx	eax,word[.tex_y1]
+    shl 	eax,ROUND
+    mov 	[.ctex_y],eax
+    movsx	edx,word[.z1]
+    shl 	edx,ROUND
+    mov 	[.cz],edx
 .hdraw:
-if Ext >= SSE2
-    movd	ebx,xmm1
-else
     mov 	ebx,[.cz]
-end if
+
     cmp 	[esi],ebx
     jle 	.skip
 
@@ -264,16 +235,10 @@ end if
     movsx	ebx,word[.z1]
     shl 	ebx,ROUND
     mov 	[.cz],ebx
-if Ext >= SSE2
-    movups	xmm1,[.cz]
-end if
 
 .v_draw:
-if Ext >= SSE2
-    movd	ebx,xmm1
-else
     mov 	ebx,[.cz]
-end if
+
     cmp 	[esi],ebx
     jle 	@f
 
@@ -325,21 +290,18 @@ end if
 
     movzx	ecx,word[.line_lenght]
 
-    movsx	ebx,word[.tex_x1]
-    shl 	ebx,ROUND
-    mov 	[.ctex_x],ebx
+    movsx	eax,word[.tex_x1]
+    shl 	eax,ROUND
+    mov 	[.ctex_x],eax
     movsx	ebx,word[.tex_y1]
     shl 	ebx,ROUND
     mov 	[.ctex_y],ebx
-    movsx	ebx,word[.z1]
-    shl 	ebx,ROUND
-    mov 	[.cz],ebx
+    movsx	edx,word[.z1]
+    shl 	edx,ROUND
+    mov 	[.cz],edx
 .d45_draw:
-if Ext >= SSE2
-    movd	ebx,xmm1
-else
     mov 	ebx,[.cz]
-end if
+
     cmp 	[esi],ebx
     jle 	@f
 
@@ -371,7 +333,7 @@ end if
     sub 	bx,[.y1]
     movsx	ebx,bx
     cmp 	ebx,0
-    je		.end_line   ;=======================
+    je		.end_line
     mov 	[.delta_y],ebx
 
     mov 	ax,[.x2]
@@ -406,9 +368,7 @@ end if
     movsx	ebx,word[.z1]
     shl 	ebx,ROUND
     mov 	[.cz],ebx
-if Ext >= SSE2
-    movups	xmm1,[.cz]
-end if
+
     movsx	ebx,word[.x1]
     shl 	ebx,ROUND
     mov 	[.ccoord],ebx	 ; .ccoord -> x coordinate
@@ -422,11 +382,7 @@ end if
     add 	edi,eax
 ;    add         esi,ebx
     add 	esi,eax
-if Ext >= SSE2
-    movd	ebx,xmm1
-else
-    mov 	ebx,[.cz]
-end if
+
     cmp 	[esi],ebx
     jle 	@f
 
@@ -492,9 +448,6 @@ end if
     movsx	ebx,word[.z1]
     shl 	ebx,ROUND
     mov 	[.cz],ebx
-if Ext >= SSE2
-    movups	xmm1,[.cz]
-end if
     movsx	ebx,word[.y1]
     shl 	ebx,ROUND
     mov 	[.ccoord],ebx	 ; .ccoord -> y coordinate
@@ -511,7 +464,7 @@ end if
     shl 	eax,2
     add 	esi,eax
     add 	edi,eax
-if Ext >= SSE2
+if  0 ;Ext >= SSE2
     movd	ebx,xmm1
 else
     mov 	ebx,[.cz]
@@ -561,13 +514,6 @@ end if
     idiv	ebx
     mov 	[.dtex_y],eax
 
-if Ext=MMX | Ext = SSE
-    movq	mm2,[.dz]
-    movd	mm3,[.dtex_x]
-else if Ext >= SSE2
-    movups	xmm0,[.dz]
-    movaps	xmm6,[mask_line]
-end if
 ret
 
 

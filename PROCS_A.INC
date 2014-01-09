@@ -1,57 +1,67 @@
-normalize_object:
+load_tetrahedron:
 
-       xor    ebx,ebx
-       xorps  xmm7,xmm7    ;xmm7 - maxxx, max of all maxes
-    .find_again_min_max:
-       movzx  ecx,[points_count_var]
-       dec    ecx
-       mov    edi,points_r
-       movss  xmm0,dword[edi+ebx]
-       movss  xmm1,dword[edi+ebx]
-     @@:
-       maxss  xmm0,dword[edi+ebx+12]	; xmm0 - max
-       minss  xmm1,dword[edi+ebx+12]	; xmm1 - min
+    mov   esi,tetra_points_r
+    mov   edi,points_r
+    cld
+    fninit
+    mov   ecx,tetra_points_count*3 + 1
+  @@:
+    rep   movsd
+;    fild  word[esi]
+;    fstp  dword[edi]
+;    add   esi,2
+;    add   edi,4
+;    loop  @b
+;    movsd
 
-       add    edi,12
-       loop   @b
+    mov   esi,tetra_triangles
+    mov   edi,triangles
+    mov   ecx,tetra_triangles_count*12 + 2
+    rep   movsw
 
-       addss  xmm0,xmm1 	    ; xmm0 - substraction
-       mov    eax,2
-       cvtsi2ss xmm2,eax
-       divss  xmm0,xmm2 	    ; xmm0 - center
 
-  ;     mov    eax,0x7fffffff
-  ;     cvtsi2ss xmm1,eax
-  ;     orps   xmm0,xmm1             ; find absolute value
+    mov   ecx,tetra_triangles_count * 12 + 1
+    mov   esi,tetra_tex_points
+    mov   edi,tex_points
+    rep   movsd
 
-       mov    edi,points_r
-       movzx  ecx,[points_count_var]
-    @@:
-       movss  xmm2,[edi+ebx]   ; xmm0 - center
-       subss  xmm2,xmm0
-       movss  [edi+ebx],xmm2
-       maxss  xmm7,xmm2        ; xmm7 - maximum of all
-       add    edi,12	       ; cooficientes
-       loop   @b
-       add    ebx,4
-       cmp    ebx,12
-       jne    .find_again_min_max
-
-       mov    edi,points_r
-       movzx  ecx,[points_count_var]
-       rcpss  xmm7,xmm7
-       shufps xmm7,xmm7,0
-     @@:
-       movups xmm6,[edi]
-       mulps  xmm6,xmm7
-       movlps [edi],xmm6
-       psrldq xmm6,8
-       movss  [edi+8],xmm6
-       add    edi,12
-       loop   @b
-
+    mov  [triangles_count_var],tetra_triangles_count
+    mov  [points_count_var],tetra_points_count
 ret
+if 0
+load_box:
 
+    mov   esi,box_points
+    mov   edi,points_r
+    cld
+    fninit
+    mov   ecx,box_points_count*3
+  @@:
+    fild  word[esi]
+    fstp  dword[edi]
+    add   esi,2
+    add   edi,4
+    loop  @b
+    movsd
+
+    mov   esi,box_triangles
+    mov   edi,triangles
+    mov   ecx,box_triangles_count*3
+    cld
+    rep   movsw
+    movsd
+
+
+    mov   ecx,box_triangles_count
+    inc   ecx
+    mov   esi,box_tex_points
+    mov   edi,tex_points
+    rep   movsd
+
+    mov  [triangles_count_var],box_triangles_count
+    mov  [points_count_var],box_points_count
+ret
+end if
 blur_screen:
 ;blur n times  ; blur or fire
 ;in - ecx  times count
@@ -141,7 +151,209 @@ if 0
 
 ret
 end if
+normalize_object1:  ; procedure don't save registers !!
+	.points_count equ ebp+4
+	.points_r     equ ebp+8
 
+     ;  push  ebp
+       mov   ebp,esp
+
+       xor    ebx,ebx
+       xorps  xmm7,xmm7    ;xmm7 - maxxx, max of all maxes
+    .find_again_min_max:
+       mov    ecx,[.points_count]
+       dec    ecx
+       mov    edi,[.points_r]
+       movss  xmm0,dword[edi+ebx]
+       movss  xmm1,dword[edi+ebx]
+     @@:
+       maxss  xmm0,dword[edi+ebx+12]	; xmm0 - max
+       minss  xmm1,dword[edi+ebx+12]	; xmm1 - min
+
+       add    edi,12
+       loop   @b
+
+       addss  xmm0,xmm1 	    ; xmm0 - substraction
+       mov    eax,2
+       cvtsi2ss xmm2,eax
+       divss  xmm0,xmm2 	    ; xmm0 - center
+
+
+
+       mov    edi,[.points_r]
+       mov    ecx,[.points_count]
+    @@:
+       movss  xmm2,[edi+ebx]   ; xmm0 - center
+       subss  xmm2,xmm0
+       movss  [edi+ebx],xmm2
+       maxss  xmm7,xmm2        ; xmm7 - maximum of all
+       add    edi,12	       ; cooficientes
+       loop   @b
+       add    ebx,4
+       cmp    ebx,12
+       jne    .find_again_min_max
+
+       mov    edi,[.points_r]
+       mov    ecx,[.points_count]
+       rcpss  xmm7,xmm7
+       shufps xmm7,xmm7,0
+     @@:
+       movups xmm6,[edi]
+       mulps  xmm6,xmm7
+       movlps [edi],xmm6
+       psrldq xmm6,8
+       movss  [edi+8],xmm6
+       add    edi,12
+       loop   @b
+
+       mov    esp,ebp
+     ;  pop    ebp
+ret 8
+
+generate_texture1:		    ; draw heart in texture buffer
+       .x1	 equ  ebp-4
+       .y1	 equ  ebp-8
+       .x2	 equ  ebp-12
+       .y2	 equ  ebp-16
+       .x3	 equ  ebp-20
+       .y3	 equ  ebp-24
+       .hrt_scale  equ ebp-28
+
+       push	 ebp
+       mov	 ebp,esp
+       sub	 esp,128
+
+       mov	 esi,hrt_points
+       mov	 edi,hrt_points_r
+       mov	 ecx,hrt_points_count
+       lea	 ecx,[ecx*3]
+       fninit
+     @@:
+       fild	 word[esi]	 ; convert from integer to float
+       fstp	 dword[edi]
+       add	 esi,2
+       add	 edi,4
+       loop	 @b
+
+       pushad
+       push   dword hrt_points_r
+       push   dword hrt_points_count
+       call   normalize_object1
+       popad
+
+     mov   eax,0x00ffffff	  ; fill tex buffer
+     mov   edi,texmap
+     cld
+     mov   ecx,TEXTURE_SIZE
+     rep   stosd
+
+     mov   dword[.hrt_scale],100.0
+     push  [line_buffer_var]		; draw in texmap buffer
+     push  [screen_width_var]
+     mov   [screen_width_var],TEX_X
+     mov   [line_buffer_var],texmap
+     xor   ecx,ecx
+     fninit
+  @@:
+     push  ecx
+     lea   ecx,[ecx*3]
+     lea   esi,[hrt_triangles+ecx*2]
+
+     movzx eax,word[esi]
+     lea   eax,[eax*3]
+     shl   eax,2
+     fld   dword[eax+hrt_points_r]
+     fmul  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+   ;  fadd  dword[.hrt_scale]
+     fistp dword[.x1]
+
+     fld   dword[eax+4+hrt_points_r]
+     fmul  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+;     fadd  dword[.hrt_scale]
+     fistp dword[.y1]
+
+     movzx eax,word[esi+2]
+     lea   eax,[eax*3]
+     shl   eax,2
+     fld   dword[eax+hrt_points_r]
+     fmul  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+;     fadd  dword[.hrt_scale]
+     fistp dword[.x2]
+
+     fld   dword[eax+4+hrt_points_r]
+     fmul  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+   ;  fadd  dword[.hrt_scale]
+     fistp dword[.y2]
+
+
+     movzx eax,word[esi+4]
+     lea   eax,[eax*3]
+     shl   eax,2
+     fld   dword[eax+hrt_points_r]
+     fmul  dword[.hrt_scale]
+    ; fadd  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+     fistp dword[.x3]
+
+     fld   dword[eax+4+hrt_points_r]
+     fmul  dword[.hrt_scale]
+     fiadd	[tex_x_div2]
+;     fadd  dword[.hrt_scale]
+     fistp dword[.y3]
+
+
+     pushad
+     mov   eax,[.x1]
+     mov   ebx,[.y1]
+     mov   ecx,[.x2]
+     mov   edx,[.y2]
+     and   eax,0x000001ff    ; truncate if exceedes texture area
+     and   ebx,0x000001ff
+     and   ecx,0x000001ff
+     and   edx,0x000001ff
+     call  linea
+     popad
+
+     pushad
+     mov   eax,[.x1]
+     mov   ebx,[.y1]
+     mov   ecx,[.x3]
+     mov   edx,[.y3]
+     and   eax,0x000001ff
+     and   ebx,0x000001ff
+     and   ecx,0x000001ff
+     and   edx,0x000001ff
+     call  linea
+     popad
+
+     pushad
+     mov   eax,[.x2]
+     mov   ebx,[.y2]
+     mov   ecx,[.x3]
+     mov   edx,[.y3]
+     and   eax,0x000001ff
+     and   ebx,0x000001ff
+     and   ecx,0x000001ff
+     and   edx,0x000001ff
+     call  linea
+     popad
+
+     pop   ecx
+     inc   ecx
+     cmp   ecx,hrt_triangles_count
+     jne   @b
+
+
+     pop   [screen_width_var]
+     pop   [line_buffer_var]
+
+     mov   esp,ebp
+     pop   ebp
+ret
 
 
 generate_texture2:
@@ -178,8 +390,30 @@ calc_bumpmap_coords:	  ; map texture, bump
       mov	edi,tex_points
       movzx	ecx,[points_count_var]
       inc	ecx
+
+   .again:
+      cmp	[map_flag],0
+      jne	.spherical
+       ; choose map planar or spherical
+   @@:
+      fld	dword[esi]
+      fimul	[tex_x_div2]   ; planar map
+      fiadd	[tex_x_div2]
+      fistp	word[edi]
+
+      fld	dword[esi+4]
+      fimul	[tex_x_div2]
+      fiadd	[tex_x_div2]
+      fistp	word[edi+2]
+
+      add      esi,12
+      add      edi,4
+      loop     @b
+
+      jmp	.end
 ;      cmp       [map_tex_flag],1
 ;      jne       .cylindric
+   .spherical:
       ; spherical mapping around y axle
 
    @@:
@@ -209,9 +443,11 @@ calc_bumpmap_coords:	  ; map texture, bump
       fiadd    [tex_y_div2]
       fistp    word[edi+2]     ; y
 
+
       add      esi,12
       add      edi,4
       loop     @b
+   .end:
       ffree    st0
 
 ret
@@ -221,25 +457,26 @@ ret
 calc_bumpmap:		 ; calculate random bumpmap
 ;--------------in edi _ pointer to TEX_X x TEX_Y bumpmap
 
-	 push	 edi
+	 pushad
 
-;         cmp     [bumps_flag],0
-;         je      .random_bump_map
+	 mov	 edi, bump_map
+	 mov	 esi,texmap
+	 mov	 ecx,TEXTURE_SIZE
+	 cmp	 [bump_flag],0
+	 je	 .random_bump_map
 	 ; else bumps according to texture
-;         mov     esi,texmap
-;         mov     ecx,TEXTURE_SIZE
-;      @@:
-;         movzx   ax,byte[esi]
-;         movzx   bx,byte[esi+1]
-;         movzx   dx,byte[esi+2]
-;         add     ax,bx
-;         add     ax,dx
-;         cwd
-;         div     [i3]
-;         stosb
-;         add     esi,3
-;         loop    @b
-;         jmp     .blur_map
+      @@:
+	 movzx	 ax,byte[esi]
+	 movzx	 bx,byte[esi+1]
+	 movzx	 dx,byte[esi+2]
+	 add	 ax,bx
+	 add	 ax,dx
+	 cwd
+	 div	 [i3]
+	 stosb
+	 add	 esi,4
+	 loop	 @b
+	 jmp	 .blur_map
 
 ;         push    ecx
 ;         mov     eax,0x88888888
@@ -250,9 +487,8 @@ calc_bumpmap:		 ; calculate random bumpmap
 ;         rep     stosd
 ;         pop     ecx
 ;         loop    @b
-;  .random_bump_map:
+  .random_bump_map:
 
-	 mov	 ecx,TEXTURE_SIZE
   ;       RDTSC
   ;       mov    [rand_seed],ax
       @@:
@@ -265,8 +501,9 @@ calc_bumpmap:		 ; calculate random bumpmap
 	 loop	@b
 
       .blur_map:
-	 pop	edi
+
       ;   movzx  ecx,[bumps_deep_flag]
+	 mov	edi, bump_map
 	 mov	ecx,4
       ;   inc    cx
       .blur:
@@ -306,6 +543,7 @@ calc_bumpmap:		 ; calculate random bumpmap
 	 jnz	@b
 
 	 loop	.blur
+	 popad
 ret
 
 

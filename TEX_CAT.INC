@@ -59,6 +59,7 @@ tex_triangle_z:
 .cz2	  equ dword[ebp-92]
 
 	mov	ebp,esp
+
 	push	esi		  ; store memory pointers
 	push	edx
 .tt_sort3:
@@ -406,6 +407,7 @@ tex_triangle_z:
 
 .tt_end:
 	mov esp,ebp
+
 ret 18
 
 textured_line_z:
@@ -431,6 +433,8 @@ textured_line_z:
   .c_tex_x equ dword [ebp-20]  ; current tex x
   .c_tex_y equ dword [ebp-24]
   .rest    equ ebp-28
+  .u	   equ ebp-32
+  .v	   equ ebp-36
 
   .tex_dyI    equ dword ebx	    ;      sse_repository
   .tex_dyII   equ dword ebx+4	    ;      sse_repository
@@ -464,9 +468,29 @@ textured_line_z:
   .colII      equ dword ebx+116     ;      sse_repository
   .colIII     equ dword ebx+120     ;      sse_repository
   .colIV      equ dword ebx+124     ;      sse_repository
+  .colIb      equ dword ebx+128
+  .colIIb     equ dword ebx+132
+  .colIIIb    equ dword ebx+136
+  .colIVb     equ dword ebx+140
+  .colIc      equ dword ebx+144
+  .colIIc     equ dword ebx+148
+  .colIIIc    equ dword ebx+152
+  .colIVc     equ dword ebx+156
+  .colId      equ dword ebx+160
+  .colIId     equ dword ebx+164
+  .colIIId    equ dword ebx+168
+  .colIVd     equ dword ebx+172
+  .u1	      equ  ebx+176
+  .u2	      equ  ebx+180
+  .u3	      equ  ebx+184
+  .u4	      equ  ebx+188
+  .v1	      equ  ebx+192
+  .v2	      equ  ebx+196
+  .v3	      equ  ebx+200
+  .v4	      equ  ebx+204
+
 
 	mov	ebp,esp
-
 	mov	ax,.y
 	or	ax,ax
 	jl	.tl_quit
@@ -625,10 +649,10 @@ textured_line_z:
 	 pslld	  xmm7,2
 	 movaps   [.dzI],xmm7
 
-	 movaps   xmm7,[.cyI]
-	 movaps   xmm6,[.cxI]
-	 movaps   xmm5,[tex_cutter]
-	 movaps   xmm4,[.tex_ptrI]
+;         movaps   xmm7,[.cyI]
+;         movaps   xmm6,[.cxI]
+;         movaps   xmm5,[tex_cutter]
+;         movaps   xmm4,[.tex_ptrI]
 
      .tl_loop:
 
@@ -638,34 +662,257 @@ textured_line_z:
 	 or	    eax,eax	      ; xmm0 -> mask
 	 jz	    @f
 
-	 movaps     xmm2,xmm7 ;[.cyI]
+	 movaps     xmm2,[.cyI]  ; xmm7
 	 psrad	    xmm2,ROUND
 	 pslld	    xmm2,TEX_SHIFT
-	 movaps     xmm3,xmm6 ;[.cxI]
+	 movaps     xmm3,[.cxI]  ;xmm6
 	 psrad	    xmm3,ROUND
 	 paddd	    xmm2,xmm3
-	 pand	    xmm2,xmm5 ;[tex_cutter]
+	 pand	    xmm2,[tex_cutter]	; xmm5
 	 pslld	    xmm2,2
-	 paddd	    xmm2,xmm4 ;[.tex_ptrI]
+	 paddd	    xmm2,[.tex_ptrI]	; xmm4
+
 if (Ext=SSE2)|(Ext=SSE3)
 	 xchg	    esi,edi
 	 maskmovdqu xmm1,xmm0	      ; actulize z buffer
 	 xchg	    esi,edi
 	 movd	    eax,xmm2
-	 mov	    eax,[eax]
-	 mov	    [.colI],eax
+
+	 mov	    edx,[eax]
+	 mov	    [.colI],edx
+if 0
+;;;;;;;-filtering
+	 mov	     edx,[.cxI]        ; bilinear filtering
+	 and	     edx,0x000000ff
+
+   ;      neg         dl
+   ;      add         dl,128
+	 shl	     edx,7
+      ;   mov        [.u1],dx
+      ;   pshufw      mm5,[.u1],0
+	 movd	     mm5,edx
+	 punpcklwd mm5,mm5
+	 punpckldq mm5,mm5
+
+	 movd	     mm0,[eax]
+	 movd	     mm3,[eax+4]
+	 add	     eax,TEX_Y*4
+	 movd	     mm2,[eax]
+	 movd	     mm4,[eax+4]
+	 pxor	     mm1,mm1
+	 punpcklbw   mm0,mm1
+	 punpcklbw   mm2,mm1
+
+	 psubw	     mm2,mm0
+	 pmulhuw     mm2,mm5
+	 paddw	     mm0,mm2
+
+	 punpcklbw   mm3,mm1
+	 punpcklbw   mm4,mm1
+	 psubw	     mm4,mm3
+	 pmulhuw     mm4,mm5
+	 paddw	     mm3,mm4
+
+	 mov	     edx,[.cyI]
+	 and	     edx,0x000000ff
+   ;      neg         dl
+   ;      add         dl,128
+	 shl	     edx,7
+      ;   mov        [.u1],dx
+      ;   pshufw      mm5,[.u1],0
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+;         and         dx,0x00ff
+   ;      neg         dl
+   ;      add         dl,128
+;         shl         dx,8
+;         mov         [.v1],dx
+;         pshufw      mm6,[.v1],0
+	 psubw	     mm3,mm0
+	 pmulhuw     mm3,mm6
+	 paddw	     mm0,mm3
+	 packuswb    mm0,mm0 ;   mm0 - > color
+	 movd	     [.colI],mm0
+ ;-----end of filtering
+end if
+
 	 psrldq     xmm2,4
 	 movd	    eax,xmm2
-	 mov	    eax,[eax]
-	 mov	    [.colII],eax
+	 mov	    edx,[eax]
+	 mov	    [.colII],edx
+if 0
+;;;;;;;;;;;filtering
+	 mov	     edx,[.cxII]	; bilinear filtering
+;         and         dx,0x00ff
+;         neg         dl
+      ;   add         dl,128
+;         shl         dx,8
+;         mov         [.u1],dx
+;         pshufw      mm5,[.u1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+	 movd	     mm0,[eax]
+	 movd	     mm3,[eax+4]
+	 add	     eax,TEX_Y*4
+	 movd	     mm2,[eax]
+	 movd	     mm4,[eax+4]
+	 pxor	     mm1,mm1
+	 punpcklbw   mm0,mm1
+	 punpcklbw   mm2,mm1
+
+	 psubw	     mm2,mm0
+	 pmulhuw     mm2,mm5
+	 paddw	     mm0,mm2
+
+	 punpcklbw   mm3,mm1
+	 punpcklbw   mm4,mm1
+	 psubw	     mm4,mm3
+	 pmulhuw     mm4,mm5
+	 paddw	     mm3,mm4
+
+	 mov	     edx,[.cyII]
+;         and         dx,0x00ff
+	; neg         dl
+	; add         dl,128
+;         shl         dx,8
+;         mov         [.v1],dx
+;         pshufw      mm6,[.v1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+	 psubw	     mm3,mm0
+	 pmulhuw     mm3,mm6
+	 paddw	     mm0,mm3
+	 packuswb    mm0,mm0	     ;   mm0 - > color
+	 movd	     [.colII],mm0
+;;;;;end of filter
+end if
+
 	 psrldq     xmm2,4
 	 movd	    eax,xmm2
-	 mov	    eax,[eax]
-	 mov	    [.colIII],eax
+
+	 mov	    edx,[eax]
+	 mov	    [.colIII],edx
+if 0
+;;;;;filter
+	 mov	     edx,[.cxIII]	 ; bilinear filtering
+;         and         dx,0x00ff
+       ;  neg         dl
+       ;  add         dl,128
+;         shl         dx,8
+;         mov         [.u1],dx
+;         pshufw      mm5,[.u1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+	 movd	     mm0,[eax]
+	 movd	     mm3,[eax+4]
+	 add	     eax,TEX_Y*4
+	 movd	     mm2,[eax]
+	 movd	     mm4,[eax+4]
+	 pxor	     mm1,mm1
+	 punpcklbw   mm0,mm1
+	 punpcklbw   mm2,mm1
+
+	 psubw	     mm2,mm0
+	 pmulhuw     mm2,mm5
+	 paddw	     mm0,mm2
+
+	 punpcklbw   mm3,mm1
+	 punpcklbw   mm4,mm1
+	 psubw	     mm4,mm3
+	 pmulhuw     mm4,mm5
+	 paddw	     mm3,mm4
+
+	 mov	     edx,[.cyIII]
+;         and         dx,0x00ff
+       ;  neg         dl
+       ;  add         dl,128
+;         shl         dx,8
+;         mov         [.v1],dx
+;         pshufw      mm6,[.v1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+	 psubw	     mm3,mm0
+	 pmulhuw     mm3,mm6
+	 paddw	     mm0,mm3
+	 packuswb    mm0,mm0	     ;   mm0 - > color
+	 movd	    [.colIII],mm0
+;;;;;;;;;end of filter
+end if
+
 	 psrldq     xmm2,4
 	 movd	    eax,xmm2
-	 mov	    eax,[eax]
-	 mov	    [.colIV],eax
+	 mov	    edx,[eax]
+	 mov	    [.colIV],edx
+if 0
+;filteing
+	 mov	     edx,[.cxIV]	; bilinear filtering
+;         and         dx,0x00ff
+      ;   neg         dl
+      ;   add         dl,128
+;         shl         dx,8
+;         mov         [.u1],dx
+;         pshufw      mm5,[.u1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+	 movd	     mm0,[eax]
+	 movd	     mm3,[eax+4]
+	 add	     eax,TEX_Y*4
+	 movd	     mm2,[eax]
+	 movd	     mm4,[eax+4]
+	 pxor	     mm1,mm1
+	 punpcklbw   mm0,mm1
+	 punpcklbw   mm2,mm1
+
+	 psubw	     mm2,mm0
+	 pmulhuw     mm2,mm5
+	 paddw	     mm0,mm2
+
+	 punpcklbw   mm3,mm1
+	 punpcklbw   mm4,mm1
+	 psubw	     mm4,mm3
+	 pmulhuw     mm4,mm5
+	 paddw	     mm3,mm4
+
+	 mov	     edx,[.cyIV]
+;         and         dx,0x00ff
+       ;  neg         dl
+;         shl         dx,8
+;         mov         [.v1],dx
+;         pshufw      mm6,[.v1],0
+	 and	     edx,0x000000ff
+	 shl	     edx,7
+	 movd	     mm5,edx
+	 punpcklwd   mm5,mm5
+	 punpckldq   mm5,mm5
+
+	 psubw	     mm3,mm0
+	 pmulhuw     mm3,mm6
+	 paddw	     mm0,mm3
+	 packuswb    mm0,mm0	     ;   mm0 - > color
+	 movd	     [.colIV],mm0
+;;;;;;;;;;end of filter
+end if
 	 movaps     xmm2,[.colI]
 	 maskmovdqu xmm2,xmm0	      ; put conditionally 4 pixels
 else
@@ -694,9 +941,13 @@ end if
     @@:
 	 add	    edi,16
 	 add	    esi,16
-	 paddd	    xmm6,[.tex_dxI]
-	 paddd	    xmm7,[.tex_dyI]
-	 paddd	    xmm1,[.dzI]
+	 movaps   xmm7,[.cyI]
+	 movaps   xmm6,[.cxI]
+	 paddd	  xmm6,[.tex_dxI]
+	 paddd	  xmm7,[.tex_dyI]
+	 paddd	  xmm1,[.dzI]
+	 movaps   [.cyI],xmm7
+	 movaps   [.cxI],xmm6
 
 	 dec	    ecx
 	 jnz	    .tl_loop
@@ -708,7 +959,8 @@ end if
 
    .draw_last1:
 	movzx	ecx,word[.rest]
-	jecxz	.tl_quit
+	or	ecx,ecx
+	jz   .tl_quit
 	mov	edx,.cz
     .ddraw:
 	cmp	[esi],edx
@@ -723,7 +975,43 @@ end if
 	shl	eax,2
 	add	eax,.tex_ptr
 	mov	eax,[eax]
-	mov	[edi],eax
+ if 0
+	mov	ebx,.c_tex_x	   ; I tried bilinear filtering
+	and	bx,0x00ff
+	shl	bx,8
+	mov	[.u],bx
+	pshufw	mm5,[.u],0
+
+	movd	    mm0,[eax]
+	movd	    mm3,[eax+4]
+	add	    eax,TEX_Y*4
+	movd	    mm2,[eax]
+	movd	    mm4,[eax+4]
+	pxor	    mm1,mm1
+	punpcklbw   mm0,mm1
+	punpcklbw   mm2,mm1
+
+	psubw	    mm2,mm0
+	pmulhuw     mm2,mm5
+	paddw	    mm0,mm2
+
+	punpcklbw   mm3,mm1
+	punpcklbw   mm4,mm1
+	psubw	    mm4,mm3
+	pmulhuw     mm4,mm5
+	paddw	    mm3,mm4
+
+	mov	    ebx,.c_tex_y
+	and	    bx,0x00ff
+	shl	    bx,8
+	mov	    [.v],bx
+	pshufw	    mm6,[.v],0
+	psubw	    mm3,mm0
+	pmulhuw     mm3,mm6
+	paddw	    mm0,mm3
+	packuswb    mm0,mm0	    ;   mm0 - > color
+end if
+	mov    [edi],eax ;mm0
 
       @@:
 	add	esi,4
@@ -733,7 +1021,8 @@ end if
 	add	.c_tex_x,eax
 	mov	eax,.tex_dy
 	add	.c_tex_y,eax
-	loop	.ddraw
+	dec	ecx
+	jnz	.ddraw
 
    .tl_quit:
 
