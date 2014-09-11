@@ -1,12 +1,13 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds04 - 3ds files viewer + demonstration
-;;          of several graphics effects.
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; program: Win3ds05 - 3ds files viewer + demonstration
+;;          of several graphics effects + tiny based on
+;;          rotated Bezier curve editor.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Key description : SPACE -  switching
 ;;          beetwen displaying models: flat, smooth
 ;;          shading, spherical environment, texture,
@@ -18,14 +19,21 @@
 ;;          illumination); F3/F4 keys - zoom in/out;
 ;;          F1 - motion blur on/off; F2 - switching between
 ;;          objects (from file and predefined: heart and 
-;;          tetrahedron); F5 - choose bumps mapping planar
-;;          od spherical; F6 - switching between random 
-;;          bumps and texture dependent; F7 - select 
-;;          texture: red white stripes and 2d version of
-;;          one predefined 3d object; ESC - exit.
+;;          tetrahedron), also turning on edit option -
+;;          setting object parameters: green line with blue
+;;          begin and end - rotary axis, green lines with
+;;          red bars - derives, to change derives and axis
+;;          move cursor on red, or blue bar, press left button
+;;          on it and move mouse, currently edited object
+;;          will be  show on the fly. F5 - choose bumps
+;;          also texture mapping planar or spherical;
+;           F6 - switching between random bumps and texture
+;;          dependent; F7 - select  texture: red white
+;;          stripes and 2d version of one predefined
+;;          3d object; ESC - exit.
 ;;          After run program shows dialog to open file.
 ;;          Choose 3ds file and ...admire. ;)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's
 ;; my own mess :D.
@@ -33,6 +41,16 @@ format PE GUI 4.0
 entry start
 
 include '/include/win32a.inc'
+
+BXRES	 equ 400 ;1600 ;1200 ;800      ;choose window size of bezier curve editor area
+BYRES	 equ 400 ; 900 ; 675 ;450
+BSIZE_X  equ BXRES
+BSIZE_Y  equ BYRES
+BROUND	 equ 8
+BROTARY_STEPS = 20   ; ROTARY_STEPS and STEPS  must have the same
+		     ; value (both determines object quality
+BSTEPS = 20
+
 
 XRES equ 1200 ;800 ;1600 ;1200 ;800      ;choose screen size
 YRES equ 675  ;450 ;900 ; 675 ;450
@@ -52,6 +70,7 @@ SSE2 = 3
 SSE3 = 4
 SSE4.1 = 5
 AVX = 6
+AVX2 = 7
 Ext  = SSE2
 
 section '.text' code readable executable
@@ -101,6 +120,22 @@ start:
     mov [rect.top],0
     mov [rect.right],XRES+0
     mov [rect.bottom],YRES+30
+
+
+    mov [Bbmi.biSize],sizeof.BITMAPINFOHEADER
+    mov [Bbmi.biWidth],BXRES
+    mov [Bbmi.biHeight],-BYRES-30
+    mov [Bbmi.biPlanes],1
+    mov [Bbmi.biBitCount],32
+    mov [Bbmi.biCompression],BI_RGB
+
+    mov [Bbmi.biSizeImage],0
+    mov [Bbmi.biXPelsPerMeter],0
+    mov [Bbmi.biYPelsPerMeter],0
+    mov [Bbmi.biClrUsed],0
+    mov [Bbmi.biClrImportant],0
+
+
     invoke AdjustWindowRect,rect,WS_POPUP or WS_SYSMENU or WS_CAPTION,0 
 
     invoke RegisterClass,wc
@@ -123,9 +158,9 @@ start:
     mov    eax,YRES / 2
     cvtsi2ss xmm0,eax
     movss  [scale],xmm0
-;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+
     call   open_file
-  ;  invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPYCCOPY
+
     call   read_from_file
     pushad
     push   dword points_r
@@ -143,7 +178,7 @@ start:
     call   calc_bumpmap
     call   calc_bumpmap_coords
     call   generate_texture2
-;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+
     popad
 msg_loop:
     invoke timeGetTime
@@ -153,24 +188,21 @@ msg_loop:
     stdcall g_draw
     inc  [ccounter]
     and  [ccounter],0x000000ff
+    cmp  [hrt_flag],3
+    jne  @f
+    invoke StretchDIBits,[hdc],0,30,XRES-BXRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
+    call   Bdraw_all
+    invoke StretchDIBits,[hdc],XRES-BXRES,YRES-BYRES+30,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
+    jmp  .no_editor
+  @@:
     invoke StretchDIBits,[hdc],0,30,XRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
- ;;  invoke StretchDIBits,[hdc],0,30,TEX_X,TEX_Y+30,0,0,TEX_X,TEX_Y,texmap,bmi,0,SRCCOPY
- ;   BOOL TextOut(
- ; _In_  HDC hdc,
- ; _In_  int nXStart,
- ; _In_  int nYStart,
- ; _In_  LPCTSTR lpString,
- ; _In_  int cchString
-
- ;   invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
-
+ .no_editor:
     movzx  eax,[draw_flag]
     mov    ebx,36
     mul    ebx
     add    eax,sh_model
     invoke TextOut,[hdc],10,10,eax,36
 
-  ;  invoke StretchDIBits,[hdc],0,0,TEX_X,TEX_Y,0,0,TEX_X,TEX_Y,color_map,bmi,0,SRCCOPY
 
     invoke Sleep,2
 
@@ -197,9 +229,85 @@ end_loop:
 ;; WindowProc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
-;    invoke StretchDIBits,[hdc],0,0,XRES,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+
     cmp [wmsg],WM_KEYDOWN
     je .wmkeydown
+
+     cmp   [wmsg],WM_LBUTTONDOWN
+     jne   @f
+     mov   eax,[lparam]
+
+     sub   ax,XRES-BXRES ;XRES-BXRES
+     ror   eax,16
+     sub   ax,YRES+30-BYRES
+     ror   eax,16
+     cmp   ax,BYRES
+     jg    @f
+     cmp   ax,0
+     jl    @f
+     ror   eax,16
+     cmp   ax,BXRES
+     jg    @f
+     cmp   ax,0
+     jl    @f
+     ror   eax,16
+
+
+     movzx ebx,ax
+     shr   eax,16
+     mov   edx,BXRES
+     mul   edx
+     add   eax,ebx
+     shl   eax,2
+     add   eax,Bbuffer
+     mov   ebx,[eax]
+     and   ebx,0xff000000
+     cmp   ebx,0xff000000
+     je    @f
+     shr   ebx,24
+     mov   [Bcrucial_point],ebx
+     mov   [Bmove_flag],1
+
+   @@:
+     cmp   [wmsg],WM_MOUSEMOVE
+     jne   .next_msg
+     cmp   [Bmove_flag],1
+     jne   .next_msg
+     mov   ecx,[lparam]
+     cmp   cx,XRES-BXRES
+     jl    .next_msg
+     ror   ecx,16
+     cmp   cx,YRES+30-BYRES
+     jl    .next_msg
+     sub   cx,YRES+30-BYRES
+     ror   ecx,16
+     sub   cx,XRES-BXRES
+
+     mov   ebx,[Bcrucial_point]
+     cmp   ebx,253		   ; check if axis
+     jae   @f
+     shl   ebx,2
+     mov   [ebx+Bipx1],ecx
+     jmp   .draw
+    @@:
+     sub   ebx,253
+     shl   ebx,2
+     mov   [ebx+Bix1_axis],ecx
+   .draw:
+     pushad
+     call  draw_curve
+     mov [Bsave_flag],1
+     call  Bdraw_all
+     popad
+
+     call save_object	     ; save changes
+
+  .next_msg:
+     cmp   [wmsg],WM_LBUTTONUP
+     jne   @f
+     mov   [Bmove_flag],0
+  @@:
+
     cmp [wmsg],WM_DESTROY
     je .wmdestroy
   .defwndproc:
@@ -236,7 +344,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     cmp   [wparam],VK_F2
     jne   .next_mes
     inc   [hrt_flag]
-    cmp   [hrt_flag],3
+    cmp   [hrt_flag],4
     jne   @f
     mov   [hrt_flag],0
   @@:
@@ -250,6 +358,21 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     call   load_tetrahedron
     jmp   .skip11
   @@:
+    cmp   [hrt_flag],3
+;         call  draw_curve
+;     mov [Bsave_flag],1
+;     call  Bdraw_all
+;     popad
+    jne  @f
+     pushad
+     call  draw_curve
+     mov [Bsave_flag],1
+     call  Bdraw_all
+     popad
+
+     call save_object	     ; save changes
+
+    jmp   .skip11
  ;   cmp   [hrt_flag],3
  ;   jne    @f
  ;   call   load_tetrahedron
@@ -270,26 +393,11 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     popad
     call   calc_bumpmap_coords
 
-;    cmp   [wparam],VK_F2
-;    jne   @f
-;    call  open_file
-;    call  read_from_file
-;    call  normalize_object
-;    call  init_triangles_normals2
-;    call  init_point_normals
 
   .next_mes:
     cmp   [wparam],VK_F3  ;ADD
     je	  @f
 
-;       call   init_triangles_normals2
-;    call   init_point_normals
-;    call   normalize_all_light_vectors
-;    call   init_envmap2
-;    call   do_color_buffer
-;    mov    edi,bump_map
-;    call   calc_bumpmap
-;    call   calc_bumpmap_coords
     cmp   [wparam],VK_ADD
     jne   .next_mes6
   @@:
@@ -351,11 +459,6 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     ret
 endp
 open_file:
-;   xor     eax,eax
-;   mov     edi,fname
-;   cld
-;   mov     ecx,260/4
-;   rep     stosd
 
    mov	   [ofn.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
    invoke  GetOpenFileName,ofn
@@ -968,32 +1071,6 @@ end if
 
   .tex_line:		    ;****textured line****
 
-if 0
-
-    ;  10 lines below - - test goals
-
-       push  dword 1 * 65536 + 1
-       push  word[zz1]
-       push  dword 100 *65536 + 100
-       push  dword 500 * 65536 + 500
-       push  word [zz2]
-       push  dword 100 *65536 + 400
-
-	mov	edi,buffer
-	mov	esi,Zbuffer
-     ;   mov     edx,envmap
-     ;   cmp     [draw_flag],12
-     ;   jne     @f
-	mov	edx,texmap
-  ;   @@:int3
-	call	tex_line
-
-
-       jmp   .end_draw
-
-
-
-end if
 
 
 	cmp	[draw_flag],12
@@ -1268,7 +1345,7 @@ end if
 
 	jmp	.end_draw
 
-;if 0
+
  .flat_draw_float:
     push  [.zz3f]
     push  [.zz2f]
@@ -1391,11 +1468,6 @@ end if
 	idiv   [i3]
 	add    eax,tex_points
 	push   dword[eax]
-  ;      jmp    .no_tetra
-  ;  @@:
-  ;      push dword 256 * 65536 + 1
-  ;      push dword 511 * 65536 + 511
-  ;      push dword 1   * 65536 + 511
 
     .no_tetra:
 	mov    eax,[.xy1]
@@ -1520,13 +1592,6 @@ end if
 	idiv   [i3]
 	add    eax,tex_points
 	push   dword[eax]
-    ;    jmp    .no_tetra1
-    ;@@:
-    ;    push dword 256 * 65536 + 1
-    ;    push dword 511 * 65536 + 511
-    ;    push dword 1   * 65536 + 511
-
-    ;.no_tetra1:
 
 
 
@@ -1613,13 +1678,6 @@ end if
 	add    eax,tex_points
 	push   dword[eax]
 
-   ;     jmp    .no_tetra2
-   ; @@:
-   ;
-   ;     push dword 511 * 65536 + 511
-   ;     push dword 1   * 65536 + 511
-   ;     push dword 256 * 65536 + 1
-   ; .no_tetra2:
 
 
 
@@ -1649,18 +1707,6 @@ end if
     jnz    .draw_triangle
 
     popad
-;    rdtsc
-;    pop    ebx
-;    sub    eax,ebx
-
-;    mov     ecx,10
-;  .dc:
-;    xor     edx,edx
-;    mov     edi,10
-;    div     edi
-;    add     dl,30h
-;    mov     [STRdata+ecx-1],dl
-;    loop    .dc
 
    ; invoke      MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
 ;   invoke stop_ticks
@@ -1974,6 +2020,12 @@ include 'grd_tex.inc'
 include 'grd_line.inc'
 include 'tex_line.inc'
 include 'line.inc'
+
+include 'b_curve.inc'
+;include 'Bline.inc'
+include 'arbitrary_vector.inc'
+include 'matrix.inc'
+include 'rotated_bezier.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2023,23 +2075,6 @@ section '.data' data readable writeable
     triangles_count_var  dw TRIANGLES_COUNT
     points_count_var	 dw POINTS_COUNT
 
-;    splines     dd -0.5,-0.5,0.0
-;                dd  0.0,0.5,-0.2
-;                dd  0.5,-0.5,0.2
-;    spline_steps     dd 20
-;    curr_arc_index   dw 0
-;    spl_index        dw 0
-
- ;   points_r:
- ;     dd -1.0, -1.0, 1.0
- ;     dd  1.0, -1.0, 1.0
- ;     dd  0.0,  1.0, 0.0
- ;     dd  0.0, -1.0, -1.0
- ;     dd -1 ;<- end marker
-
- ;   triangles:
- ;      dw 0,2,1, 3,2,0, 1,2,3,  0,1,3
- ;      dd -1 ;<- end marker
 
     tex_x_div2	dd  TEX_X / 2
     tex_y_div2	dd  TEX_Y / 2
@@ -2065,6 +2100,7 @@ section '.data' data readable writeable
     map_flag	db 0
     bump_flag	db 0
     tex_flag	db 0
+    lbuffer_ptr dd buffer
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
@@ -2213,35 +2249,14 @@ tetra_tex_points:
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
     dd -1
+include  'b_rot_var_init.inc'
 
-;box_points:
-;    dw 100,0,0, 200,0,0, 200,200,0, 100,100,0
-;    dw 100,0,100, 200,0,100, 200,200,100, 100,100,100
-;box_points_count = ($-box_points)/6
-;    dd -1
-;box_triangles:
-;    dw 0,1,2, 0,2,3, 4,5,6, 4,6,7
-;box_triangles_count = ($-box_triangles)/6
-;    dd -1
-;box_tex_points:
-;    dw 1,1, 511,1, 511,511, 1,511 ,1,1, 511,1, 511,511, 1,511
-;    dd -1
-;;box_tex_triangles
-;;    dw 1,2,3, 1,3,4, 1,2,3, 1,3,4
 
     msg  MSG
     rect RECT
     ofn  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
 
      wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
-;    wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,COLOR_BTNFACE+1,NULL,_class
- ; threads is present and future :)
-;    hThreadArray        dq 64 dup ?
-;    ThreadMaskArray     dq 64 dup ?
-;    ProcessAffinityMask dd ?
-;    SystemAffinityMask  dd ?
-; align 8
-;    CoreCount           dd ?
 
     fname     rb      260 ;MAXSIZE
     BytesRead dd ?
@@ -2249,6 +2264,7 @@ tetra_tex_points:
     FileSize  dd ?
     hheap     dd ?
     pmem      dd ?
+
 align 16
     cos_beta:
 		  rd 1
@@ -2310,6 +2326,8 @@ align 16
     matrix  rb 36
     cos_tab rd 360
     sin_tab rd 360
+
+include  'b_rot_var_uninit.inc'
 
 
 section '.idata' import data readable writeable

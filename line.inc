@@ -52,8 +52,9 @@ horizontal:  ; eax=x1 ebx=y1 ecx=x2
 	imul ebx,[screen_width_var] ;edi
 	add eax,ebx
 	lea edi,[eax*4]
-	add  edi,[line_buffer_var]  ; bit more universal
-    ;    lea edi,[buffer+eax*4]
+    ;    add  edi,[line_buffer_var]  ; bit more universal
+	mov edi,[lbuffer_ptr]
+	lea edi,[edi+eax*4]
 	push  eax
 .l:
 	cld

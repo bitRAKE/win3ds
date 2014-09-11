@@ -126,6 +126,7 @@ ret
 ; mfelix@polbox.com
 ; www.majuma.xt.pl
 ; into FASM translation by Macgub
+if 0
 init_sincos_tab:
 .counter   equ	dword [ebp-4]  ; cur angle
 
@@ -155,6 +156,7 @@ init_sincos_tab:
      mov	esp,ebp
      pop	ebp
 ret
+end if
 ;------
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
