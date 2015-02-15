@@ -391,6 +391,43 @@ calc_voxelAVX:
 
 ret
 else
+
+calc_abcd_spline:
+			  ; a = 1/6*(1-3*t+3*t^2-t^3)
+			  ; b = 1/6*(4-6*t^2+3*t^3)
+			  ; c = 1/6*(1+3*t+3t^2-3t^3)
+			  ; d = 1/6*(t^3)
+  movaps  xmm0,[const1]
+  movaps  xmm1,[t1]
+  movaps  xmm2,xmm1
+  mulps   xmm2,xmm2
+  movaps  xmm3,xmm2
+  mulps   xmm3,xmm1
+  mulps   xmm2,[const3]
+  mulps   xmm1,[const3]
+  subps   xmm0,xmm1
+  addps   xmm0,xmm2
+  subps   xmm0,xmm3
+  mulps   xmm0,[constrecipr6]
+  movaps  [a1],xmm0
+  movaps  xmm0,[const4]
+  subps   xmm0,xmm2
+  subps   xmm0,xmm2
+  movaps  xmm4,xmm3
+  mulps   xmm4,[const3]
+  addps   xmm0,xmm4
+  mulps   xmm0,[constrecipr6]
+  movaps  [b1],xmm0
+  movaps  xmm0,[const1]
+  addps   xmm0,xmm1
+  addps   xmm0,xmm2
+  subps   xmm0,xmm4
+  mulps   xmm0,[constrecipr6]
+  movaps  [c1],xmm0
+  mulps   xmm3,[constrecipr6]
+  movaps  [d1],xmm3
+ret
+
 calc_abcd:
 
  movaps   xmm0,[const1]
@@ -412,6 +449,7 @@ calc_abcd:
  movaps   [d1],xmm1
 
 ret
+
 
 calc_voxel:
 

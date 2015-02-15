@@ -1,27 +1,26 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds05 - 3ds files viewer + demonstration
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; program: Win3ds06 - *.3ds / *.asc files viewer + demonstration
 ;;          of several graphics effects + tiny based on
 ;;          rotated Bezier curve editor.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Key description : SPACE -  switching
-;;          beetwen displaying models: flat, smooth
-;;          shading, spherical environment, texture,
-;;          bump, smooth + texture, two texture and bump
-;;          + texture mapping pararell, edges only
-;;          (smooth shaded, textured lines), flat
-;;          with float single precision Z coordinate;
-;;          TAB - generate three unlinear lights (Phongs
-;;          illumination); F3/F4 keys - zoom in/out;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Key description : SPACE -  switching beetwen displaying
+;;          models: flat, smooth shading, spherical environment,
+;;          texture, bump, smooth + texture, two texture and
+;;          bump + texture mapping pararell, edges only
+;;          (smooth shaded, textured lines), flat with float
+;;          single precision Z coordinate; TAB - generate
+;;          three unlinear directional lights (Phongs
+;;          illumination); F3/F4(+/-) keys - zoom in/out;
 ;;          F1 - motion blur on/off; F2 - switching between
 ;;          objects (from file and predefined: heart and 
-;;          tetrahedron), also turning on edit option -
-;;          setting object parameters: green line with blue
-;;          begin and end - rotary axis, green lines with
+;;          tetrahedron), also turning on edit rotary bezier
+;;          option - setting object parameters: green line with
+;;          blue begin and end - rotary axis, green lines with
 ;;          red bars - derives, to change derives and axis
 ;;          move cursor on red, or blue bar, press left button
 ;;          on it and move mouse, currently edited object
@@ -30,10 +29,11 @@
 ;           F6 - switching between random bumps and texture
 ;;          dependent; F7 - select  texture: red white
 ;;          stripes and 2d version of one predefined
-;;          3d object; ESC - exit.
+;;          3d object;F8 - save 3d object to file "object.asc";
+;;          ESC - exit.
 ;;          After run program shows dialog to open file.
-;;          Choose 3ds file and ...admire. ;)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;          Choose file in 3ds or asc format and ...admire. ;)
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's
 ;; my own mess :D.
@@ -47,8 +47,8 @@ BYRES	 equ 400 ; 900 ; 675 ;450
 BSIZE_X  equ BXRES
 BSIZE_Y  equ BYRES
 BROUND	 equ 8
-BROTARY_STEPS = 20   ; ROTARY_STEPS and STEPS  must have the same
-		     ; value (both determines object quality
+BROTARY_STEPS = 20   ; BROTARY_STEPS and BSTEPS  must have the same
+		     ; value (both determines object quality|)
 BSTEPS = 20
 
 
@@ -62,6 +62,7 @@ TEXTURE_SIZE EQU (TEX_X * TEX_Y)-1
 TEX_SHIFT = 9
 TRIANGLES_COUNT equ 4
 POINTS_COUNT equ 4
+MAX_COUNTER equ 16    ; b_surface.inc  - determines triangles count
 ROUND equ 8
 NON  = 0  ; --\
 MMX  = 1  ;    > this definitions are only for upside down
@@ -78,23 +79,6 @@ section '.text' code readable executable
 ;; start and message loop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 start:
-; threads is present and future :)
-;                     invoke  GetCurrentProcess
-;                     invoke  GetProcessAffinityMask,eax,ProcessAffinityMask,SystemAffinityMask
-;
-;                        lea  edi,[ThreadMaskArray]
-;                        mov  eax,[ProcessAffinityMask]
-;                        xor  ecx,ecx
-;                  @@:   mov  ebx,eax
-;                        sub  eax,1
-;                        and  eax,ebx
-;                        xor  ebx,eax
-;                        add  ecx,1
-;                        mov  [edi],ebx
-;                        add  edi,4
-;                       test  eax,eax
-;                        jnz  @b
-;                        mov  [CoreCount],ecx
 
     invoke GetModuleHandle,0
     mov [wc.hInstance],eax
@@ -151,17 +135,39 @@ start:
     invoke GetDC,[hwnd]
     mov [hdc],eax
     invoke ShowWindow,[hwnd],SW_SHOW
+		      ; init_scale
+;    mov      eax,XRES/320
+;    cvtsi2ss xmm0,eax
+;    movss    [scale],xmm0
 
-    invoke timeGetTime
-    mov [s_time],eax	     ;initialize start time
+;    mov      esi,object_rotated
+;    mov      edi,object_rotated
+;    cld
+;    mov      ecx,16*3
+;  @@:
+;    fld      dword[esi]
+;    fmul     [scale]
+;    fstp     dword[esi]
+;    add      esi,4
+;    loop     @b
+
+
+ ;   invoke timeGetTime
+ ;   mov [s_time],eax         ;initialize start time
     pushad
     mov    eax,YRES / 2
     cvtsi2ss xmm0,eax
     movss  [scale],xmm0
 
     call   open_file
-
-    call   read_from_file
+    cmp    [file_ext_flag],0
+    jne    @f
+    call   read_from_file     ; 3ds
+    jmp    .norm
+  @@:
+;    cmp    [file_ext_flag],1
+    call   read_asc		; asc
+  .norm:
     pushad
     push   dword points_r
     movzx  ecx,[points_count_var]
@@ -181,15 +187,13 @@ start:
 
     popad
 msg_loop:
-    invoke timeGetTime
-    sub eax,[s_time]
-    mov [e_time],eax	     ;get new end time
+
 
     stdcall g_draw
     inc  [ccounter]
     and  [ccounter],0x000000ff
-    cmp  [hrt_flag],3
-    jne  @f
+    cmp  [hrt_flag],3		 ; hrt_flag indicates what object is current
+    jl	 @f
     invoke StretchDIBits,[hdc],0,30,XRES-BXRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
     call   Bdraw_all
     invoke StretchDIBits,[hdc],XRES-BXRES,YRES-BYRES+30,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
@@ -237,7 +241,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      jne   @f
      mov   eax,[lparam]
 
-     sub   ax,XRES-BXRES ;XRES-BXRES
+     sub   ax,XRES-BXRES
      ror   eax,16
      sub   ax,YRES+30-BYRES
      ror   eax,16
@@ -299,8 +303,12 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      mov [Bsave_flag],1
      call  Bdraw_all
      popad
-
-     call save_object	     ; save changes
+;     cmp   [hrt_flag],4
+;     jne  @f
+;     call  save_pipe     ; save on the fly bezier pipe if hrt_flag = 4
+;     jmp   .next_msg
+; @@:
+     call  save_object	 ; if hrt_flag save solid rotared curve
 
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
@@ -317,7 +325,6 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     cmp [wparam],VK_UP
     jne .vescape_or_set_shading
 
-;    stdcall g_init
     xor eax,eax
     jmp .finish
   .vescape_or_set_shading:
@@ -358,29 +365,46 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     call   load_tetrahedron
     jmp   .skip11
   @@:
-    cmp   [hrt_flag],3
-;         call  draw_curve
-;     mov [Bsave_flag],1
-;     call  Bdraw_all
-;     popad
-    jne  @f
+     cmp   [hrt_flag],3
+     jne   @f
      pushad
      call  draw_curve
      mov [Bsave_flag],1
      call  Bdraw_all
      popad
+     call save_object	     ; save changes - on the fly write to points / triangles lists
+     jmp   .skip11
 
-     call save_object	     ; save changes
+;  @@:
+;     cmp   [hrt_flag],4
+;     jne  @f
+;     pushad
+;     call  draw_curve
+;     mov   [Bsave_flag],1
+;     call  Bdraw_all
+;     popad
+;     call  save_pipe        ; save changes
+;     jmp   .skip11
+   @@:
 
-    jmp   .skip11
- ;   cmp   [hrt_flag],3
- ;   jne    @f
- ;   call   load_tetrahedron
- ;   jmp   .skip11
-  @@:
+;     cmp   [hrt_flag],5     ; do random bezier surface
+;     jne  @f
+;     pushad
+;     call  calc_surface
+;     call  do_triangles_list_surface
+;     popad
+;     jmp   .skip11
+   @@:
+
+
+    cmp    [file_ext_flag],0
+    jne    @f
     pushad
     call   read_from_file
     popad
+    jmp    .skip11
+  @@:
+    call   read_asc
   .skip11:
 
     pushad
@@ -450,6 +474,10 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     call  generate_texture1	; draw heart
     call  calc_bumpmap		; should I recrete bumps ?
   .next_mes4:
+    cmp   [wparam],VK_F8
+    jnz   @f
+    call  write_asc
+  @@:
     cmp [wparam],VK_ESCAPE
     jne .finish
   .wmdestroy:
@@ -482,7 +510,9 @@ open_file:
 
  .heap_realloc:
    invoke  HeapReAlloc,[hheap],0,[pmem],[FileSize]
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+; read 3ds file
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
  .read_file:
    mov	   [pmem],eax
    mov	   ebx,eax
@@ -495,8 +525,15 @@ open_file:
    mov	   eax,[BytesRead]
    mov	   cx,WORD [ebx]
    cmp	   cx,'MM'
-   jne	   .read_error
+   je	  @f
+;   cmp     cx,'Am'
+;   jne     .read_error
+   mov	   [file_ext_flag],1  ; asc
+   jmp	   .init_ptr
 ;  mov     edx,[ebx+2]
+ @@:
+   mov	   [file_ext_flag],0
+  .init_ptr:
    mov	   [File_ptr],ebx
    invoke  InvalidateRect,[hwnd],0,1
    xor	   eax,eax
@@ -532,7 +569,6 @@ local .xy1 dd ?, .xy2 dd ?, .xy3 dd ?
 local .dpr dd ?, .dpr_p dd ?
 local .x_temp_var dd ?, .y_temp_var dd ?
 local .counter dd ?
-  ;  invoke start_timing
 
     pushad
     cmp   [blur_flag],0
@@ -577,10 +613,8 @@ local .counter dd ?
     fchs
     fstp  [neg_sin_beta]
 
-    cmp    [hrt_flag],0
-    je	   @f
-    cmp    [hrt_flag],2
-    je	   @f
+    cmp    [hrt_flag],1
+    jne    @f
     mov   dword[cos_gamma],0.98480775301220805936674302458952
     mov   [sin_gamma],0.17364817766693034885171662676931
     mov   [neg_cos_gamma],-0.98480775301220805936674302458952
@@ -926,7 +960,6 @@ end if
 
   .draw_dots:
 	mov	edi,buffer
-;------------
 	mov	eax,[.xy1]
 
 	cmp	ax,SIZE_Y
@@ -976,7 +1009,7 @@ end if
 	shl	eax,2
 	add	eax,edi
 	mov	dword[eax],-1
-;------------------
+
 	mov	eax,[.xy3]
 
 	cmp	ax,SIZE_Y
@@ -2026,6 +2059,9 @@ include 'b_curve.inc'
 include 'arbitrary_vector.inc'
 include 'matrix.inc'
 include 'rotated_bezier.inc'
+;include 'b_surface.inc'
+include 'asc.inc'
+include 'asc_header.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2065,6 +2101,7 @@ section '.data' data readable writeable
     SourceFile:
 ;    file        'knot.3ds'
     EndFile	dd ?
+    asc_file_name db 'object.asc'
     up		dd 0
     s_time	dd 0
     e_time	dd 0
@@ -2075,10 +2112,19 @@ section '.data' data readable writeable
     triangles_count_var  dw TRIANGLES_COUNT
     points_count_var	 dw POINTS_COUNT
 
+    convert_muler:
+    dd 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000
+    XYZpartices:
+    db 'X','Y','Z'
+    i10 dw 10
+
+
+
 
     tex_x_div2	dd  TEX_X / 2
     tex_y_div2	dd  TEX_Y / 2
     i3		dd  3
+    i2		dd  2
     i256	dw  256
     i255d	dd  255
     env_const	dd  1.05
@@ -2172,8 +2218,9 @@ mask_line:
 	   dq 0xffffffffffffffff
 
 filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
+		   'asc objects (*.asc)',0,'*.asc',0,\
 		   'All files (*.*)',0,'*.*',0,0
-_not3ds    TCHAR   'Not an 3ds file or read error.',0
+_not3ds    TCHAR   'Not an 3d object file or read error.',0
 
 
 ; Sanctssimi Cordis Christi section
@@ -2250,7 +2297,7 @@ tetra_tex_points:
     dw 1,256, 511,511, 511,1
     dd -1
 include  'b_rot_var_init.inc'
-
+;include  'b_surface_data.inc'
 
     msg  MSG
     rect RECT
@@ -2258,13 +2305,18 @@ include  'b_rot_var_init.inc'
 
      wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
 
+    file_ext_flag  db ?   ; 0 - 3ds, 1 - asc
     fname     rb      260 ;MAXSIZE
     BytesRead dd ?
     hfile     dd ?
     FileSize  dd ?
+    byteswritten  dd ?
     hheap     dd ?
     pmem      dd ?
-
+    first_p_index:
+		   dd ?
+    second_p_index dd ?
+    third_p_index  dd ?   ; don't change order
 align 16
     cos_beta:
 		  rd 1
@@ -2286,6 +2338,7 @@ align 16
     sse_repository:
        rd 512
   align 16
+    asc_file_buffer  rd 65536 * 4
     buffer    rd XRES * YRES
     Zbuffer   rd XRES * YRES
     bump_map  rb TEX_X * TEX_Y
@@ -2312,10 +2365,6 @@ align 16
 		   dd ?
     col2	   dd ?
     col3	   dd ?
-    first_p_index:
-		   dd ?
-    second_p_index dd ?
-    third_p_index  dd ?   ; don't change order
     zz1:
 	dw ?
     zz2 dw ?
@@ -2338,7 +2387,7 @@ section '.idata' import data readable writeable
     include '\include\api\gdi32.inc'
     include '\include\api\comdlg32.inc'
  ;   include 'timing.inc'
-    import winmm,timeGetTime,'timeGetTime'
+;    import winmm,timeGetTime,'timeGetTime'
 
 
 

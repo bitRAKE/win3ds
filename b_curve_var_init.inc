@@ -19,6 +19,17 @@ const1234:
  dd 5.0, 6.0, 7.0, 8.0
 minxy:
      dd  1.0, 1.0, 1.0, 1.0
+constrecipr6:
+     dd  0.1666666666666667
+     dd  0.1666666666666667
+     dd  0.1666666666666667
+     dd  0.1666666666666667
+;constsign:
+;     dd 0x7FFFFFFF
+;     dd 0x7FFFFFFF
+;     dd 0x7FFFFFFF
+;     dd 0x7FFFFFFF
+
 if 0
 
 p1x  dd  50.0

@@ -69,7 +69,7 @@ Bdraw_all:
 
      push  dword BXRES
      fild  word[Bix1_axis]
-     fchs		    ; proteza
+  ;   fchs                   ; proteza
      fiadd dword[esp-4]
      fstp  dword[Bx1_axis]
      fild  [Biy1_axis]
@@ -77,7 +77,7 @@ Bdraw_all:
      mov   [Bz1_axis],0.0
 
      fild  word[Bix2_axis]
-     fchs		    ; proteza
+   ;  fchs                   ; proteza
      fiadd dword[esp-4]
      fstp  dword[Bx2_axis]
      fild  [Biy2_axis]

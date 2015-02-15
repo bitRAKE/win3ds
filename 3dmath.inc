@@ -11,23 +11,7 @@ vec_z equ 8
 ;------------------------ edi - pointer to 2nd 3d point ---
 ;------------------------ ebx - pointer to result vector --
 ;---------------------- out : none ------------------------
-if 0
-make_vector:
-	fninit
-	fild	word[edi+x3d]		     ;edi+x3d
-	fisub	word[esi+x3d]		     ;esi+x3d
-	fstp	dword[ebx+vec_x]
 
-	fild	word[edi+y3d]
-	fisub	word[esi+y3d]
-	fstp	dword[ebx+vec_y]
-
-	fild	word[edi+z3d]
-	fisub	word[esi+z3d]
-	fstp	dword[ebx+vec_z]
-
-ret
-end if
 make_vector_r:
 	fninit
 	fld	dword[edi]		  ;edi+x3d
@@ -122,41 +106,7 @@ dot_product:
 	faddp
 ret
 
-; DOS version Coded by Mikolaj Felix aka Majuma
-; mfelix@polbox.com
-; www.majuma.xt.pl
-; into FASM translation by Macgub
-if 0
-init_sincos_tab:
-.counter   equ	dword [ebp-4]  ; cur angle
 
-     push	ebp
-     mov	ebp,esp
-
-     xor	eax,eax
-     push	eax	       ; init .counter
-     mov	edi,cos_tab
-     mov	esi,sin_tab
-     mov	ecx,256
-     fninit
-
-     fld	.counter
-  @@:
-     fld	st
-     fsincos
-     fstp	dword [edi]
-     fstp	dword [esi]
-;     fadd       [piD180]
-     fadd	dword[piD128]
-     add	esi,4
-     add	edi,4
-     loop	@b
-     ffree	st
-
-     mov	esp,ebp
-     pop	ebp
-ret
-end if
 ;------
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:

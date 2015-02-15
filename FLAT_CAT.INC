@@ -1,4 +1,4 @@
-CATMULL_SHIFT equ 16
+CATMULL_SHIFT equ 8
 
 
 flat_triangle_z:
@@ -97,10 +97,33 @@ flat_triangle_z:
 	mov	.dz12,0
 	jmp	.ft_dx12_done
    .ft_dx12_make:
-	mov	ax,.x2
+if 0
+	mov	cx,.x2
+	sub	cx,.x1	       ; version with two mul and one div
+	movsx	ecx,cx
+	movsx	ebx,bx
+
+	mov	eax,65536
+	cdq
+	idiv	ebx
+	mov	ebx,eax
+	imul	ecx
+	sar	eax,8
+	mov	.dx12,eax
+
+	mov	cx,.z2
+	sub	cx,.z1
+	movsx	ecx,cx
+	mov	eax,ebx
+	imul	ecx
+	sar	eax,8
+	mov	.dz12,eax
+else
+	mov	ax,.x2	     ; version with two div
 	sub	ax,.x1
 	cwde
 	movsx	ebx,bx
+
 	shl	eax,ROUND
 	cdq
 	idiv	ebx
@@ -109,10 +132,12 @@ flat_triangle_z:
 	mov	ax,.z2
 	sub	ax,.z1
 	cwde
+
 	shl	eax,CATMULL_SHIFT
 	cdq
 	idiv	ebx
 	mov	.dz12,eax
+end if
   .ft_dx12_done:
 	mov	bx,.y3	     ; calc delta 13
 	sub	bx,.y1
@@ -121,6 +146,36 @@ flat_triangle_z:
 	mov	.dz13,0
 	jmp	.ft_dx13_done
    .ft_dx13_make:
+if 0
+	mov	cx,.x3
+	sub	cx,.x1
+	movsx	ecx,cx
+	movsx	ebx,bx
+
+	mov	eax,256
+	cdq
+	idiv	ebx
+	mov	ebx,eax
+	imul	ecx
+
+
+;        shl     eax,ROUND
+;        cdq
+;        idiv    ebx
+	mov	.dx13,eax
+
+
+
+;        mov     ax,.z2
+;        sub     ax,.z1
+;        cwde
+	mov	cx,.z3
+	sub	cx,.z1
+	movsx	ecx,cx
+	mov	eax,ebx
+	imul	ecx
+	mov	.dz13,eax
+else
 	mov	ax,.x3
 	sub	ax,.x1
 	cwde
@@ -137,6 +192,7 @@ flat_triangle_z:
 	cdq
 	idiv	ebx
 	mov	.dz13,eax
+end if
     .ft_dx13_done:
 	mov	bx,.y3	     ; calc delta 23
 	sub	bx,.y2

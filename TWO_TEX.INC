@@ -171,6 +171,7 @@ two_tex_triangle_z:
        loop	@b
        jmp	.bt_dx12_done
  .bt_dx12_make:
+if 1
        mov	ax,.x2
        sub	ax,.x1
        cwde
@@ -180,6 +181,95 @@ two_tex_triangle_z:
        idiv	ebx
 ;      mov      .dx12,eax
        push	 eax
+
+else
+
+	mov    cx,.x2
+	sub    cx,.x1
+	movsx  ecx,cx
+	movsx  ebx,bx
+
+	mov	eax,65536
+	cdq
+	idiv	ebx
+
+	mov	ebx,eax
+	imul	ecx
+	sar	eax,8
+	push	eax
+
+       mov	cx,word[.b_x2]
+       sub	cx,word[.b_x1]
+       movsx	ecx,cx
+       mov	eax,ebx
+       imul	ecx
+       sar	eax,8
+       push	eax
+
+
+      mov      cx,word[.b_y2]
+      sub      cx,word[.b_y1]
+      movsx    ecx,cx
+      mov      eax,ebx
+      imul     ecx
+      sar      eax,8
+      push     eax
+
+      mov      cx,word[.e_x2]
+      sub      cx,word[.e_x1]
+      movsx    ecx,cx
+      mov      eax,ebx
+      imul     ecx
+      sar      eax,8
+      push     eax
+
+      mov      cx,word[.e_y2]
+      sub      cx,word[.e_y1]
+      movsx    ecx,cx
+      mov      eax,ebx
+      imul     ecx
+      sar      eax,8
+      push     eax
+
+      mov      cx,.z2
+      sub      cx,.z1
+      movsx    ecx,cx
+      mov      eax,ebx
+      imul     ecx
+      sar      eax,8
+      push     eax
+end if
+if 0
+      sub	esp,16
+      movd	xmm7,[.b_x1]
+      pxor	xmm4,xmm4
+      movd	xmm6,[.e_x1]
+      punpcklwd xmm7,xmm4
+      punpcklwd xmm6,xmm4
+      punpcklqdq xmm7,xmm6
+      movd	xmm6,[.b_x2]
+      movd	xmm5,[.e_x2]
+      punpcklwd xmm6,xmm4
+      punpcklwd xmm5,xmm4
+      punpcklqdq xmm6,xmm5
+      psubd	xmm6,xmm7
+      movd	xmm3,ebx
+      pshufd	xmm3,xmm3,0
+      pmulld	xmm6,xmm3 ; PMULLW
+      psrad	xmm6,16
+      pshufd	 xmm6,xmm6,00011011b
+      movups	.dey12q,xmm6
+
+      mov      cx,.z2
+      sub      cx,.z1
+      movsx    ecx,cx
+      mov      eax,ebx
+      imul     ecx
+      sar      eax,16
+      push     eax
+
+
+end if
 if Ext >= SSE2
        sub	 esp,16
        cvtsi2ss  xmm3,ebx
@@ -296,6 +386,7 @@ end if
 	cdq
 	idiv	ebx
 	push	eax
+;end if
    .bt_dx12_done:
 
        mov	bx,.y3	     ; calc delta13
