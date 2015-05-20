@@ -1,8 +1,9 @@
 
-;rotary about arbitrary vector implemented by Maciej Guba
+;  rotary about arbitrary vector implemented by Maciej Guba,
+;  macgub3@wp.pl
 ;  ebx - normalized vector 3 dwords, each dword coefficient
 ;  esi - cosinus and sinus of angle
-;  edi - desieres matrix
+;  edi - desired matrix
 make_arbitrary_mx:
  .nx	  equ dword[ebx]
  .ny	  equ dword[ebx+4]
@@ -122,13 +123,17 @@ ret
 
 
 
-save_object:	   ; make_object - rotate around axis, do points list
-		   ; do triangles list and save to 3ds file
+save_object:	   ; make_object - rotate around vector, do points list
+		   ; do triangles list
    pushad
-  .counter equ word [ebp-4]
-  .rot_points_ptr equ  dword [ebp-8]
-  .one_deg equ dword [ebp-12]
-  .steps   equ word  [ebp-16]
+  .counter	    equ dword [ebp-4]
+  .rot_points_ptr   equ dword [ebp-8]
+  .one_deg	    equ dword [ebp-12]
+  .steps	    equ dword [ebp-16]
+  .segments_counter equ dword [ebp-20]
+  .Bpoints_ptr	    equ dword [ebp-24]	    ; pointer to actual non rotated curve segment
+  .seg_tri_counter  equ dword [ebp-28]
+  .last_tri_counter equ dword [ebp-32]
    mov	ebp,esp
    sub	esp,64
 
@@ -147,12 +152,18 @@ save_object:	   ; make_object - rotate around axis, do points list
    fstp  .one_deg
 
    mov	.rot_points_ptr,Bpoints_r      ; points describing rotated solid
+   mov	.Bpoints_ptr,Bpoints	       ; pointer to current non rotated curve segment
+   mov	.segments_counter,0
+
+ .loop2:
+
+   xor	 eax,eax
  .loop1:
 
    push  eax
    mov	 ebx,Bx_axis_v
    mov	 edi,Bmatrix
-   mov	 .counter,ax	    ; degrees counter
+   mov	 .counter,eax	     ; degrees counter
    fld	 .one_deg
    fimul .counter
    fsincos
@@ -164,38 +175,51 @@ save_object:	   ; make_object - rotate around axis, do points list
    mov	 ebx,Bmatrix
    mov	 ecx,BSTEPS   ;[maxcountervar]
 
-   mov	esi,Bpoints
-   mov	edi,.rot_points_ptr
+   mov	 esi,.Bpoints_ptr
+   mov	 edi,.rot_points_ptr
    pushad
-   call mul_matrix
+   call  mul_matrix
    popad
    pop	 eax
 
    add	 .rot_points_ptr,BSTEPS*12
-   inc	 eax
-   cmp	 eax,BROTARY_STEPS+2
+   add	 eax,1
+   cmp	 eax,BROTARY_STEPS ;;+2  ;;        <-----
    jne	 .loop1
+
+   add	 .Bpoints_ptr,BSTEPS * 12
+   add	 .segments_counter,1
+   cmp	 .segments_counter,BSEGMENTS
+   jnz	 .loop2
+
+
+
 
    ; do triangles list
 
-
-
-   mov	 esi,Btriangles
-
-   mov	  edx,BSTEPS-2
+   mov	  esi,Btriangles
    mov	  [Btriangles_count],0	   ; do triangles list
-   xor	  ebx,ebx
+   mov	  .seg_tri_counter,0
+ .loop_seg_tri:
+   mov	  edx,.seg_tri_counter
+   mov	  eax,BSTEPS*BROTARY_STEPS ;(BROTARY_STEPS-1) ;
+   mul	  edx
+
+   mov	  edx,(BSTEPS-1) ;;;-2); 0000000 * BSEGMENTS       ;     <------
+
+
+   mov	  ebx,eax
   .oop2:
    mov	  ecx,BSTEPS-1
   @@:
    mov	  ax,bx
    mov	  [esi],ax
    inc	  ax
-   mov	  [esi+8],ax
+   mov	  [esi+6],ax
    mov	  [esi+4],ax
    add	  ax,BSTEPS-1
    mov	  [esi+2],ax
-   mov	  [esi+6],ax
+   mov	  [esi+8],ax
    inc	  ax
    mov	  [esi+10],ax
    add	  esi,12
@@ -209,14 +233,16 @@ save_object:	   ; make_object - rotate around axis, do points list
    jnz	  .oop2
 
 
-
-  ;   mov   ax,[maxcountervar]
-  ;   int3
-
-
-
-   mov	  ecx,(BSTEPS-1) * (BSTEPS-1) - 1
-   xor	  ebx,ebx
+   mov	 eax, .seg_tri_counter
+   add	 eax,1
+   mov	 ecx,BSTEPS * BSTEPS
+   mul	 ecx
+   mov	 ecx,eax
+   sub	 ecx,BSTEPS; - 1
+   mov	 ebx,eax
+   sub	 ebx,BSTEPS * BSTEPS
+   mov	 .last_tri_counter,ebx
+   add	 .last_tri_counter,BSTEPS - 1
  @@:
    mov	  eax,ebx
    mov	  [esi],ax
@@ -230,9 +256,13 @@ save_object:	   ; make_object - rotate around axis, do points list
    add	  esi,12
    add	  [Btriangles_count],2
    inc	  ebx
-   cmp	  ebx,BSTEPS-1
+   cmp	  ebx,.last_tri_counter
    jne	  @b
 
+
+   add	 .seg_tri_counter,1
+   cmp	 .seg_tri_counter,BSEGMENTS
+   jnz	 .loop_seg_tri
 
    mov	 [esi],dword -1
 
@@ -244,41 +274,34 @@ save_object:	   ; make_object - rotate around axis, do points list
    mov	 edi,triangles
    cld
    mov	 ecx,[Btriangles_count]
-;   lea   ecx,[ecx*3]
-;   shr   ecx,1
  @@:
    movsd
    movsw
    loop @b
-;   rep  movsd
+
    mov	dword[edi+4],-1
 
 
-    mov ecx,[global_points_counter] ;MAX_COUNTER*MAX_COUNTER  ;all points count
-    mov eax,BROTARY_STEPS-1
-    mul ecx
+ ;   mov ecx,[global_points_counter] ;MAX_COUNTER*MAX_COUNTER  ;all points count
+    mov eax,BROTARY_STEPS*BSTEPS*BSEGMENTS
+ ;   mul ecx
     mov [points_count_var],ax
 
 
- ;  mov  [points_count_var],(BSTEPS-1) * (BSTEPS-1) - 1       ;           400
 
-   mov	 esi,Bpoints_r	     ;       [points_count_var]
+
+   mov	 esi,Bpoints_r
    mov	 edi,points_r
-   movzx ecx,[points_count_var]  ;,(BROTARY_STEPS-1) * (BSTEPS-1) - 1 ;[global_points_counter]
+   movzx ecx,[points_count_var]
    lea	 ecx,[ecx*3]
    rep	 movsd
    movsd
- ;  mov   dword[edi+4],-1
 
 
    mov	ebx, [Btriangles_count]
    mov	[triangles_count_var],bx
-;   mov  eax,[global_points_counter]
- ;  mov  [points_count_var],(BROTARY_STEPS-1) * (BSTEPS-1) - 1;ax
-;int3
 
-
-     pushad
+    pushad
     push   dword points_r
     movzx  ecx,[points_count_var]
     push   ecx
@@ -288,23 +311,15 @@ save_object:	   ; make_object - rotate around axis, do points list
     popad
     call   calc_bumpmap_coords
 
+    mov   esp,ebp
+    popad
+ret
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-if 0
-
+save3ds:
     pushad
+    mov   ebp,esp
+
     mov edi,Bfile_buffer
     mov [edi],word 4d4dh
     add edi,6
@@ -317,25 +332,21 @@ if 0
     mov [edi],word 4100h     ;    [global_points_counter]
     add  edi,6
     mov [edi],word 4110h
-    mov ecx,[global_points_counter] ;MAX_COUNTER*MAX_COUNTER  ;all points count
-
-    mov eax,BROTARY_STEPS-1
-    mul ecx
-    mov ecx,eax
+    movzx ecx,[points_count_var]
 
     mov edx,ecx
     mov [edi+6],cx
     add edi,8
-    mov esi,Bpoints_r
+    mov esi,points_r
     xor ebx,ebx
     lea ecx,[ecx*3]
 @@:
     rep movsd
     mov  [edi],word 4120h
-    mov  ecx,[Btriangles_count]
+    movzx ecx,[triangles_count_var]
     mov  [edi+6],cx
     add  edi,8
-    mov  esi,Btriangles
+    mov  esi,triangles
     cld
  @@:
     movsd
@@ -343,28 +354,18 @@ if 0
     add  edi,2
     loop @b
 
-
-
     sub  edi,Bfile_buffer
     mov  [Bfile_buffer+2],edi
     mov  [Bfile_size],edi
-
-    invoke  GetStdHandle, STD_OUTPUT_HANDLE
-    mov  [Bfile_handle],eax
     invoke  CreateFile,Bfile_name, GENERIC_WRITE, 0, 0,CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0
+     mov  [Bfile_handle],eax
     invoke  WriteFile,eax,Bfile_buffer,[Bfile_size],Bbyteswritten, 0
     invoke  CloseHandle,[Bfile_handle]
 
-
-
-
-    popad
-end if
     mov   esp,ebp
     popad
 ret
 
-if 0
 save_pipe:	  ; Make object (Bezier pipe) - make vector using every
 		  ; pair of points, set third point with changed z coord.
 		  ; (radius lenght), rotate BSTEPS times and do so with
@@ -380,13 +381,15 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
   .cur_vector	       equ   dword[ebp-28]
   .3rd_point_z	       equ   dword[ebp-32]
   .3rd_point_y	       equ   dword[ebp-36]
-  .cur_point	     equ   dword[ebp-40]
+  .cur_point	       equ   dword[ebp-40]
   .radius	       equ   dword[ebp-44]
   .b_curve_points_ptr  equ   dword[ebp-48]
   .counter2	       equ   dword[ebp-52]
+  .additionY	       equ   dword[ebp-56]
+  .additionX	       equ   [ebp-60]
 
    mov	ebp,esp
-   sub	esp,64
+   sub	esp,128
 
    mov	esi,Bx1_axis	  ; radius = lenght of axis
    mov	edi,Bx2_axis
@@ -412,17 +415,12 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    fidiv .steps
    fstp  .one_deg
 
-;   mov   edi,Bpoints
-;   mov   eax,.radius
-;   mov   ecx,BSTEPS
-;   cld
-; @@:
-;   add   edi,8
-;   stosd
-;   loop  @b
-
    mov	.rot_points_ptr,Bpoints_r
    mov	.b_curve_points_ptr,Bpoints
+
+   xor	ecx,ecx
+ .loop_segment:
+   push ecx
 
    mov	.counter2,1
 
@@ -435,36 +433,29 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    lea	edi,.cur_vector
    call normalize_vector
 
-;   mov  edi,.b_curve_points_ptr
-;   push .radius
-;   pop  dword[edi+8]
 
-   mov	esi,.b_curve_points_ptr
-   lea	edi,.cur_point
-   fld	dword[esi]
-   fadd dword[esi+12]
+   mov	 esi,.b_curve_points_ptr
+   lea	 edi,.cur_point
+   fld	 dword[esi]
+   fst	 dword .additionX
+   fadd  dword[esi+12]
    fidiv [i2]
-   fstp dword[edi]
-   fld	dword[esi+4]
-   fadd dword[esi+16]
+   fsub  dword[esi]
+   fstp  dword[edi]
+   fld	 dword[esi+4]
+   fst	 .additionY
+   fadd  dword[esi+16]
    fidiv [i2]
+   fsub  dword[esi+4]
    fstp  dword[edi+4]
    fld	 .radius
    fstp  dword[edi+8]
 
 
-;   cld
-;   movsd
-;   movsd
-;   mov  eax,.radius
-;   stosd
-
 
  .loop2:
-
    lea	 ebx,.cur_vector	     ; make rotary matrix
    mov	 edi,Bmatrix
-   fninit
    fld	 .one_deg
    fimul .counter
    fsincos
@@ -472,8 +463,6 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    fstp  [Bcosinus]
    lea	 esi,[Bsinus]
    call  make_arbitrary_mx
-
-
 
    mov	 ebx,Bmatrix
    mov	 ecx,1
@@ -483,23 +472,38 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    call  mul_matrix
    popad
 
+   mov	  edi,.rot_points_ptr
+   movlps xmm0,[edi]
+   movlps xmm1,.additionX
+   addps  xmm0,xmm1
+   movlps [edi],xmm0
+
    add	 .rot_points_ptr,12
    inc	 .counter
    cmp	 .counter,BSTEPS + 1
    jnz	 .loop2
+
    add	 .b_curve_points_ptr,12
    inc	 .counter2
-   cmp	 .counter2,BSTEPS + 2
+   cmp	 .counter2,BSTEPS + 1;2
    jnz	 .loop1
+   pop	 ecx
+   add	 ecx,1
+   cmp	 ecx,BSEGMENTS
+   jne	 .loop_segment
 
-
-
-   xor	eax,eax 	     ; do triangles list
+	     ; do triangles list
    mov	esi,Btriangles
    mov	[Btriangles_count],0
-   mov	edx,BSTEPS - 2
+   mov	.counter2,0	     ;segments counter
+ .loop_seg_tri:
+   mov	 eax,.counter2
+   mov	 ecx,BSTEPS * BSTEPS
+   mul	 ecx
+   mov	 edx,BSTEPS  -	2
+   sub	 edx,.counter2
  .oop:
-   mov	ecx,BSTEPS - 1
+   mov	 ecx,BSTEPS - 1
  @@:
    mov	[esi],ax
    mov	bx,ax
@@ -507,7 +511,6 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    mov	[esi+2],ax
    add	bx,BSTEPS
    mov	[esi+4],bx
-
    mov	[esi+6],bx
    inc	bx
    mov	[esi+8],bx
@@ -515,91 +518,38 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    add	esi,12
    add	[Btriangles_count],2
    loop @b
-;   add  eax,2
+
    inc	eax
    dec	edx
-   jnz .oop
+   jnz	.oop
 
-;   mov  ecx,BSTEPS
-; @@:
-;   xor  eax,eax
-;   mov  ebx,BSTEPS*(BSTEPS + 1)
-;   mov  [esi],ax
-;   mov  dx,ax
-;   inc  ax
-;   mov  [esi+2],ax
-;   mov  [esi+4],bx
-;   mov  [esi+6],ax
-;   inc  bx
-;   mov  [esi+8],bx
-;   add  esi,12
-;   loop @b
-end if
-if 0
-
-
-   ; do triangles list
-
-   mov	  esi,Btriangles
-
-   mov	  edx,BSTEPS-2
-   mov	  [Btriangles_count],0	   ; do triangles list
-   xor	  ebx,ebx
-  .oop2:
-   mov	  ecx,BSTEPS-1
-  @@:
-
-   mov	  ax,bx
-   mov	  [esi],ax
-   inc	  ax
-   mov	  [esi+8],ax
-   mov	  [esi+4],ax
-   add	  ax,BSTEPS-1
-   mov	  [esi+2],ax
-   mov	  [esi+6],ax
-   inc	  ax
-   mov	  [esi+10],ax
-   add	  esi,12
-   inc	  bx
-   add	  [Btriangles_count],2
-   loop   @b
-   add	  bx,1
-
-   dec	  dx
-   cmp	  dx,0
-   jnz	  .oop2
-
-
-
-  ;   mov   ax,[maxcountervar]
-  ;   int3
-
-
-
-   mov	  ecx,(BSTEPS-1) * (BSTEPS-1) - 1
-   xor	  ebx,ebx
+   ;last strip of triangles
+   mov	 eax,BSTEPS * BSTEPS
+   mul	 .counter2
+   mov	 ecx,BSTEPS-2
+   sub	 ecx,.counter2
  @@:
-   mov	  eax,ebx
-   mov	  [esi],ax
-   inc	  ax
-   mov	  [esi+2],ax
-   mov	  [esi+4],cx
-   mov	  [esi+6],cx
-   inc	  cx
-   mov	  [esi+8],ax
-   mov	  [esi+10],cx
-   add	  esi,12
-   add	  [Btriangles_count],2
-   inc	  ebx
-   cmp	  ebx,BSTEPS-1
-   jne	  @b
+   mov	 [esi],ax
+   mov	 bx,ax
+   add	 bx,BSTEPS-1
+   mov	 [esi+2],bx
+   mov	 [esi+6],bx
+   inc	 bx
+   mov	 [esi+4],bx
+   mov	 [esi+8],bx
+   add	 bx,BSTEPS-1
+;   add  ax,BSTEPS*2-1
+   mov	 [esi+10],bx ;ax
+   add	 esi,12
+   add	 [Btriangles_count],2
+   add	 eax,BSTEPS
+   loop  @b
+
+   add	.counter2,1
+   cmp	.counter2,BSEGMENTS  ;[licznik_debug],1  ;BSEGMENTS+1
+   jne	.loop_seg_tri
 
 
-   mov	 [esi],dword -1
-
-
-end if
-if 0
 
    mov	 esi,Btriangles 	   ; copy triangles list
    mov	 edi,triangles
@@ -643,81 +593,12 @@ if 0
     popad
     call   calc_bumpmap_coords
 
-
-
-
-end if
-
-
-
-
-
-
-
-
-
-
-if 0
-
-    pushad
-    mov edi,Bfile_buffer
-    mov [edi],word 4d4dh
-    add edi,6
-    mov [edi],word 3d3dh
-    add edi,6
-    mov [edi],word 4000h
-    add edi,6
-    mov [edi],byte 0
-    inc edi
-    mov [edi],word 4100h     ;    [global_points_counter]
-    add  edi,6
-    mov [edi],word 4110h
-    mov ecx,[global_points_counter] ;MAX_COUNTER*MAX_COUNTER  ;all points count
-
-    mov eax,BROTARY_STEPS-1
-    mul ecx
-    mov ecx,eax
-
-    mov edx,ecx
-    mov [edi+6],cx
-    add edi,8
-    mov esi,Bpoints_r
-    xor ebx,ebx
-    lea ecx,[ecx*3]
-@@:
-    rep movsd
-    mov  [edi],word 4120h
-    mov  ecx,[Btriangles_count]
-    mov  [edi+6],cx
-    add  edi,8
-    mov  esi,Btriangles
-    cld
- @@:
-    movsd
-    movsw
-    add  edi,2
-    loop @b
-
-
-
-    sub  edi,Bfile_buffer
-    mov  [Bfile_buffer+2],edi
-    mov  [Bfile_size],edi
-
-    invoke  GetStdHandle, STD_OUTPUT_HANDLE
-    mov  [Bfile_handle],eax
-    invoke  CreateFile,Bfile_name, GENERIC_WRITE, 0, 0,CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0
-    invoke  WriteFile,eax,Bfile_buffer,[Bfile_size],Bbyteswritten, 0
-    invoke  CloseHandle,[Bfile_handle]
-
-
-
-
+    mov   esp,ebp
     popad
-end if
-;    mov   esp,ebp
-;    popad
-;ret
+ret
+
+
+
 
 
 

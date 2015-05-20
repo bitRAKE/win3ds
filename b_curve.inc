@@ -2,6 +2,13 @@
 ; author : Maciej Guba aka macgub
 ; web    : http://macgub.hekko.pl
 draw_curve:
+;in   esi - ptr to Bezier point list
+    .Bez_cur_ptr equ [ebp-4]
+    push  ebp
+    mov   ebp,esp
+    sub   esp,64
+
+    mov .Bez_cur_ptr, esi
 if 0 ;  Ext >= AVX
     fninit
     fld1
@@ -160,7 +167,7 @@ else
     shr    eax,2
     and    ebx,0x00000003    ; ebx -> rest
     mov    [rest],ebx
-     mov   [global_points_counter],0
+;     mov   [global_points_counter],0
   .oop:
     push   eax
 
@@ -168,21 +175,11 @@ else
     call   calc_voxel
 
 
-
-
-
-
-
-
-
-
-    cmp   [Bsave_flag],1
-    jne   .draw_points
-
     mov      edi,[global_points_counter]    ; do points list
     shl      edi,2
     lea      edi,[edi*3]
-    add      edi,Bpoints
+    add      edi,.Bez_cur_ptr
+
     movaps   xmm0,[Bpx1]
     movaps   xmm1,[Bpy1]
     movaps   xmm2,[Bpz1]
@@ -203,7 +200,7 @@ else
 .draw_points:
 ;===alternative2
     pushad
-    mov      ecx,XRES
+    mov      ecx,BXRES
     movaps   xmm0,[Bpy1]
 ;    minps    xmm0,[maxy]
 ;    maxps    xmm0,[minxy]
@@ -278,7 +275,7 @@ else
     dec    eax
     or	   eax,eax   ;[maxcountervar]
     jnz    .oop
-    mov   [Bsave_flag],0
+;    mov   [Bsave_flag],0
 
 end if
 
@@ -328,7 +325,8 @@ end if
     or	   eax,eax   ;[maxcountervar]
     jnz    .loop_rest
   .end:
-
+   mov	 esp,ebp
+   pop	 ebp
 ret
 if 0 ; Ext >= AVX
 calc_voxelAVX:

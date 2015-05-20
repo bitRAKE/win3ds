@@ -1,88 +1,35 @@
 Bdraw_all:
+    .ptr  equ dword[ebp-8]
+
+     push  ebp
+     mov   ebp,esp
+     sub   esp,64
+
+
+
      mov   ecx,BXRES * BYRES
      cld
      mov   eax,0xff1f1f1f
      mov   edi,Bbuffer
      rep   stosd
 
-     movzx eax,word[Bipy1]
-     shl   eax,16
-     mov   ax,[Bipx1]
-     mov   cl,0
-     pushad
-     call  Bputpixel
-     popad
-
-
-     movzx eax,[Bipy2]
-     shl   eax,16
-     mov   ax,[Bipx2]
-     mov   cl,1
-     pushad
-     call  Bputpixel
-     popad
-
-     movzx eax,[Bipy3]
-     shl   eax,16
-     mov   ax,[Bipx3]
-     mov   cl,2
-     pushad
-     call  Bputpixel
-     popad
-
-     movzx eax,[Bipy4]
-     shl   eax,16
-     mov   ax,[Bipx4]
-     mov   cl,3
-     pushad
-     call  Bputpixel
-     popad
+     mov   [global_points_counter],0
 
      fninit
-     fild  word[Bipx1]
-     fstp  [Bp1x]
-     fild  [Bipy1]
-     fidiv [i3]   ; proteza
-     fstp  [Bp1y]
-     mov   [Bp1z],0.0
-
-     fild  [Bipx2]
-     fstp  [Bp2x]
-     fild  [Bipy2]
-     fidiv [i3]    ; proteza
-     fstp  [Bp2y]
-     mov   [Bp2z],0.0
-
-     fild  [Bipx3]
-     fstp  [Bp3x]
-     fild  [Bipy3]
-     fidiv [i3]      ; proteza
-     fstp  [Bp3y]
-     mov   [Bp3z],0.0
-
-     fild  [Bipx4]
-     fstp  [Bp4x]
-     fild  [Bipy4]
-     fidiv [i3]      ; proteza
-     fstp  [Bp4y]
-     mov   [Bp4z],0.0
-
      push  dword BXRES
      fild  word[Bix1_axis]
-  ;   fchs                   ; proteza
      fiadd dword[esp-4]
      fstp  dword[Bx1_axis]
      fild  [Biy1_axis]
      fstp  [By1_axis]
-     mov   [Bz1_axis],0.0
+     mov   dword[Bz1_axis],0.0
 
      fild  word[Bix2_axis]
-   ;  fchs                   ; proteza
      fiadd dword[esp-4]
      fstp  dword[Bx2_axis]
      fild  [Biy2_axis]
      fstp  [By2_axis]
-     mov   [Bz2_axis],0.0
+     mov   dword[Bz2_axis],0.0
      pop   eax
 
      mov   eax,[Bix1_axis]   
@@ -107,33 +54,72 @@ Bdraw_all:
      call   linea
      popad
 
-
-
+     mov   esi,Biderives	; draw derives -> lines
+     mov   ecx,BSEGMENTS*2
+  @@:
      pushad
-     movzx  eax,word[Bipx1]
-     movzx  ebx,[Bipy1]
-     movzx  ecx,[Bipx2]
-     movzx  edx,[Bipy2]
+     movzx  eax,word[esi]
+     movzx  ebx,word[esi+2]
+     movzx  ecx,word[esi+4]
+     movzx  edx,word[esi+6]
      mov    [screen_width_var],BXRES
      call   linea
      popad
+     add    esi,8
+     loop   @b
+
+
+     mov  esi,Biderives
+     xor  ecx,ecx		    ; draw red sqares
+   @@:				    ; derives start and end
+     mov  eax,dword[esi]
+     pushad
+     call  Bputpixel
+     popad
+     add   esi,4
+     inc   ecx
+     cmp   ecx,BSEGMENTS*4 ;*3+1
+     jnz   @b
+
+
+
+
+
+
+     xor   edx,edx		    ; draw segments of bezier curves
+     mov   esi,Biderives
+     mov   .ptr,Bpoints
+  .next_seg:
+     push  edx
+     xor   ebx,ebx
+   @@:
+     fninit
+     fild  word[esi]
+     fstp  [ebx+Bp1x]
+     fild  word[esi+2]
+     fstp  [ebx+Bp1y]
+     mov   dword[ebx+Bp1z],0.0
+
+     add   esi,4
+     add   ebx,12
+     cmp   ebx,48
+     jnz   @b
+
 
      pushad
-     movzx  eax,[Bipx3]
-     movzx  ebx,[Bipy3]
-     movzx  ecx,[Bipx4]
-     movzx  edx,[Bipy4]
-     mov    [screen_width_var],BXRES
-     call   linea
-     mov    [screen_width_var],XRES
-     mov    [lbuffer_ptr],buffer
-     popad
+     mov      esi,.ptr
+     call     draw_curve
+   @@:
 
-     pushad
-     call  draw_curve
- ;    mov   eax,[global_points_counter]
- ;    int3
      popad
+   ;000000000000  add	 .ptr,BSTEPS * 12
+     pop    edx
+     add    edx,1
+     cmp    edx,BSEGMENTS
+     jnz   .next_seg
+
+     mov    esp,ebp
+     pop    ebp
 ret
 Bputpixel:
   emms
@@ -182,4 +168,26 @@ Bputpixel:
   rep	  stosd
 
   emms
+ret
+Binit_derives:
+   rdtsc
+   mov	[rand_seed],ax
+   mov	esi,Biderives
+   mov	ecx,BSEGMENTS*4
+ @@:
+   push  ecx
+
+   xor	 ecx,ecx
+   mov	 edx,BXRES-1
+   call  random
+   mov	 word[esi],ax
+
+   xor	 ecx,ecx
+   mov	 edx,BYRES-1
+   call  random
+   mov	 word[esi+2],ax
+
+   add	 esi,4
+   pop	 ecx
+   loop  @b
 ret

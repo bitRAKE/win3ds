@@ -392,30 +392,65 @@ calc_bumpmap_coords:	  ; map texture, bump
       inc	ecx
 
    .again:
-      cmp	[map_flag],0
-      jne	.spherical
+      cmp	[map_flag],2
+      jg	.spherical
        ; choose map planar or spherical
+       ; map flag 1,2,3 - various planar mapping
+      cmp      [map_flag],0
+      jne      @f
+      xor      eax,eax
+      mov      ebx,4
+      jmp      .do_planar
+  @@:
+      cmp      [map_flag],1
+      jne      @f
+      mov      eax,4
+      mov      ebx,8
+      jmp      .do_planar
+  @@:
+;      cmp      [map_flag],3
+;      jne      @f
+      mov      eax,8
+      mov      ebx,4
+   .do_planar:
    @@:
-      fld	dword[esi]
+      fld	dword[esi+eax]
       fimul	[tex_x_div2]   ; planar map
       fiadd	[tex_x_div2]
       fistp	word[edi]
 
-      fld	dword[esi+4]
+      fld	dword[esi+ebx]
       fimul	[tex_x_div2]
       fiadd	[tex_x_div2]
       fistp	word[edi+2]
 
       add      esi,12
       add      edi,4
-      loop     @b
+      loop     .do_planar
 
       jmp	.end
 ;      cmp       [map_tex_flag],1
 ;      jne       .cylindric
    .spherical:
-      ; spherical mapping around y axle
-
+;
+;      cmp      [map_flag],3
+;      jne      @f
+;      xor      eax,eax
+;      mov      ebx,4
+;      jmp      .do_sp
+;  @@:
+;      cmp      [map_flag],4
+;      jne      @f
+;      mov      eax,4
+;      mov      ebx,8
+;      jmp      .do_sp
+;  @@:
+;;      cmp      [map_flag],3
+;;      jne      @f
+;      mov      eax,8
+;      mov      ebx,0
+;      ; spherical mapping around y axle
+;   .do_sp
    @@:
       fld	dword[esi]     ; x coord
       fld	dword[esi+8]   ; z coord
