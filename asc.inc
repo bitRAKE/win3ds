@@ -536,7 +536,7 @@ write_asc:
        push  esi
        lea   esi,[ecx*3]
        shl   esi,2
-       add   esi,points_r
+       add   esi,points_rotated
        add   esi,ebx
        call  ftoa
 

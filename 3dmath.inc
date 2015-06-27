@@ -276,21 +276,24 @@ else
     addps    xmm0,xmm1
     addps    xmm0,xmm2
 
-    movups   [edi],xmm0
+    movlps   [edi],xmm0
+    movhlps  xmm0,xmm0
+    movss    [edi+8],xmm0
 
     add      esi,12
     add      edi,12
     dec      ecx
     jne      .again
-    mov      [edi],dword -1
+;    mov      [edi],dword -1
 end if
 ret
-if 0
+
 ;----------------------------------------------
 ;  esi - pointer to 3x3 matrix
+;  ebx - ptr to scale
 add_scale_to_matrix:
      fninit
-     fld     [rsscale]
+     fld     dword[ebx]
      fld     dword[esi] 	   ;-----
      fmul    st,st1
      fstp    dword[esi]
@@ -323,7 +326,7 @@ add_scale_to_matrix:
      fstp    dword[esi+32]	   ;------
 
 ret
-
+if 0
 ;in   esi - offset to 3d points  (point as 3 dwords float)
 ;     edi - offset to 2d points  ( as 3 words integer)
 ;     ecx - number of points

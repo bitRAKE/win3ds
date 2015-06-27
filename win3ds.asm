@@ -1,45 +1,57 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds07 - *.3ds / *.asc files viewer + demonstration of
-;;	    several graphics effects + tiny based on rotated Bezier
-;;	    curves and Bezier pipes editor.
+;; program: Win3ds08 - *.3ds / *.asc files viewer + demonstration of
+;;          several graphics effects + tiny based on Bezier curves
+;;          editor.
 ;; author:  Maciej Guba aka macgub
-;; web	 :  www.macgub.hekko.pl
+;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Key description :
-;;	    SPACE -  switching beetwen displaying  models: flat,
-;;	       smooth shading, spherical environment, texture, bump,
-;;	       smooth + texture, two texture and bump + texture
-;;	       mapping pararell, edges only (smooth shaded, textured
-;;	       lines), flat with float single precision Z coordinate;
-;;	    TAB - generate three unlinear directional lights (Phongs
-;;	       illumination);
-;;	    F1 - motion blur on/off;
-;;	    F2 - switching between objects (from file and predefined:
-;;	       heart and tetrahedron), also turning on edit rotary
-;;	       bezier  option - (setting object parameters: green line
-;;	       with  blue begin and end - rotary arbitrary vector,
-;;	       green lines with red bars - derives, to change derives
-;;	       and arbitrary vector move cursor on red, or blue bar,
-;;	       press left button on it and move mouse, currently edited
-;;	       object will be  show on the fly), also bezier pipes
-;;	       editing option - (editing pipes like in previous rotary
-;;	       object, but rotatry vector - in this editing option its
-;;	       lenght determines bezier pipes radius);
-;;	    F3/F4(+/-) keys - zoom in/out;
-;;	    F5 - choose   bumps also texture mapping planar or
-;;	       spherical (planar according to axis X, Y, Z);
-;;	    F6 - switching between random bumps and texture dependent;
-;;	    F7 - select  texture: red white stripes and 2d version of
-;;	       one predefined 3d object;
-;;	    F8 - save 3d currently shown object to file "object.asc" and
-;	       "object.3ds";
-;;	    ESC - exit.
+;;          SPACE -  switching beetwen displaying  models: flat,
+;;             smooth shading, spherical environment, texture, bump,
+;;             smooth + texture, two texture and bump + texture
+;;             mapping pararell, edges only (smooth shaded, textured
+;;             lines), flat with float single precision Z coordinate;
+;;          TAB - generate three unlinear directional lights (Phongs
+;;             illumination);
+;;          F1 - motion blur on/off;
+;;          F2 - switching between objects (from file and predefined:
+;;             heart and tetrahedron), also turning on edit rotary
+;;             Bezier  option - ( Setting object parameters: green line
+;;             with  blue begin and end - rotary arbitrary vector,
+;;             green lines with red bars - derives, to change derives
+;;             and arbitrary vector move cursor on red, or blue bar,
+;;             press left button on it and move mouse. Currently edited
+;;             object will be  show on the fly. Rotate independent
+;;             current segment of Bezier solid, marked with green frame,
+;;             by pressing and moving left mouse button on main view
+;;             window. Rotating independent segment around its center
+;;             point. Translate current segment by moving mouse with
+;;             right  button pressed - <this feature not works correct
+;;             for now> ); Also Bezier pipes editing option - (editing
+;;             pipes like in previous rotary object, but rotatry vector,
+;              in this editing option its lenght determines Bezier
+;;             pipes radius, also independent pipe segment rotating and
+;              translating are not implemented now);
+;;          F3/F4(+/-) keys - zoom in/out;
+;;          F5 - choose   bumps also texture mapping planar or
+;;             spherical (planar according to axis X, Y, Z);
+;;          F6 - switching between random bumps and texture dependent;
+;;          F7 - select  texture: red white stripes and 2d version of
+;;             one predefined 3d object;
+;;          F8 - save 3d currently shown object to file "object.asc" and
+;;             "object.3ds";
+;;          F9 - in Bezier rotated solid  option - cyclic switching
+;;             between current segment, current segment marked by green
+;;             frame;
+;;          F11 - main rotary on/off;
+;;          F12 - main rotary cyclic switching - around axis X, Y;
+;;          ESC - exit.
 ;;
-;;	    After run program shows dialog to open file.
-;;	    Choose file in 3ds or asc format and ...admire. ;)
+;;          After run program shows dialog to open file.
+;;          Choose file in 3ds or asc format and ...admire. ;)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's
@@ -60,7 +72,7 @@ BROTARY_STEPS = 16   ; BROTARY_STEPS and BSTEPS  must have the same
 BSTEPS = 16
 
 
-XRES equ 900 ;800 ;1600 ;1200 ;800	;choose screen size
+XRES equ 900 ;800 ;1600 ;1200 ;800      ;choose screen size
 YRES equ 600  ;450 ;900 ; 675 ;450
 SIZE_X	equ XRES
 SIZE_Y	equ YRES
@@ -80,7 +92,7 @@ SSE3 = 4
 SSE4.1 = 5
 AVX = 6
 AVX2 = 7
-Ext  = SSE2
+Ext  =	SSE2
 
 ;ZZZ_TEST equ 0
 ;ZZZ_OPEN equ 1
@@ -188,11 +200,24 @@ start:
 
 
  ;   invoke timeGetTime
- ;   mov [s_time],eax	      ;initialize start time
+ ;   mov [s_time],eax         ;initialize start time
     pushad
     mov    eax,YRES / 2
     cvtsi2ss xmm0,eax
     movss  [scale],xmm0
+
+    mov    edi,segments_rotary
+    xor    eax,eax
+    mov    ecx,BSEGMENTS*3
+    cld
+    rep    stosd
+
+
+    mov    edi,segments_add	; zero segments add struct
+    xor    eax,eax
+    mov    ecx,BSEGMENTS*3
+    rep    stosd
+
 
     call   Binit_derives
 
@@ -227,8 +252,32 @@ msg_loop:
 
 
     stdcall g_draw
-    inc  [ccounter]
-    and  [ccounter],0x000000ff
+    mov  eax,[ccounter_inc]
+;    add  [ccounter],eax
+;    and  [ccounter],0x000000ff
+
+
+    cmp   [rotary_flag],0
+    jne   @f
+    add   dword[main_rotary],eax
+    and   dword[main_rotary],0xff
+    jmp   .end_rot_inc
+  @@:
+    cmp   [rotary_flag],1
+    jne   @f
+    add   dword[main_rotary+4],eax
+    and   dword[main_rotary+4],0xff
+    jmp   .end_rot_inc
+  @@:
+    cmp   [rotary_flag],2
+    jne   @f
+    add   dword[main_rotary+8],eax
+    and   dword[main_rotary+8],0xff
+;    jmp   .end_rot_inc
+  @@:
+
+  .end_rot_inc:
+
     cmp  [hrt_flag],3		 ; hrt_flag indicates what object is current
     jl	 @f
     invoke StretchDIBits,[hdc],0,30,XRES-BXRES,YRES+30,0,0,XRES,YRES,buffer,bmi,0,SRCCOPY
@@ -284,9 +333,28 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
   end if
     cmp [wmsg],WM_KEYDOWN
     je .wmkeydown
-
-     cmp   [wmsg],WM_LBUTTONDOWN
+     cmp   [wmsg],WM_RBUTTONDOWN
      jne   @f
+     cmp   [hrt_flag],3
+     jne   @f
+     mov   [current_seg_add_flag],1
+     mov   eax,[lparam]
+     sub   ax,(XRES-BXRES)/2
+     ror   eax,16
+     movzx ebx,ax
+     sub   ebx,(YRES-BYRES)/2
+     sar   eax,16
+     mov   [current_seg_add_start],eax	; x,y
+     mov   [current_seg_add_start+4],ebx
+
+   @@:
+     cmp   [wmsg],WM_LBUTTONDOWN
+     jne   .next_mess345
+     cmp   [hrt_flag],3
+     je    @f
+     cmp   [hrt_flag],4
+     jne   .next_mess345
+   @@:
      mov   eax,[lparam]
 
      sub   ax,XRES-BXRES
@@ -315,14 +383,91 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      mov   ebx,[eax]
      and   ebx,0xff000000
      cmp   ebx,0xff000000
-     je    @f
+     je    .next_mess345
      shr   ebx,24
      mov   [Bcrucial_point],ebx
      mov   [Bmove_flag],1
+     jmp   .next_mess345
+  @@:
+     cmp   [current_seg],255
+     je    @f
+     mov   eax,[lparam]
+     ror   eax,16
+     sub   ax,30
 
-   @@:
+     cmp   ax,YRES
+     jg    @f
+     cmp   ax,0
+     jl    @f
+     ror   eax,16
+     cmp   ax,XRES
+     jg    @f
+     cmp   ax,0
+     jl    @f
+     mov   [seg_rot_flag_button_down],1
+  @@:
+   .next_mess345:
      cmp   [wmsg],WM_MOUSEMOVE
      jne   .next_msg
+     cmp   [hrt_flag],3
+     jne   @f
+     cmp   [current_seg_add_flag],1
+     jne   @f
+     mov   eax,[lparam]
+     sub   ax,(XRES-BXRES)/2
+     ror   eax,16
+     sub   ax,(YRES-BYRES)/2 - 30
+     movsx ebx,ax  ; ebx - y , eax - x
+     sar   eax,16
+     sub   eax,[current_seg_add_start]
+     sub   ebx,[current_seg_add_start+4]
+
+
+   ;  movzx ebx,ax
+     mov   dword[current_seg_add+4],ebx
+    ; shr   eax,16
+     mov   dword[current_seg_add],eax
+
+
+
+
+;     ror   eax,16
+;     sub   ax,30
+;     movzx ebx,ax
+;     mov   dword[current_seg_add+4],ebx
+;     shr   eax,16
+;     mov   dword[current_seg_add],eax
+     pushad
+     call  Bdraw_all
+     popad
+     call  save_object
+
+   @@:
+     cmp   [seg_rot_flag_button_down],1
+     jne   @f
+     cmp   [hrt_flag],3
+     jne   @f
+
+
+     mov   eax,[lparam]    ; rotate single segment of bezier
+					    ; rotated solid
+     ror   eax,16
+     sub   ax,30
+     movzx ebx,ax
+     shr   eax,16
+     movzx ecx,[current_seg]
+     shl   ecx,2
+     lea   ecx,[ecx*3]
+     and   eax,0xff
+     and   ebx,0xff
+     mov   [segments_rotary+ecx],eax
+     mov   [segments_rotary+ecx+4],ebx
+     pushad
+     call  Bdraw_all
+     popad
+     call  save_object
+
+   @@:
      cmp   [Bmove_flag],1
      jne   .next_msg
      mov   ecx,[lparam]
@@ -360,12 +505,97 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      popad
      call  save_object	 ; if hrt_flag save solid rotared curve
 
+
+
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
      jne   @f
+     mov   [seg_rot_flag_button_down],0
      mov   [Bmove_flag],0
-  @@:
 
+
+
+  @@:
+     cmp   [wmsg],WM_RBUTTONUP
+     jne   @f
+     cmp   [hrt_flag],3
+     jne   @f
+     mov   [current_seg_add_flag],0
+if 1
+     mov   eax,[main_rotary]
+     sub   eax,0xff
+     and   eax,0xff
+     mov   [seg_backward_rot],eax
+     mov   ebx,[main_rotary+4]
+     sub   ebx,0xff
+     and   ebx,0xff
+     mov   [seg_backward_rot+4],ebx
+     mov   ecx,[main_rotary+8]
+     sub   ecx,0xff
+     and   ecx,0xff
+     mov   [seg_backward_rot+8],ecx
+     mov   ebx,seg_backward_rot
+     call  init_sincos
+     movups   xmm0,[current_seg_add]
+     cvtdq2ps xmm0,xmm0
+     movlps   [current_seg_add],xmm0
+     movhlps  xmm0,xmm0
+     movss    [current_seg_add+8],xmm0
+
+     movzx  eax,[current_seg]
+     shl    eax,2
+     lea    eax,[segments_add+eax*3]
+     push   eax
+     mov    ecx,1
+     mov    esi,current_seg_add
+     mov    edi,eax
+     mov    ebx,cos_x
+     call   classic_rotor
+     pop    eax
+     movups   xmm0,[eax]
+
+     movss    xmm7,[maxscaleseg] ;=  max_scale/1
+     shufps   xmm7,xmm7,0
+     movss    xmm6,[scale]
+     shufps   xmm6,xmm6,0
+     movups   xmm5,[allsegcenter]
+     divps    xmm0,xmm6
+     divps    xmm0,xmm7
+   ;  addps    xmm0,xmm5
+
+
+     cvtps2dq xmm0,xmm0
+     movlps   [eax],xmm0
+     movhlps  xmm0,xmm0
+     movss    [eax+8],xmm0
+
+     mov      dword[current_seg_add],0
+     mov      dword[current_seg_add+4],0
+     mov      dword[current_seg_add+8],0
+
+
+end if
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   @@:
     cmp [wmsg],WM_DESTROY
     je .wmdestroy
   .defwndproc:
@@ -442,7 +672,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 ;     mov   [Bsave_flag],1
 ;     call  Bdraw_all
 ;     popad
-;     call  save_pipe	     ; save changes
+;     call  save_pipe        ; save changes
 ;     jmp   .skip11
    @@:
 
@@ -538,6 +768,35 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     call  write_asc
     call  save3ds
   @@:
+    cmp   [wparam],VK_F9
+    jnz   .next_mesf11
+    cmp   [hrt_flag],3
+    jnz   .next_mesf11
+    inc   [current_seg]
+    cmp   [current_seg],BSEGMENTS
+    jne   @f
+    mov   [current_seg],0
+  @@:
+    pushad
+    call  Bdraw_all
+    popad
+    call save_object
+
+
+  .next_mesf11:
+  @@:
+    cmp   [wparam],VK_F11
+    jnz   @f
+    inc   [ccounter_inc]
+    and   [ccounter_inc],1
+  @@:
+    cmp   [wparam],VK_F12
+    jnz   @f
+    add   [rotary_flag],1
+    cmp   [rotary_flag],2
+    jnae  @f
+    mov   [rotary_flag],0
+  @@:
     cmp [wparam],VK_ESCAPE
     jne .finish
   .wmdestroy:
@@ -590,7 +849,7 @@ open_file:
 ;   jne     .read_error
    mov	   [file_ext_flag],1  ; asc
    jmp	   .init_ptr
-;  mov	   edx,[ebx+2]
+;  mov     edx,[ebx+2]
  @@:
    mov	   [file_ext_flag],0
   .init_ptr:
@@ -615,6 +874,171 @@ open_file:
    invoke DestroyWindow,[hwnd]
    invoke ExitProcess,[msg.wParam]
 ret
+
+
+classic_rotor:
+; ecx - number points/normals
+; esi - source points/normals
+; edi - destinaion rotated points/normals
+; ebx - pointer to sincos struct
+ .again_rot:
+ ;  cmp   [rotary_flag],0
+ ;  je    .y_rot
+ ;  cmp   [rotary_flag],1
+ ;  je    .z_rot
+    .cos_x	equ	[ebx]
+    .sin_x	equ	dword[ebx+4]
+    .neg_cos_x	equ	dword[ebx+8]
+    .neg_sin_x	equ	dword[ebx+12]
+    .cos_y	equ	[ebx+16]
+    .sin_y	equ	dword[ebx+20]
+    .neg_cos_y	equ	dword[ebx+24]
+    .neg_sin_y	equ	dword[ebx+28]
+    .cos_z	equ	dword[ebx+32]
+    .sin_z	equ	dword[ebx+34]
+    .neg_cos_z	equ	dword[ebx+38]
+    .neg_sin_z	equ	dword[ebx+42]
+if Ext >= SSE3
+    movlps xmm0,[esi+4]
+    shufps xmm0,xmm0,01000100b
+    movaps xmm1,.cos_y
+    shufps xmm1,xmm1,00110100b
+    mulps  xmm0,xmm1
+    haddps xmm0,xmm0
+;    shufps xmm0,xmm0,11100100b
+    movlps [edi+4],xmm0
+else
+    fld    dword[esi+4]
+    fmul   dword .cos_y
+    fld    dword[esi+8]
+    fmul   .sin_y
+    faddp
+    fld    dword[esi+4]
+    fmul   .sin_y
+    fchs
+    fld    dword[esi+8]
+    fmul   dword .cos_y
+    faddp
+    fstp   dword[edi+8]
+    fstp   dword[edi+4]
+end if
+
+    push   dword[esi]
+    pop    dword[edi]
+  ;  jmp    .end
+  .y_rot:
+if Ext>=SSE3
+    movups xmm2,[edi]
+    shufps xmm2,xmm2,10001000b
+    movaps xmm3,.cos_x
+    shufps xmm3,xmm3,00011100b
+    mulps  xmm3,xmm2
+    haddps xmm3,xmm3
+ ;   shufps xmm3,xmm3,11000001b
+
+    movss  [edi+8],xmm3
+    psrldq xmm3,4
+    movss  [edi],xmm3
+else
+
+    fld    dword[edi]
+    fld    st
+    fmul   dword .cos_x
+    fld    dword[edi+8]
+    fmul   .sin_x
+    fchs
+    faddp
+    fstp   dword[edi]
+    fmul   .sin_x
+    fld    dword[edi+8]
+    fmul   dword .cos_x
+    faddp
+    fstp   dword[edi+8]
+;    push   dword[esi+4]
+;    pop    dword[edi+4]
+end if
+  ; jmp  .end
+  .z_rot:
+if 0
+    fld    dword[edi]
+    fld    st
+    fmul   .cos_z
+    fld    dword[edi+4]
+    fmul   .sin_z
+    faddp
+    fstp   dword[edi]
+    fchs
+    fmul   .sin_z
+    fld    dword[edi+4]
+    fmul   .cos_z
+    faddp
+    fstp   dword[edi+4]
+;    fld    dword[esi+8]
+;    fstp   dword[edi+8]
+end if
+  .end:
+    add    esi,12
+    add    edi,12
+  ;  cmp    dword[esi],-1
+  ;  jnz    @b
+  ;  loop   .again_rot
+    dec    ecx
+    jnz    .again_rot
+if 0
+    mov       edi,points_rotated
+    movss     xmm1,[scale]
+    shufps    xmm1,xmm1,0
+    movlps    xmm2,[xxadd]
+    pxor      xmm3,xmm3
+   punpcklwd xmm2,xmm3
+    cvtdq2ps  xmm2,xmm2
+    movzx     ecx,[points_count_var]
+  @@:
+    movups    xmm0,[edi]
+    mulps     xmm0,xmm1
+    addps     xmm0,xmm2
+    movlps    [edi],xmm0
+    psrldq    xmm0,8
+    movss     [edi+8],xmm0
+    add       edi,12
+    loop      @b
+end if
+ret
+init_sincos:
+;in:  ebx - ptr to integer marks of rotary
+    fninit
+    fild    dword[ebx]
+    fmul   [one_deg]
+
+
+    fsincos
+    fst   dword[cos_x]
+    fchs
+    fstp  [neg_cos_x]
+    fst   [sin_x]
+    fchs
+    fstp  [neg_sin_x]
+
+
+    fild   dword[ebx+4]
+    fmul   [one_deg]
+    fsincos
+    fst   dword[cos_y]
+    fchs
+    fstp  [neg_cos_y]
+    fst   [sin_y]
+    fchs
+    fstp  [neg_sin_y]
+    fild   dword[ebx+8]
+    fmul   [one_deg]
+    fsincos
+    fst   dword[cos_z]
+    fchs
+    fstp  [neg_cos_z]
+    fst   [sin_z]
+    fchs
+    fstp  [neg_sin_z]
+ret
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; g_draw - draw to screen buffer; main program proc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -629,7 +1053,10 @@ local .xy1 dd ?, .xy2 dd ?, .xy3 dd ?
 local .dpr dd ?, .dpr_p dd ?
 local .x_temp_var dd ?, .y_temp_var dd ?
 local .counter dd ?
-
+local .sinx dd ?, .cosx dd ?
+local .siny dd ?, .cosy dd ?
+local .sinz dd ?, .cosz dd ?
+local .matrix rb 36
     pushad
     cmp   [blur_flag],0
     jne   @f
@@ -656,148 +1083,128 @@ local .counter dd ?
 
 
   .rotate:
-    fninit
-    fild   [ccounter]
-    fmul   [one_deg]
+if 0
+   cmp [rotary_flag],2
 
-;    cmp    [hrt_flag],0
-;    jne    @f
-;    fld    st
-;   @@:
-    fld    st
-    fsincos
-    fst   dword[cos_beta]
-    fchs
-    fstp  [neg_cos_beta]
-    fst   [sin_beta]
-    fchs
-    fstp  [neg_sin_beta]
+   jnl .classic_rot
 
-    cmp    [hrt_flag],1
-    jne    @f
-    mov   dword[cos_gamma],0.98480775301220805936674302458952
-    mov   dword[sin_gamma],0.17364817766693034885171662676931
-    mov   dword[neg_cos_gamma],-0.98480775301220805936674302458952
-    mov   dword[neg_sin_gamma],-0.17364817766693034885171662676931
-    jmp   .skip2
-  @@:
-    fld1
-    fld1
-    faddp
-    fmulp
+   fninit
+ ;  fldpi
+ ;  fidiv [i180]
+   fld	 [one_deg]
+   fld	 st
+   fimul dword[main_rotary]   ; x
+   fsincos
+   fstp  [.sinx]
+   fstp  [.cosx]
+   fld	 st
+   fimul dword[main_rotary+4] ; y
+   fsincos
+   fstp  [.siny]
+   fstp  [.cosy]
+   fimul dword[main_rotary+8] ; z
+   fsincos
+   fstp  [.sinz]
+   fstp  [.cosz]
 
-    fsincos
-    fst   dword[cos_gamma]
-    fchs
-    fstp  [neg_cos_gamma]
-    fst   [sin_gamma]
-    fchs
-    fstp  [neg_sin_gamma]
+   pushad
+   push   [.sinx]
+   push   [.cosx]
+   push   [.siny]
+   push   [.cosy]
+   push   [.sinz]
+   push   [.cosz]
+   lea	  edi,[.matrix]
+   call   make_rotation_matrix
+   ; edi -  desired matrix
+   popad
+
+   push   ebp
+   mov	  esi,points_normals	       ; rotate normals
+   mov	  edi,points_normals_rotated
+   movzx  ecx,[points_count_var]
+   lea	  ebx,[.matrix]
+   call   rotary
+   pop ebp
+
+
+   push   ebp
+   lea	  ebx,[.matrix]
+   movzx  ecx,[points_count_var]
+   mov	  esi,points_r
+   mov	  edi,points_rotated
+   call   rotary
+   pop	  ebp
+   jmp	  .draw
+end if
+ .classic_rot:
+    mov  ebx,main_rotary
+    call init_sincos
+if 1
+
  .skip2:
     mov    [.rot_flag],0
  .rot_points_and_normals:
     mov    esi,points_r 	; rotate points
     mov    edi,points_rotated
-    jmp    .do_rot
- .rot_normals:
-    mov    esi,points_normals
-    mov    edi,points_normals_rotated
- .do_rot:
     movzx  ecx,[points_count_var]
+    mov    ebx,cos_x
+    call   classic_rotor
 
- .again_rot:
-if Ext >= SSE3
-    movlps xmm0,[esi+4]
-    shufps xmm0,xmm0,01000100b
-    movaps xmm1,[cos_gamma]
-    shufps xmm1,xmm1,00110100b
-    mulps  xmm0,xmm1
-    haddps xmm0,xmm0
-;    shufps xmm0,xmm0,11100100b
-    movlps [edi+4],xmm0
-else
-    fld    dword[esi+4]
-    fmul   dword[cos_gamma]
-    fld    dword[esi+8]
-    fmul   [sin_gamma]
-    faddp
-    fld    dword[esi+4]
-    fmul   [sin_gamma]
-    fchs
-    fld    dword[esi+8]
-    fmul   dword[cos_gamma]
-    faddp
-    fstp   dword[edi+8]
-    fstp   dword[edi+4]
+    mov    esi,points_normals		; rotate normals
+    mov    edi,points_normals_rotated
+    movzx  ecx,[points_count_var]
+    mov    ebx,cos_x
+    call   classic_rotor
 end if
 
-    push   dword[esi]
-    pop    dword[edi]
+if 1
+    ; scale and set in center of window
+    ; add  to cur rotated segment solid offset
 
-if Ext>=SSE3
-    movups xmm2,[edi]
-    shufps xmm2,xmm2,10001000b
-    movaps xmm3,[cos_beta]
-    shufps xmm3,xmm3,00011100b
-    mulps  xmm3,xmm2
-    haddps xmm3,xmm3
- ;   shufps xmm3,xmm3,11000001b
 
-    movss  [edi+8],xmm3
-    psrldq xmm3,4
-    movss  [edi],xmm3
-else
 
-    fld    dword[edi]
-    fld    st
-    fmul   dword[cos_beta]
-    fld    dword[edi+8]
-    fmul   [sin_beta]
-    fchs
-    faddp
-    fstp   dword[edi]
-    fmul   [sin_beta]
-    fld    dword[edi+8]
-    fmul   dword[cos_beta]
-    faddp
-    fstp   dword[edi+8]
-end if
-    add    esi,12
-    add    edi,12
-  ;  cmp    dword[esi],-1
-  ;  jnz    @b
-  ;  loop   .again_rot
-    dec    ecx
-    jnz    .again_rot
-if 0
-    mov       edi,points_rotated
-    movss     xmm1,[scale]
-    shufps    xmm1,xmm1,0
-    movlps    xmm2,[xxadd]
-    pxor      xmm3,xmm3
-    punpcklwd xmm2,xmm3
-    cvtdq2ps  xmm2,xmm2
-    movzx     ecx,[points_count_var]
+    movss    xmm2,[scale]
+    shufps   xmm2,xmm2,0
+    movdqu   xmm3,[xxadd]
+    cvtdq2ps xmm3,xmm3
+    movzx    ecx,[points_count_var]
+    mov      ebx,points_rotated
+ @@:
+    movups   xmm1,[ebx]
+    mulps    xmm1,xmm2
+    addps    xmm1,xmm3
+    movlps   [ebx],xmm1
+    movhlps  xmm1,xmm1
+    movss    [ebx+8],xmm1
+    add      ebx,12
+    sub      ecx,1
+    jnz      @b
+
+
+    mov   ebx,BSTEPS*BSTEPS*12
+    movzx eax,[current_seg]
+    mul   ebx
+    mov   esi,eax
+    add   esi,points_rotated
+    mov   ecx,BSTEPS*BSTEPS
+
+    movups   xmm0,[current_seg_add] ; x,y,z
+    cvtdq2ps xmm0,xmm0
+
   @@:
-    movups    xmm0,[edi]
-    mulps     xmm0,xmm1
-    addps     xmm0,xmm2
-    movlps    [edi],xmm0
-    psrldq    xmm0,8
-    movss     [edi+8],xmm0
-    add       edi,12
-    loop      @b
+    movups   xmm1,[esi]
+    addps    xmm1,xmm0
 
+    movlps   [esi],xmm1
+    movhlps  xmm1,xmm1
+    movss    [esi+8],xmm1
+    add      esi,12
+    sub      ecx,1
+    jnz      @b
 end if
 
-    inc    [.rot_flag]
-    cmp    [.rot_flag],1
-    jle    .rot_normals
-
-    push   dword[esi]
-    pop    dword[edi]
-
-
+ .draw:
     mov   esi,triangles 	   ; draw triangles
     movzx ecx,[triangles_count_var]
   .draw_triangle:
@@ -809,19 +1216,19 @@ end if
     mov   [first_p_index],edx
     add   edx,points_rotated
     fld   dword[edx]
-    fmul  [scale]
-    fiadd word[xxadd]
+;    fmul  [scale]
+;    fiadd word[xxadd]
     fistp [.xx1]
     movzx eax,[.xx1]
     shl   eax,16
     fld   dword[edx+4]
-    fmul  [scale]
-    fiadd [yyadd]
+;    fmul  [scale]
+;    fiadd [yyadd]
     fistp [.yy1]
     mov   ax,[.yy1]
     fld   dword[edx+8]
-    fmul  [scale]
-    fiadd [zzadd]
+;    fmul  [scale]
+;    fiadd [zzadd]
     fist  word[zz1]
     fstp  [.zz1f]
 					; z coord - skip
@@ -831,19 +1238,19 @@ end if
     mov   [second_p_index],edx
     add   edx,points_rotated
     fld   dword[edx]
-    fmul  [scale]
-    fiadd word[xxadd]
+;    fmul  [scale]
+;    fiadd word[xxadd]
     fistp [.xx2]
     movzx ebx,[.xx2]
     shl   ebx,16
     fld   dword[edx+4]
-    fmul  [scale]
-    fiadd [yyadd]
+;    fmul  [scale]
+;    fiadd [yyadd]
     fistp [.yy2]
     mov   bx,[.yy2]
     fld   dword[edx+8]
-    fmul  [scale]
-    fiadd [zzadd]
+;    fmul  [scale]
+;    fiadd [zzadd]
     fist  [zz2]
     fstp  [.zz2f]
 
@@ -853,19 +1260,19 @@ end if
     mov   [third_p_index],edx
     add   edx,points_rotated
     fld   dword[edx]
-    fmul  [scale]
-    fiadd word[xxadd]
+;    fmul  [scale]
+;    fiadd word[xxadd]
     fistp [.xx3]
     movzx ecx,[.xx3]
     shl   ecx,16
     fld   dword[edx+4]
-    fmul  [scale]
-    fiadd [yyadd]
+;    fmul  [scale]
+;    fiadd [yyadd]
     fistp [.yy3]
     mov   cx,[.yy3]
     fld   dword[edx+8]
-    fmul  [scale]
-    fiadd [zzadd]
+;    fmul  [scale]
+;    fiadd [zzadd]
     fist  [zz3]
     fstp  [.zz3f]
 
@@ -1261,15 +1668,16 @@ end if
     jg		.end_draw
 
 	mov	 eax,[.xy1]
-    ;	 ror	  eax,16
+    ;    ror      eax,16
 	movzx	 ebx,ax
 	shr	 eax,16
 	mov	 ecx,[.xy2]
-   ;	 ror	  ecx,16
+   ;     ror      ecx,16
 	movzx	 edx,cx
 	shr	 ecx,16
-      ;  push	  dword 0x00ffffff
-
+      ;  push     dword 0x00ffffff
+	mov	 [screen_width_var],XRES
+	mov	 [lbuffer_ptr],buffer
 	call	 linea
 
 	jmp	.end_draw
@@ -1349,7 +1757,7 @@ end if
 
 
 
-     .flat_draw:		     ;**************************				     ; FLAT DRAWING
+     .flat_draw:		     ;**************************                                     ; FLAT DRAWING
 	fninit
 	push	eax
 	push	ebx
@@ -1375,7 +1783,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	dword[.y_temp_var];[esp-8]   ;	y
+	fistp	dword[.y_temp_var];[esp-8]   ;  y
 	mov	edx,[.x_temp_var]  ; dword[esp-8]
 	shl	edx,TEX_SHIFT
 	add	edx,[.y_temp_var] ;dword[esp-4]
@@ -1433,7 +1841,7 @@ end if
 	mov	edi,buffer   ; screen buffer
 	mov	esi,envmap
 	mov	edx,Zbuffer
-  ;	 mov	 edx,[Zbuffer_ptr]
+  ;      mov     edx,[Zbuffer_ptr]
 	call	tex_triangle_z
 
 	jmp	.end_draw
@@ -1471,7 +1879,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	dword[.y_temp_var];[esp-8]   ;	y
+	fistp	dword[.y_temp_var];[esp-8]   ;  y
 	mov	edx,[.x_temp_var]  ; dword[esp-8]
 	shl	edx,TEX_SHIFT
 	add	edx,[.y_temp_var] ;dword[esp-4]
@@ -1542,7 +1950,7 @@ end if
 	push	[zz3]
 	push	[zz2]
 	push	word[zz1]
-   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
    ;  je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
@@ -1665,7 +2073,7 @@ end if
 	dec	[.counter]
 	jnz	@b
 
-   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
    ;  je     @f
 
 	mov    eax,[third_p_index]	; tex coords
@@ -1751,7 +2159,7 @@ end if
 	dec	[.counter]
 	jnz	@b
 
-    ; cmp    [hrt_flag],3	   ; check tetrahedron object cause
+    ; cmp    [hrt_flag],3          ; check tetrahedron object cause
     ; je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
@@ -1785,11 +2193,8 @@ end if
 	call	bump_tex_triangle_z
 
 
-
-
-
-
  .end_draw:
+
     popad
     pop   esi
     add   esi,6
@@ -1799,9 +2204,126 @@ end if
     dec    ecx
     jnz    .draw_triangle
 
+    cmp  [hrt_flag],3
+    jne  .no_rectangle
+    cmp  [current_seg],255
+    jz	 .no_rectangle
+
+    mov   esi,points_rotated
+    movzx ebx,[current_seg]
+    mov   eax,BSTEPS*BSTEPS*12
+    mul   ebx
+    add   esi,eax
+
+   movups xmm0,[esi]
+   movups xmm1,[esi]
+   add	  esi,12
+   mov	  ecx,(BSTEPS*(BSTEPS))-1
+ @@:
+   movups xmm2,[esi]
+   maxps  xmm0,xmm2
+   minps  xmm1,xmm2
+   add	  esi,12
+   sub	  ecx,1
+   jnz	  @b
+ ;  xmm0 - max
+ ;  xmm1 - min
+;   movss    xmm2,[scale]
+;   shufps   xmm2,xmm2,0
+;   mulps    xmm0,xmm2
+;   mulps    xmm1,xmm2
+   cvtps2dq xmm0,xmm0
+   cvtps2dq xmm1,xmm1
+;   movdqu   xmm2,[xxadd]
+;   paddd    xmm0,xmm2
+;   paddd    xmm1,xmm2
+   movups   xmm2,[max_clip_seg]
+   movups   xmm3,[min_clip_seg]
+   pminsd   xmm0,xmm2
+   pmaxsd   xmm1,xmm3
+   movups   [cur_seg_max_rot],xmm0
+   movups   [cur_seg_max_rot+12],xmm1
+
+
+
+    ; max min coordinate should be normalized like whole object
+    ; (witch is before rotating, rescaling and translating) in <-1.0 ; 1.0>
+
+
+    .xsegmax equ [cur_seg_max_rot]
+    .ysegmax equ [cur_seg_max_rot+4]
+    .xsegmin equ [cur_seg_max_rot+12]
+    .ysegmin equ [cur_seg_max_rot+16]
+
+    mov      eax,[cur_seg_max_rot+12]	; xmin
+    mov      ebx,[cur_seg_max_rot+16]	; ymin
+    mov      edx,ebx			; ymin
+    mov      ecx,[cur_seg_max_rot]	; xmax
+    mov      [screen_width_var],XRES
+    mov      [lbuffer_ptr],buffer
+    call     linea
+
+    mov     eax,[cur_seg_max_rot]      ; x max
+    mov     ebx,[cur_seg_max_rot+16]   ; y min
+;    mov     ecx,[cur_seg_max_rot]      ; x max
+    mov     ecx,eax
+    mov     edx,[cur_seg_max_rot+4]    ; y max
+    call    linea
+
+    mov     eax,[cur_seg_max_rot]      ; x max
+    inc     eax
+    mov     ebx,[cur_seg_max_rot+16]   ; y min
+;    mov     ecx,[cur_seg_max_rot]      ; x max
+;    inc     ecx
+    mov     ecx,eax
+    mov     edx,[cur_seg_max_rot+4]    ; y max
+    call    linea
+
+
+    mov     eax,[cur_seg_max_rot]      ; x max
+    add     eax,2
+    mov     ebx,[cur_seg_max_rot+16]   ; y min
+;    mov     ecx,[cur_seg_max_rot]      ; x max
+;    add     ecx,2
+    mov     ecx,eax
+    mov     edx,[cur_seg_max_rot+4]    ; y max
+    call    linea
+
+    mov     eax,.xsegmin
+    mov     ebx,.ysegmax
+    mov     ecx,.xsegmax
+    mov     edx,.ysegmax
+    call    linea
+
+    mov     eax,.xsegmin
+    mov     ebx,.ysegmax
+    mov     ecx,.xsegmin
+    mov     edx,.ysegmin
+    call    linea
+
+    mov     eax,.xsegmin
+    inc     eax
+    mov     ebx,.ysegmax
+;    mov     ecx,.xsegmin
+;    inc     ecx
+    mov     ecx,eax
+    mov     edx,.ysegmin
+    call    linea
+
+    mov     eax,.xsegmin
+    add     eax,2
+    mov     ebx,.ysegmax
+;    mov     ecx,.xsegmin
+;    add     ecx,2
+    mov     ecx,eax
+    mov     edx,.ysegmin
+    call    linea
+
+ @@:
+   .no_rectangle:
     popad
 
-   ; invoke	 MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
+   ; invoke      MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
 ;   invoke stop_ticks
 ret
 
@@ -1810,7 +2332,7 @@ endp
 normalize_all_light_vectors:
 	mov	edi,lights
      @@:
-	call	normalize_vector	   ;	   3dmath.inc
+	call	normalize_vector	   ;       3dmath.inc
 	add	edi,LIGHT_SIZE
 	cmp	edi,lightsend	;ecx
 	jl	@b
@@ -1844,13 +2366,13 @@ read_hrt:
 	add    esi,6
 	cmp    dword[esi],-1
 	jne    @b
-	movsd	 ;copy	end mark too
+	movsd	 ;copy  end mark too
 
 ret
 
 read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	fninit
-    ;	 mov	 edi,[triangles_ptr]
+    ;    mov     edi,[triangles_ptr]
 	mov	edi,triangles
 	xor	ebx,ebx
 	xor	ebp,ebp
@@ -1861,11 +2383,11 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 
 	cmp	[esi],word 4D4Dh
 	jne	.exit ;Must be legal .3DS file
-;	 cmp	 dword[esi+2],EndFile-SourceFile
-;	 jne	 .exit ;This must tell the length
+;        cmp     dword[esi+2],EndFile-SourceFile
+;        jne     .exit ;This must tell the length
 	mov	eax,dword[esi+2]
-  ;	 cmp	 eax,[fsize]
-  ;	 jne	 .exit
+  ;      cmp     eax,[fsize]
+  ;      jne     .exit
 
 	add	eax,esi
 	mov	[EndFile],eax	 ;
@@ -1914,7 +2436,7 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	add	esi,8
      @@:
 	push	edi
-    ;	 mov	 edi,[points_ptr]
+    ;    mov     edi,[points_ptr]
 	mov	edi,points_r
 	push	dword[esi+0]
 	pop	dword[edi+ebx*2+0]
@@ -1929,9 +2451,9 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	dec	ecx
 	jnz	@b
       @@:
-  ;	 mov	 dword[points+ebx],-1
+  ;      mov     dword[points+ebx],-1
 	push	edi
-    ;	 mov	 edi,[points_ptr]
+    ;    mov     edi,[points_ptr]
 	mov	edi,points_r
 	mov	dword[edi+ebx*2],-1	   ; end mark (not always in use)
 	pop	edi
@@ -1944,7 +2466,7 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	movzx	ecx,word[esi+6]
 	add	[triangles_count_var],cx
 	add	esi,8
-	;mov	 edi,triangles
+	;mov     edi,triangles
       @@:
 	movsd
 	movsw
@@ -1963,9 +2485,9 @@ ret
 
 init_triangles_normals2:
 	fninit
-    ;	 mov	 ebx,[triangles_normals_ptr]
+    ;    mov     ebx,[triangles_normals_ptr]
 	mov	ebx,triangles_normals
-    ;	 mov	 ebp,[triangles_ptr]
+    ;    mov     ebp,[triangles_ptr]
 	mov	ebp,triangles
 	movzx	ecx,[triangles_count_var]
      @@:
@@ -1974,17 +2496,17 @@ init_triangles_normals2:
 	mov	ebx,vectors
 	movzx	esi,word[ebp]	       ; first point index
 	lea	esi,[esi*3]
-    ;	 lea	 esi,[points+esi*2]	; esi - pointer to 1st 3d point
+    ;    lea     esi,[points+esi*2]     ; esi - pointer to 1st 3d point
 	shl	esi,2
 	add	esi,points_r
 	movzx	edi,word[ebp+2] 	 ; first point index
 	lea	edi,[edi*3]
 	shl	edi,2
-  ;	 add	 edi,[points_ptr]
+  ;      add     edi,[points_ptr]
 	add	edi,points_r
-;	 movzx	 edi,word[ebp+2]	; second point index
-;	 lea	 edi,[edi*3]
-;	 lea	 edi,[points+edi*2]	; edi - pointer to 2nd 3d point
+;        movzx   edi,word[ebp+2]        ; second point index
+;        lea     edi,[edi*3]
+;        lea     edi,[points+edi*2]     ; edi - pointer to 2nd 3d point
 
 	call	make_vector_r
 	add	ebx,12
@@ -1992,9 +2514,9 @@ init_triangles_normals2:
 	movzx	edi,word[ebp+4]        ; third point index
 	lea	edi,[edi*3]
 	shl	edi,2
-      ;  add	 edi,[points_ptr]
+      ;  add     edi,[points_ptr]
 	add	edi,points_r
-;	 lea	 edi,[points+edi*2]
+;        lea     edi,[points+edi*2]
 	call	make_vector_r
 	mov	edi,ebx 		; edi - pointer to 2nd vector
 	mov	esi,ebx
@@ -2007,8 +2529,8 @@ init_triangles_normals2:
 	add	ebx,12
 	pop	ecx
 	loop	@b
-    ;	 cmp	 dword[ebp],-1
-      ;  jne	 @b
+    ;    cmp     dword[ebp],-1
+      ;  jne     @b
 ret
 
 init_point_normals:
@@ -2039,7 +2561,7 @@ init_point_normals:
 	push	  esi
 	mov	  esi,ecx
 	lea	  esi,[esi*3]
-       ; lea	   esi,[triangles_normals+esi*4]
+       ; lea       esi,[triangles_normals+esi*4]
 	shl	  esi,2
 	add	  esi,triangles_normals ;[triangles_normals_ptr]
 
@@ -2144,10 +2666,10 @@ section '.data' data readable writeable
 	.tx12  TCHAR	 'Textured Line                       '
 	.line  TCHAR	 'Simple line without z coord. interp.'
 
-;    no_display  dw 11	  ; Number of displaying models    '
+;    no_display  dw 11    ; Number of displaying models    '
     File_ptr	dd ?
     SourceFile:
-;    file	 'knot.3ds'
+;    file        'knot.3ds'
     EndFile	dd ?
     asc_file_name db 'object.asc'
     up		dd 0
@@ -2155,6 +2677,7 @@ section '.data' data readable writeable
     e_time	dd 0
     num_animations dd 3
     ccounter	   dd 0
+    ccounter_inc   dd 1
     screen_width_var dd SIZE_X
     line_buffer_var dd buffer
     triangles_count_var  dw TRIANGLES_COUNT
@@ -2173,6 +2696,7 @@ section '.data' data readable writeable
     tex_y_div2	dd  TEX_Y / 2
     i3		dd  3
     i2		dd  2
+    i180	dw  180
     i256	dw  256
     i255d	dd  255
     env_const	dd  1.05
@@ -2185,19 +2709,26 @@ section '.data' data readable writeable
     scale_plus	dd 1.2
     scale_minus dd 0.8
     xxadd:
-		dw XRES/2
-    yyadd	dw YRES/2
-    zzadd	dw 1000
+		dd XRES/2
+    yyadd	dd YRES/2
+    zzadd	dd 1000
+    seg_rot_flag_button_down db 0
+    current_seg_add_flag db 0
     draw_flag	db 3
     blur_flag	db 0
     hrt_flag	db 0
     map_flag	db 0
     bump_flag	db 0
     tex_flag	db 0
+    rotary_flag db 0
     lbuffer_ptr dd buffer
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
+    main_rotary :
+	       dd 0
+	       dd 0
+	       dd 0
     all_lights_size dw lightsend-lights
 
   lights:
@@ -2344,6 +2875,45 @@ tetra_tex_points:
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
     dd -1
+current_seg db 0      ; 255 - no segment selected
+;segments_rotary:
+;    dd 0  ; x ; angles (in degrees) rotary single Bezier segment
+;    dd 0  ; y
+;    dd 0  ; z
+max_clip_seg:
+    dd XRES - 3
+    dd YRES - 3
+min_clip_seg:
+    dd 1
+    dd 1
+current_seg_add:
+    dd 0       ; x ,y ,z
+    dd 0
+    dd 0
+current_seg_add_start:
+    dd 0
+    dd 0
+    dd 0
+seg_backward_rot:
+    dd 0
+    dd 0
+    dd 0
+maxscaleseg dd 1.0
+allsegcenter:
+    dd 0, 0, 0, 0
+
+if 0
+segments_add:
+    dd 10
+    dd 10
+    dd 10
+    dd 260
+    dd 260
+    dd 10
+    dd 50
+    dd 60
+    dd 80
+end if
 include  'b_rot_var_init.inc'
 ;include  'b_surface_data.inc'
 if 0
@@ -2384,8 +2954,30 @@ end if
     rect RECT
     ofn  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
 
-     wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
-
+    wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
+    segments_add:
+	      rd BSEGMENTS*3
+    segments_rotary:
+	      rd BSEGMENTS*3	; x ; angles (in degrees) rotary single Bezier segment
+  ;  cur_seg_max:       ; current edited (rotary) bezier segment min and max coordinate
+  ;            rd 3
+  ;  cur_seg_min:
+  ;            rd 3
+  ;            rd 1   ; 4 byte space
+    cur_seg_max_rot:
+	      rd 8
+    cur_seg_center:
+	      rd 4
+    center_scale:
+	      rd 4
+    max_scale dd ?
+ ;   sinx      dd ?
+ ;   cosx      dd ?
+ ;   siny      dd ?
+ ;   cosy      dd ?
+ ;   sinz      dd ?
+ ;   cosz      dd ?
+ ;   matrix    rb 36
     file_ext_flag  db ?   ; 0 - 3ds, 1 - asc
     fname     rb      260 ;MAXSIZE
     BytesRead dd ?
@@ -2399,17 +2991,23 @@ end if
     second_p_index dd ?
     third_p_index  dd ?   ; don't change order
 align 16
-    cos_beta:
+    cos_x:
 		  rd 1
-    sin_beta	  dd ?
-    neg_cos_beta  dd ?
-    neg_sin_beta  dd ?
+    sin_x	  dd ?
+    neg_cos_x	  dd ?
+    neg_sin_x	  dd ?
 align 16
-    cos_gamma:
+    cos_y:
 		  rd 1
-    sin_gamma	  dd ?
-    neg_cos_gamma dd ?
-    neg_sin_gamma dd ?
+    sin_y	  dd ?
+    neg_cos_y	  dd ?
+    neg_sin_y	  dd ?
+align 16
+    cos_z:
+		  rd 1
+    sin_z	  dd ?
+    neg_cos_z	  dd ?
+    neg_sin_z	  dd ?
 
     rand_seed dw ?
     hwnd      dd ?
@@ -2456,7 +3054,6 @@ align 16
     matrix  rb 36
     cos_tab rd 360
     sin_tab rd 360
-    licznik_debug dd ?
 include  'b_rot_var_uninit.inc'
 
 

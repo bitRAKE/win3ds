@@ -152,6 +152,8 @@ if 0
 ret
 end if
 normalize_object1:  ; procedure don't save registers !!
+; out xmm7 - broadcasted reciprocal of maxscale
+;     xmm0 - center
 	.points_count equ ebp+4
 	.points_r     equ ebp+8
 
@@ -177,7 +179,7 @@ normalize_object1:  ; procedure don't save registers !!
        mov    eax,2
        cvtsi2ss xmm2,eax
        divss  xmm0,xmm2 	    ; xmm0 - center
-
+       movss  [center_scale+ebx],xmm0
 
 
        mov    edi,[.points_r]
@@ -193,6 +195,7 @@ normalize_object1:  ; procedure don't save registers !!
        cmp    ebx,12
        jne    .find_again_min_max
 
+       movss  [max_scale],xmm7
        mov    edi,[.points_r]
        mov    ecx,[.points_count]
        rcpss  xmm7,xmm7

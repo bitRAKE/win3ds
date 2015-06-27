@@ -1,6 +1,6 @@
 
 ;  rotary about arbitrary vector implemented by Maciej Guba,
-;  macgub3@wp.pl
+;  macgub3@wp.pl , http://macgub.hekko.pl
 ;  ebx - normalized vector 3 dwords, each dword coefficient
 ;  esi - cosinus and sinus of angle
 ;  edi - desired matrix
@@ -134,8 +134,16 @@ save_object:	   ; make_object - rotate around vector, do points list
   .Bpoints_ptr	    equ dword [ebp-24]	    ; pointer to actual non rotated curve segment
   .seg_tri_counter  equ dword [ebp-28]
   .last_tri_counter equ dword [ebp-32]
+  .seg_deg_sin_x    equ dword [ebp-36]
+  .seg_deg_cos_x    equ dword [ebp-40]
+  .seg_deg_sin_y    equ dword [ebp-44]
+  .seg_deg_cos_y    equ dword [ebp-48]
+  .seg_deg_sin_z    equ dword [ebp-52]
+  .seg_deg_cos_z    equ dword [ebp-56]
+  .matrix	    equ       [ebp-92]
+ ; .center           equ       [ebp-108]
    mov	ebp,esp
-   sub	esp,64
+   sub	esp,128
 
    mov	esi,Bx1_axis
    mov	edi,Bx2_axis
@@ -151,6 +159,32 @@ save_object:	   ; make_object - rotate around vector, do points list
    fidiv .steps
    fstp  .one_deg
 
+
+ ;  add translate vector from segment_add struct to every
+ ;  Bezier curve segment
+if 0
+   xor	    eax,eax
+   mov	    esi,Bpoints
+ .next_seg:
+   mov	    ecx,BSTEPS*BSTEPS
+   mov	    ebx,eax
+   shl	    ebx,2
+   lea	    ebx,[ebx*3]
+   movdqu  xmm1,[segments_add+ebx]
+   cvtdq2ps xmm1,xmm1
+ @@:
+   movups  xmm0,[esi]
+   addps   xmm0,xmm1
+   movlps  [esi],xmm0
+   movhlps xmm0,xmm0
+   movss   [esi+8],xmm0
+   add	   esi,12
+   sub	   ecx,1
+   jnz	   @b
+   add	   eax,1
+   cmp	   eax,BSEGMENTS
+   jnz	   .next_seg
+end if
    mov	.rot_points_ptr,Bpoints_r      ; points describing rotated solid
    mov	.Bpoints_ptr,Bpoints	       ; pointer to current non rotated curve segment
    mov	.segments_counter,0
@@ -187,12 +221,149 @@ save_object:	   ; make_object - rotate around vector, do points list
    cmp	 eax,BROTARY_STEPS ;;+2  ;;        <-----
    jne	 .loop1
 
+;   mov   eax,.segments_counter
+ ;  rotate individual each segment of bezier solid
+;   cmp   al,[current_seg]
+
+;   jne  .skipp
+
+if 1
+
+; rotate bezier curve segment according to segment_rotary struct
+   fninit
+ ;  fldpi
+ ;  fidiv [i180]
+   fld	 [one_deg]
+   fld	 st
+   mov	 eax,.segments_counter
+   shl	 eax,2
+   lea	 eax,[eax*3]
+   fimul dword[segments_rotary+eax]   ; x
+   fsincos
+   fstp  .seg_deg_sin_x
+   fstp  .seg_deg_cos_x
+   fld	 st
+   fimul dword[segments_rotary+4+eax] ; y
+   fsincos
+   fstp  .seg_deg_sin_y
+   fstp  .seg_deg_cos_y
+   fimul dword[segments_rotary+8+eax] ; z
+   fsincos
+   fstp  .seg_deg_sin_z
+   fstp  .seg_deg_cos_z
+
+   mov	 esi,.rot_points_ptr
+   sub	 esi,(BSTEPS*(BSTEPS))*12
+   ; find center point of segment
+   movups xmm0,[esi]
+   movups xmm1,[esi]
+   add	  esi,12
+   mov	  ecx,(BSTEPS*(BSTEPS))-1
+ @@:
+   movups xmm2,[esi]
+   maxps  xmm0,xmm2
+   minps  xmm1,xmm2
+   add	  esi,12
+   sub	  ecx,1
+   jnz	  @b
+ ;  xmm0 - max
+ ;  xmm1 - min
+;   movups   [cur_seg_max],xmm0
+;   movups   [cur_seg_min],xmm1
+
+   subps  xmm0,xmm1
+   cvtsi2ss xmm2,[i2]
+   shufps xmm2,xmm2,0
+   divps  xmm0,xmm2
+   addps  xmm0,xmm1  ; xmm0 - center of segment
+   movups [cur_seg_center],xmm0
+
+   mov	  esi,.rot_points_ptr
+   sub	  esi,(BSTEPS*(BSTEPS))*12
+   mov	  ecx,BSTEPS*(BSTEPS)
+ @@:
+   movups  xmm2,[esi]
+   subps   xmm2,xmm0
+   movlps  [esi],xmm2
+   movhlps xmm2,xmm2
+   movss   [esi+8],xmm2
+   add	   esi,12
+   sub	   ecx,1
+   jnz	   @b
+
+   pushad
+   push   .seg_deg_sin_x
+   push   .seg_deg_cos_x
+   push   .seg_deg_sin_y
+   push   .seg_deg_cos_y
+   push   .seg_deg_sin_z
+   push   .seg_deg_cos_z
+   mov	  edi,.matrix
+   call   make_rotation_matrix
+   ; edi -  desired matrix
+   popad
+
+   ; ..and rotate
+
+   push   ebp
+   mov	  ebx,.matrix
+   mov	  ecx,BSTEPS*BSTEPS
+   mov	  esi,.rot_points_ptr
+   sub	  esi,(BSTEPS*(BSTEPS))*12
+   mov	  edi,esi
+   call   rotary
+   pop	  ebp
+
+   movups xmm0,[cur_seg_center]
+   mov	  esi,.rot_points_ptr
+   sub	  esi,(BSTEPS*(BSTEPS))*12
+   mov	  ecx,BSTEPS*BSTEPS
+
+   ; .. and add center point after rotary
+
+ @@:
+   movups  xmm2,[esi]
+   addps   xmm2,xmm0
+   movlps  [esi],xmm2
+   movhlps xmm2,xmm2
+   movss   [esi+8],xmm2
+   add	   esi,12
+   sub	   ecx,1
+   jnz	   @b
+
+
+end if
+
    add	 .Bpoints_ptr,BSTEPS * 12
    add	 .segments_counter,1
    cmp	 .segments_counter,BSEGMENTS
    jnz	 .loop2
 
-
+ ;  add translate vector from segment_add struct to every
+ ;  Bezier curve segment
+if 1
+   xor	    eax,eax
+   mov	    esi,Bpoints_r
+ .next_seg:
+   mov	    ecx,BSTEPS*BSTEPS
+   mov	    ebx,eax
+   shl	    ebx,2
+   lea	    ebx,[ebx*3]
+   movdqu   xmm1,[segments_add+ebx]
+   cvtdq2ps xmm1,xmm1
+ @@:
+   movups   xmm0,[esi]
+   addps    xmm0,xmm1
+   movlps   [esi],xmm0
+   movhlps  xmm0,xmm0
+   movss    [esi+8],xmm0
+   add	    esi,12
+   sub	    ecx,1
+   jnz	    @b
+   add	    eax,1
+   cmp	    eax,BSEGMENTS
+   jnz	    .next_seg
+end if
 
 
    ; do triangles list
@@ -301,11 +472,60 @@ save_object:	   ; make_object - rotate around vector, do points list
    mov	ebx, [Btriangles_count]
    mov	[triangles_count_var],bx
 
+
     pushad
+  ;  pushad
     push   dword points_r
     movzx  ecx,[points_count_var]
     push   ecx
     call   normalize_object1
+    movss  [maxscaleseg],xmm7
+    movups [allsegcenter],xmm0
+    pushad
+
+
+
+
+
+ if 0
+    mov   ebx,BSTEPS*BSTEPS*12
+    movzx eax,[current_seg]
+    mul   ebx
+    mov   esi,eax
+    add   esi,points_r
+    mov   ecx,BSTEPS*BSTEPS
+    movups   xmm3,[current_seg_add] ; x,y,z
+    movss    xmm4,[scale]
+    shufps   xmm4,xmm4,0
+    cvtdq2ps xmm3,xmm3
+    divps    xmm3,xmm4
+  @@:
+    movups  xmm0,[esi]
+    addps   xmm0,xmm3
+    movlps  [esi],xmm0
+    movhlps xmm0,xmm0
+    movss   [esi+8],xmm0
+    add     esi,12
+    loop    @b
+end if
+if 0
+    movups   xmm0,[cur_seg_max]
+    movups   xmm1,[center_scale]
+    subps    xmm0,xmm1
+    movss    xmm3,[max_scale]
+    shufps   xmm3,xmm3,0
+    divps    xmm0,xmm3
+    movlps   [cur_seg_max],xmm0
+    movhlps  xmm0,xmm0
+    movss    [cur_seg_max+8],xmm0
+
+    movups   xmm0,[cur_seg_min]
+    subps    xmm0,xmm1
+    divps    xmm0,xmm3
+    movups   [cur_seg_min],xmm0
+end if
+    popad
+
     call   init_triangles_normals2
     call   init_point_normals
     popad
@@ -337,7 +557,7 @@ save3ds:
     mov edx,ecx
     mov [edi+6],cx
     add edi,8
-    mov esi,points_r
+    mov esi,points_rotated
     xor ebx,ebx
     lea ecx,[ecx*3]
 @@:
@@ -485,7 +705,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
 
    add	 .b_curve_points_ptr,12
    inc	 .counter2
-   cmp	 .counter2,BSTEPS + 1;2
+   cmp	 .counter2,BSTEPS + 1 ; +2      000000000000000000000000000
    jnz	 .loop1
    pop	 ecx
    add	 ecx,1
@@ -500,7 +720,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    mov	 eax,.counter2
    mov	 ecx,BSTEPS * BSTEPS
    mul	 ecx
-   mov	 edx,BSTEPS  -	2
+   mov	 edx,BSTEPS - 2
    sub	 edx,.counter2
  .oop:
    mov	 ecx,BSTEPS - 1
@@ -523,6 +743,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    dec	edx
    jnz	.oop
 
+if 1
    ;last strip of triangles
    mov	 eax,BSTEPS * BSTEPS
    mul	 .counter2
@@ -544,7 +765,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    add	 [Btriangles_count],2
    add	 eax,BSTEPS
    loop  @b
-
+end if
    add	.counter2,1
    cmp	.counter2,BSEGMENTS  ;[licznik_debug],1  ;BSEGMENTS+1
    jne	.loop_seg_tri
@@ -565,7 +786,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
 
 
     mov ecx,[global_points_counter]
-    mov eax,BSTEPS-1
+    mov eax,BSTEPS - 1	      ;000000000000000000000000000
     mul ecx
     mov [points_count_var],ax
 
@@ -588,6 +809,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
     movzx  ecx,[points_count_var]
     push   ecx
     call   normalize_object1
+;    movss  [maxscaleseg
     call   init_triangles_normals2
     call   init_point_normals
     popad
