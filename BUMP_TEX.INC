@@ -1279,7 +1279,7 @@ bump_tex_line_z:
 	mov	ecx,.y
 	or	ecx,ecx
 	jl	.bl_end
-	cmp	ecx,SIZE_Y
+	cmp	cx,[yres_var]  ;SIZE_Y
 	jge	.bl_end
 
 	cmp	eax,ebx
@@ -1380,7 +1380,8 @@ end if
 
 	push	eax
 	push	ebx	      ;store x1, x2
-	cmp	dword .x1,SIZE_X
+	movzx	eax,[xres_var]
+	cmp	dword .x1,eax  ;SIZE_X
 	jge	.bl_end
 	cmp	dword .x2,0
 	jle	.bl_end
@@ -1532,11 +1533,12 @@ end if
 	add	.ty1,eax
 
       @@:
-	cmp	dword .x2,SIZE_X
+	movzx	eax,[xres_var]
+	cmp	dword .x2,eax  ;SIZE_X
 	jl	@f
-	mov	dword .x2,SIZE_X
+	mov	dword .x2,eax  ;SIZE_X
       @@:
-	mov	eax,SIZE_X	 ;calc memory begin in buffers
+	movzx	eax,[xres_var]	;SIZE_X       ;calc memory begin in buffers
 	mul	.y
 	add	eax,.x1
 	shl	eax,2

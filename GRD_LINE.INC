@@ -127,13 +127,15 @@ end if
     or		eax,ebx
     test	eax,80008000h
     jne 	.end_line
-    cmp 	word[.x1],SIZE_X
+    mov 	ax,[xres_var]
+    cmp 	word[.x1],ax
     jg		.end_line
-    cmp 	word[.x2],SIZE_X
+    cmp 	word[.x2],ax
     jg		.end_line
-    cmp 	word[.y1],SIZE_Y
+    mov 	ax,[yres_var]
+    cmp 	word[.y1],ax
     jg		.end_line
-    cmp 	word[.y2],SIZE_Y
+    cmp 	word[.y2],ax
     jg		.end_line
 
 
@@ -182,7 +184,7 @@ end if
 
     call	.calc_delta
 
-    mov 	eax,SIZE_X
+    movzx	eax,[xres_var]
     movsx	ebx,word[.y1]
     mul 	ebx
  ;   add         esi,eax
@@ -250,7 +252,7 @@ end if
 
     call	.calc_delta
 
-    mov 	eax,SIZE_X
+    movzx	eax,[xres_var]
     movsx	ebx,word[.y1]
     mul 	ebx
  ;   add         esi,eax
@@ -295,8 +297,10 @@ end if
     .draw_pixel
 
 @@:
-    add 	edi,SIZE_X*4
-    add 	esi,SIZE_X*4
+    movzx	eax,[xres_var]
+    shl 	eax,2
+    add 	edi,eax  ;SIZE_X*4
+    add 	esi,eax   ;SIZE_X*4
 
     .update_cur_var
 
@@ -323,7 +327,7 @@ end if
 
     call	.calc_delta
 
-    mov 	eax,SIZE_X
+    movzx	eax,[xres_var] ;SIZE_X
     movsx	ebx,word[.y1] ;calc begin values in screen and Z buffers
     mul 	ebx
 ;    lea         ebx,[3*eax]
@@ -364,14 +368,18 @@ end if
     .draw_pixel
 
 @@:
+    movzx	eax,[xres_var]
     cmp 	dword[.delta_y],0
     jl		@f
-    add 	edi,SIZE_X*4+4
-    add 	esi,SIZE_X*4+4
+;    movzx       eax,[xres_var]
+    lea 	eax,[eax*4+4]
+    add 	edi,eax  ;SIZE_X*4+4
+    add 	esi,eax  ;SIZE_X*4+4
     jmp 	.d45_1
 @@:
-    sub 	edi,(SIZE_X*4)-4
-    sub 	esi,(SIZE_X*4)-4
+    lea 	eax,[eax*4-4]
+    sub 	edi,eax  ;(SIZE_X*4)-4
+    sub 	esi,eax  ;(SIZE_X*4)-4
 .d45_1:
     .update_cur_var
 
@@ -402,7 +410,7 @@ end if
 
     call	.calc_delta
 
-    mov 	eax,SIZE_X
+    movzx	eax,[xres_var]	;SIZE_X
     movsx	ebx,word[.y1] ;calc begin values in screen and Z buffers
     mul 	ebx
   ;  lea         ebx,[3*eax]
@@ -456,8 +464,10 @@ end if
 @@:
     mov 	eax,[.delta]
     add 	[.ccoord],eax
-    add 	dword[.cscr],SIZE_X*4  ;
-    add 	dword[.czbuf],SIZE_X*4
+    movzx	eax,[xres_var]
+    shl 	eax,2
+    add 	dword[.cscr],eax  ;SIZE_X*4  ;
+    add 	dword[.czbuf],eax  ;SIZE_X*4
 .d_m_v1:
 
     .update_cur_var
@@ -528,7 +538,7 @@ end if
     mov 	esi,[.czbuf]
     mov 	eax,[.ccoord]	 ; ccoord - cur y coordinate
     sar 	eax,ROUND
-    mov 	ebx,SIZE_X
+    movzx	ebx,[xres_var]	;SIZE_X
     mul 	ebx
  ;   add         esi,eax
  ;   lea         eax,[eax*3]

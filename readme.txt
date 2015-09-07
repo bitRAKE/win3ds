@@ -1,12 +1,18 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds08 - *.3ds / *.asc files viewer + demonstration of
-;;          several graphics effects + tiny based on Bezier curves
-;;          editor.
+;; program: Win3ds09 - *.3ds / *.asc files viewer + demonstration of
+;;          several graphics effects + tiny based on Bezier curves,
+;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
+;; This application don't uses any 3d graphic library
+;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
+;; to all, who helped (...and still help) me to do it.
+;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
+;; Coding style is rather not perfect. Other words it's my own mess.
+;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Key description :
 ;;          SPACE -  switching beetwen displaying  models: flat,
@@ -17,24 +23,26 @@
 ;;          TAB - generate three unlinear directional lights (Phongs
 ;;             illumination);
 ;;          F1 - motion blur on/off;
-;;          F2 - switching between objects (from file and predefined:
-;;             heart and tetrahedron), also turning on edit rotary
-;;             Bezier  option - ( Setting object parameters: green line
-;;             with  blue begin and end - rotary arbitrary vector,
-;;             green lines with red bars - derives, to change derives
-;;             and arbitrary vector move cursor on red, or blue bar,
-;;             press left button on it and move mouse. Currently edited
-;;             object will be  show on the fly. Rotate independent
+;;          F2 - cyclic switching between objects (from file and
+;;             predefined: heart (Sanctissimi Cordis Christi) and
+;;             tetrahedron), also turning on edit rotary Bezier object
+;              option - ( Setting object parameters:
+;;             green line with  blue begin and end - rotary arbitrary
+;;             vector, green lines with red bars - derives, to change
+;;             derives  and arbitrary vector move cursor on red, or blue
+;;             bar, press left button on it and move mouse. Currently
+;;             edited object will be  show on the fly. Rotate independent
 ;;             current segment of Bezier solid, marked with green frame,
 ;;             by pressing and moving left mouse button on main view
 ;;             window. Rotating independent segment around its center
-;;             point. Translate current segment by moving mouse with
-;;             right  button pressed - <this feature not works correct
-;;             for now> ); Also Bezier pipes editing option - (editing
+;;             point.); Also Bezier pipes editing option - (editing
 ;;             pipes like in previous rotary object, but rotatry vector,
-;              in this editing option its lenght determines Bezier
-;;             pipes radius, also independent pipe segment rotating and
-;              translating are not implemented now);
+;;             in this editing option its lenght determines Bezier pipes
+;;             radius, also independent pipe segment rotating around its
+;;             center point are implemented); Also rotated solids and
+;;             pipes pararell drawing possibility, editing options like
+;;             in previous causes. As I wrote, switching beetwen editing
+;;             options by pressing F2;
 ;;          F3/F4(+/-) keys - zoom in/out;
 ;;          F5 - choose   bumps also texture mapping planar or
 ;;             spherical (planar according to axis X, Y, Z);
@@ -43,16 +51,14 @@
 ;;             one predefined 3d object;
 ;;          F8 - save 3d currently shown object to file "object.asc" and
 ;;             "object.3ds";
-;;          F9 - in Bezier rotated solid  option - cyclic switching
-;;             between current segment, current segment marked by green
-;;             frame;
+;;          F9 - in Bezier rotated solid  option, also pipes and rotated
+;;             solids & pipes pararell - cyclic switching between current
+;;             segment, current segment marked by green frame in two last
+;;             editing options not works correct for now ;
 ;;          F11 - main rotary on/off;
-;;          F12 - main rotary cyclic switching - around axis X, Y;
+;;          F12 - main rotary cyclic switching - around axis X, Y, Z;
 ;;          ESC - exit.
 ;;
 ;;          After run program shows dialog to open file.
 ;;          Choose file in 3ds or asc format and ...admire. ;)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
-;; Coding style is rather not perfect. Other words it's
-;; my own mess :D.                                              

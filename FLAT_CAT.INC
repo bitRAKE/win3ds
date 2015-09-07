@@ -333,7 +333,7 @@ flat_line_z:
      or 	ax,ax
      jl 	.fl_quit
 
-     cmp	ax,SIZE_Y-1
+     cmp	ax,[yres_var]  ;SIZE_Y-1
      jg 	.fl_quit
 
 
@@ -348,7 +348,8 @@ flat_line_z:
      xchg	edx,.z2
      mov	.z1,edx
    .fl_ok:
-     cmp	.x1,SIZE_X-1
+     mov	 ax,[xres_var]
+     cmp	.x1,ax ;[xres_var] ;SIZE_X-1
      jg 	.fl_quit
      cmp	.x2,0
      jle	.fl_quit
@@ -371,11 +372,12 @@ flat_line_z:
      add	.z1,eax
      mov	.x1,0
     @@:
-     cmp	.x2,SIZE_X
+     mov	 ax,[xres_var]
+     cmp	.x1,ax ;[xres_var] ;SIZE_X-1
      jl 	@f
-     mov	.x2,SIZE_X
+     mov	.x2,ax ;SIZE_X
     @@:
-     mov	edx,SIZE_X
+     movzx	edx,[xres_var] ;SIZE_X
      movsx	eax,.y
      mul	edx		     ; edi = edi + (SIZE_X * y + x1)*4
      movsx	edx,.x1

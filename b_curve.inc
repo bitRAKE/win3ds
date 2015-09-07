@@ -300,7 +300,7 @@ end if
     call   calc_voxel1
 
     pushad
-    mov      ecx,XRES
+    movzx  ecx,[xres_var]  ;XRES
     movss  xmm0,[py]
 ;    minss    xmm0,[maxy]
 ;    maxss    xmm0,[minxy]
@@ -528,7 +528,7 @@ draw_curve1:
 
     movzx  eax,[ipy]
     movzx  ebx,[ipx]
-    mov    edx,XRES
+    movzx  edx,[xres_var]  ;XRES
     mul    edx
     add    eax,ebx
     shl    eax,2

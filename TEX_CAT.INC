@@ -95,20 +95,20 @@ tex_triangle_z:
 	and	 edx,eax
 	test	 edx,80008000h	; Check both X&Y at once
 	jne	 .tt_loop2_end
-	cmp	 ax,SIZE_Y
+	cmp	 ax,[yres_var] ;SIZE_Y
 	jl	 @f
-	cmp	 bx,SIZE_Y
+	cmp	 bx,[yres_var] ;SIZE_Y
 	jl	 @f
-	cmp	 cx,SIZE_Y
+	cmp	 cx,[yres_var] ;SIZE_Y
 	jl	 @f
 	ror	 eax,16
 	ror	 ebx,16
 	ror	 ecx,16
-	cmp	 ax,SIZE_X
+	cmp	 ax,[xres_var] ;SIZE_X
 	jl	 @f
-	cmp	 bx,SIZE_X
+	cmp	 bx,[xres_var] ;SIZE_X
 	jl	 @f
-	cmp	 cx,SIZE_X
+	cmp	 cx,[xres_var] ;SIZE_X
 	jl	 @f
 	jmp	 .tt_loop2_end
      @@:
@@ -494,7 +494,7 @@ textured_line_z:
 	mov	ax,.y
 	or	ax,ax
 	jl	.tl_quit
-	cmp	ax,SIZE_Y
+	cmp	ax,[yres_var] ;SIZE_Y
 	jge	.tl_quit
 
 	mov	ax,.x1
@@ -516,7 +516,8 @@ textured_line_z:
 	mov	.z1,eax
 
      .tl_ok:
-	cmp	.x1,SIZE_X
+	mov	ax,[xres_var]
+	cmp	.x1,ax ;SIZE_X
 	jge	.tl_quit
 	cmp	.x2,0
 	jle	.tl_quit
@@ -561,13 +562,15 @@ textured_line_z:
 	add	dword[.tex_x1],eax
 
       @@:
-	cmp	.x2,SIZE_X
+	mov	ax,[xres_var]
+	cmp	.x2,ax ;SIZE_X
+  ;      cmp     .x2,SIZE_X
 	jl	@f
-	mov	.x2,SIZE_X
+	mov	.x2,ax
       @@:
 
 	movsx	ebx,.y	      ; calc mem begin in buffers
-	mov	eax,SIZE_X
+	movzx	eax,[xres_var] ;SIZE_X
 	mul	ebx
 	movsx	ebx,.x1
 	add	eax,ebx
@@ -672,7 +675,7 @@ textured_line_z:
 	 pslld	    xmm2,2
 	 paddd	    xmm2,[.tex_ptrI]	; xmm4
 
-if (Ext=SSE2)|(Ext=SSE3)
+if Ext >= SSE2	;(Ext=SSE2)|(Ext=SSE3)
 	 xchg	    esi,edi
 	 maskmovdqu xmm1,xmm0	      ; actulize z buffer
 	 xchg	    esi,edi

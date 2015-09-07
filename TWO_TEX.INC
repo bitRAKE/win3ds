@@ -992,7 +992,7 @@ two_tex_line_z:
 	mov	ecx,.y
 	or	ecx,ecx
 	jl	.bl_end
-	cmp	ecx,SIZE_Y
+	cmp	cx,[yres_var] ;SIZE_Y
 	jge	.bl_end
 
 	cmp	eax,ebx
@@ -1030,8 +1030,8 @@ end if
     @@:
 	push	eax ebx
 ;        push    ebx           ;store x1, x2
-
-	cmp	.x1,SIZE_X
+	movzx	 eax,[xres_var]
+	cmp	.x1,eax  ;SIZE_X
 	jge	.bl_end
 	cmp	.x2,0
 	jle	.bl_end
@@ -1143,11 +1143,12 @@ end if
 	imul	ebx
 	add	.ey1,eax
       @@:
-	cmp	.x2,SIZE_X
+	movzx	 eax,[xres_var]
+	cmp	.x2,eax  ;SIZE_X
 	jl	@f
-	mov	.x2,SIZE_X
+	mov	.x2,eax  ;SIZE_X
       @@:
-	mov	eax,SIZE_X	 ;calc memory begin in buffers
+  ;      mov     eax,SIZE_X       ;calc memory begin in buffers
 	mov	ebx,.y
 	mul	ebx
 	mov	ebx,.x1

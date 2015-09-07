@@ -73,16 +73,25 @@ blur_screen:
 	 movaps     xmm5,[blur_sub]
      .again_blur:
 	 push	    ecx
-	 mov	    edi,buffer
-	 mov	    ecx,SIZE_X
+	 mov	    edi,[screen_ptr]
+	 movzx	    ecx,[xres_var]  ;SIZE_X
 	 xor	    eax,eax
 	 rep	    stosd
-
-	 mov	    ecx,(SIZE_X*(SIZE_Y-4))*4/16
+	 movzx	    ecx,[xres_var]  ;SIZE_X
+	 movzx	    ebx,[yres_var]  ;SIZE_X
+	 sub	    ebx,4
+	 imul	    ecx,ebx
+	 shr	    ecx,2
+	 movzx	    ebx,[xres_var]  ;SIZE_X
+  ;       mov        ecx,(SIZE_X*(SIZE_Y-4))*4/16
+	 mov	    esi,edi
+	 mov	    edx,ebx
+	 shl	    edx,2
+	 sub	    esi,edx
      .blr:
      @@:
-	 movaps     xmm0,[edi+SIZE_X*4]
-	 movaps     xmm1,[edi-SIZE_X*4]
+	 movaps     xmm0,[edi+ebx*4]
+	 movaps     xmm1,[esi];[edi-ebx*4]
 	 movaps     xmm2,[edi-16]
 	 movaps     xmm3,[edi+16]
 
@@ -94,11 +103,12 @@ blur_screen:
 
 	 movaps     [edi],xmm0
 	 add	    edi,16
+	 add	    esi,16
 
 	 loop	    .blr
 
 	 xor	    eax,eax
-	 mov	    ecx,SIZE_X
+	 movzx	    ecx,[xres_var] ;SIZE_X
 	 rep	    stosd
 	 pop	    ecx
 	 loop	    .again_blur

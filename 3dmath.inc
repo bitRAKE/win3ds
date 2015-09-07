@@ -163,7 +163,7 @@ make_rotation_matrix:
      faddp
      fstp      dword[edi+24]
 
-     fld       .siny
+     fld       .cosy
      fmul      .sinz
      fstp      dword[edi+4]
 
