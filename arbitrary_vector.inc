@@ -855,9 +855,9 @@ end if
    mov	[esi],ax
    mov	bx,ax
    inc	ax
-   mov	[esi+2],ax
+   mov	[esi+4],ax
    add	bx,BSTEPS
-   mov	[esi+4],bx
+   mov	[esi+2],bx
    mov	[esi+6],bx
    inc	bx
    mov	[esi+8],bx
@@ -881,10 +881,10 @@ if 1
    mov	 bx,ax
    add	 bx,BSTEPS-1
    mov	 [esi+2],bx
-   mov	 [esi+6],bx
+   mov	 [esi+8],bx
    inc	 bx
    mov	 [esi+4],bx
-   mov	 [esi+8],bx
+   mov	 [esi+6],bx
    add	 bx,BSTEPS-1
 ;   add  ax,BSTEPS*2-1
    mov	 [esi+10],bx ;ax

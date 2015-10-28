@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds09 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds10 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves,
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -9,7 +9,7 @@
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any 3d graphic library
 ;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
-;; to all, who helped (...and still help) me to do it.
+;; to all, who was helping me to do it.
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's my own mess.
 ;;
@@ -47,8 +47,8 @@
 ;;          F5 - choose   bumps also texture mapping planar or
 ;;             spherical (planar according to axis X, Y, Z);
 ;;          F6 - switching between random bumps and texture dependent;
-;;          F7 - select  texture: red white stripes and 2d version of
-;;             one predefined 3d object;
+;;          F7 - select  texture: red white stripes, xored face and blank -
+;;              witch can by used in smoothing objects edges
 ;;          F8 - save 3d currently shown object to file "object.asc" and
 ;;             "object.3ds";
 ;;          F9 - in Bezier rotated solid  option, also pipes and rotated
@@ -57,7 +57,14 @@
 ;;             editing options not works correct for now ;
 ;;          F11 - main rotary on/off;
 ;;          F12 - main rotary cyclic switching - around axis X, Y, Z;
-;;          ESC - exit.
+;;          D   - do displacement mapping texture dependent;
+;;          T   - triangulize all objects faces - it's mean divide each
+;;                face to four smaller faces;
+;;          X   - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;          ESC - exit;
+;;          Right mouse button and move - setting position of texture,
+;;                (works in all drawing models, but is visable only in
+;;                texture displaying models).
 ;;
 ;;          After run program shows dialog to open file.
 ;;          Choose file in 3ds or asc format and ...admire. ;)

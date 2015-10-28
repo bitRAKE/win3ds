@@ -1,4 +1,4 @@
-; drawing single bezier curve procedures
+; drawing single Bezier curve procedures
 ; author : Maciej Guba aka macgub
 ; web    : http://macgub.hekko.pl
 draw_curve:

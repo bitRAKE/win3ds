@@ -1,3 +1,510 @@
+move_texture:
+ ;  eax - move x
+ ;  ebx - move y
+    pushad
+
+    .x	 equ  [ebp-6]
+    .y	 equ  [ebp-4]
+    mov   ebp,esp
+    sub   esp,64
+    mov   .x,ax
+    mov   .y,bx
+    cmp   ebx,0
+    je	  .xx
+    jl	  .ysub
+    mov   eax,ebx
+    mov   edx,TEX_X
+    mul   edx
+    mov   ebx,eax
+    shl   ebx,2
+    lea   esi,[texmap+ebx]
+    lea   edi,[texmap]
+    cld
+    mov   ecx,TEX_X*TEX_Y
+    sub   ecx,eax
+    rep   movsd
+    jmp   .xx
+ .ysub:
+    mov   esi,texmap
+    add   esi,TEX_X*TEX_Y*4
+    mov   edi,esi
+    neg   ebx
+    mov   eax,TEX_X
+    mul   ebx
+    lea   ecx,[eax*4]
+    sub   esi,ecx
+    std
+    mov   ecx,TEX_X*TEX_Y
+    sub   ecx,eax
+    rep   movsd
+  .xx:
+
+    cmp   word .x,0
+    je	  .end
+    jl	  .xadd
+    movzx eax,word .x
+ ;   neg   eax
+    lea   edx,[eax*4]
+    cld
+    xor   ebx,ebx
+    lea   esi,[texmap+edx]
+    lea   edi,[texmap]
+  .next_xsub_l:
+    mov   ecx,TEX_X
+    sub   ecx,eax
+    rep   movsd
+;  @@:
+;    push  dword[esi]
+;    pop   dword[edi]
+;    add   esi,4
+;    add   edi,4
+;    sub   ecx,1
+;    jnz   @b
+    add   esi,edx
+    add   edi,edx
+    add   ebx,1
+    cmp   ebx,TEX_Y
+    jne   .next_xsub_l
+    jmp   .end
+
+   .xadd:
+
+    movsx eax, word .x
+    neg   eax
+
+    lea   edx,[eax*4]
+    std
+    xor   ebx,ebx
+    lea   esi,[texmap+TEX_X*TEX_Y*4]
+    mov   edi,esi
+    sub   esi,edx
+  @@:
+; .nextxadd_l:
+    mov   ecx,TEX_X
+    sub   ecx,eax
+    rep   movsd
+ ; @@:
+ ;   push  dword[esi]
+ ;   pop   dword[edi]
+ ;   sub   esi,4
+ ;   sub   edi,4
+ ;   sub   ecx,1
+ ;   jnz   @b
+    sub   esi,edx
+    sub   edi,edx
+    add   ebx,1
+    cmp   ebx,TEX_Y
+    jne   @b  ;.nextxadd_l;@b
+
+  .end:
+   mov	  esp,ebp
+   popad
+ret
+apply_displacement_from_tex:
+.vert1_ptr equ dword[ebp-4]
+.vert2_ptr equ dword[ebp-8]
+.vert3_ptr equ dword[ebp-12]
+	push  ebp
+	mov   ebp,esp
+	sub   esp,128
+
+	xor   ecx,ecx
+      .next_vert:
+	push   ecx			; ecx - vertwx counter
+	mov    ebx,ecx
+	imul   ebx,[i12]
+	add    ebx,points_r
+	movups xmm0,[ebx]
+	mov    .vert1_ptr,ebx
+
+	mov    esi,ecx
+	mov    eax,ecx
+    ;    cdq
+    ;    idiv   [i3]
+	shl    eax,2
+	add    eax,tex_points
+	mov    ecx,eax
+	movzx  eax,word[eax+2] ; tex y
+	mov    edx,TEX_X
+	mul    edx
+	movzx  ecx,word[ecx]   ; tex x
+	add    ecx,eax
+	shl    ecx,2
+	add    ecx,texmap
+	mov    eax,ecx
+	movzx  ecx,byte[ecx]   ; read R,G,B pixel
+	movzx  ebx,byte[eax+1]
+	add    ecx,ebx
+	movzx  ebx,byte[eax+2]
+	add    ecx,ebx
+
+   ;     xor    ecx,ecx
+   ;     shr    ecx,8
+   ;     mov     ecx,760
+
+
+	mov    eax,esi
+	imul   eax,[i12]
+	add    eax,points_normals
+	movups xmm7,[eax]
+	cvtsi2ss xmm6,ecx
+	cvtsi2ss xmm5,[displac_div]
+	divss	 xmm6,xmm5
+	shufps	xmm6,xmm6,0
+	mulps	xmm7,xmm6
+	addps	xmm0,xmm7
+	mov	ebx,.vert1_ptr
+	movlps	[ebx],xmm0
+	movhlps xmm0,xmm0
+	movss	[ebx+8],xmm0
+
+
+	pop    ecx
+	inc    ecx
+	cmp    cx,[points_count_var]
+	jnz    .next_vert
+
+	mov    esp,ebp
+	pop    ebp
+
+ret
+
+triangulize_all_faces:
+; make from each triangle 4 triangles
+   .new_triangles_ptr  equ dword[ebp-4]
+   .new_vertices_ptr   equ dword[ebp-8]
+   .edges_list_ptr     equ dword[ebp-12]
+   .edges_counter      equ dword[ebp-16]
+   .index_mid_vert1    equ word[ebp-20]  ; middle edge vertex indexes
+   .index_mid_vert2    equ word[ebp-24]
+   .index_mid_vert3    equ word[ebp-28]
+   .current_edge       equ	[ebp-32]
+   .last_vertex        equ dword[ebp-36]
+   .counter_new_tri    equ dword[ebp-40]
+
+
+   push  ebp
+   mov	 ebp,esp
+   sub	 esp,128
+
+   cmp	 [points_count_var],6500
+   jg	 .end
+
+   movzx   eax,[points_count_var]
+  ; imul    eax,[i36]
+   mul	   [i36]
+;   mov     .vertices_buf_size,eax
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   .new_vertices_ptr,eax
+
+   movzx   eax,[triangles_count_var]
+;   imul    eax,[i24]
+   mul	   [i24]
+;   mov     .triangles_buf_size,eax
+   push    eax
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   .new_triangles_ptr,eax
+
+   pop	    eax
+;   mov     .edges_buf_size,eax
+   invoke   VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	    eax,eax
+   jnz	    @f
+   int3
+  @@:
+   mov	    .edges_list_ptr,eax
+
+
+
+
+
+   movzx    eax,[points_count_var]
+;   inc      eax
+   mov	    .last_vertex,eax
+   mov	    .edges_counter,0
+   xor	    ecx,ecx
+   mov	    .counter_new_tri,0
+
+ .next_triangle:
+   push     ecx
+   mov	    ebx,.counter_new_tri
+   shr	    ebx,2
+   add	    ebx,triangles
+   mov	    ebx,[ebx]
+   mov	    .current_edge,ebx  ; two indexes of edge
+   mov	    edx,ebx  ; edx -> contains cur edge indexes
+   mov	    ecx,.edges_counter	     ; check cur edge in edge list
+   or	    ecx,ecx
+   jz	    .no_edge_check
+ @@:
+   mov	    ebx,ecx
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr  ; each edge from list 3 words
+				 ; 1, 2 - indexes of edge
+				 ; 3 - index of midle point
+   cmp	    dword[ebx],edx
+   je	    .index1_found      ; second exam
+   ror	    edx,16
+   cmp	    dword[ebx],edx
+   je	    .index1_found
+   loop     @b
+ .no_edge_check:
+   mov	    eax,.last_vertex	 ; last vertex index
+   imul     eax,[i12]
+   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+   movzx    ebx,dx   ; edx - cur edge
+   shr	    edx,16
+   imul     edx,[i12]
+   imul     ebx,[i12]
+   add	    edx,points_r
+   add	    ebx,points_r
+   movups   xmm0,[edx]
+   movups   xmm1,[ebx]
+   subps    xmm0,xmm1
+   cvtsi2ss xmm2,[i2]
+   shufps   xmm2,xmm2,0
+   divps    xmm0,xmm2
+   addps    xmm0,xmm1
+   movups   [eax],xmm0
+   mov	    eax,.last_vertex ; last ver index
+   mov	    .index_mid_vert1,ax
+   mov	    ebx,.edges_counter
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr
+   push     dword .current_edge  ; two indexes
+   pop	    dword[ebx]
+   mov	    word[ebx+4],ax
+   add	    .last_vertex,1
+   add	    .edges_counter,1
+   jmp	    .calc_2cond_ind
+ .index1_found:
+   mov	    ax,word[ebx+4]
+   mov	    .index_mid_vert1,ax
+
+ .calc_2cond_ind:
+   mov	    ebx,.counter_new_tri
+   shr	    ebx,2
+   add	    ebx,triangles
+   mov	    ebx,[ebx+2]
+   mov	    .current_edge,ebx  ; two indxes of second edge
+
+   mov	    ecx,.edges_counter	     ; check cur edge in edge list
+ @@:
+   mov	    ebx,ecx
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr  ; each edge from list 3 words
+				 ; 1, 2 - indexes of edge
+				 ; 3 - index of midle point
+   mov	    edx,dword .current_edge   ; contains 2 cur edge indexes
+   cmp	    dword[ebx],edx
+   je	    .index2_found      ; second exam
+   ror	    edx,16
+   cmp	    dword[ebx],edx
+   je	    .index2_found
+   loop     @b
+   mov	    eax,.last_vertex	 ; last vertex index
+   imul     eax,[i12]
+   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+   mov	    ebx,.current_edge	   ; two indexes of cur edge
+   movzx    edx,bx
+   shr	    ebx,16
+   imul     edx,[i12]
+   imul     ebx,[i12]
+   add	    edx,points_r
+   add	    ebx,points_r
+   movups   xmm0,[edx]
+   movups   xmm1,[ebx]
+   subps    xmm0,xmm1
+   cvtsi2ss xmm2,[i2]
+   shufps   xmm2,xmm2,0
+   divps    xmm0,xmm2
+   addps    xmm0,xmm1
+   movups   [eax],xmm0
+ ;  movlps   [eax],xmm0
+ ;  movhlps  xmm0,xmm0
+ ;  movss    [eax+8],xmm0
+   mov	    eax,.last_vertex ; last ver index
+   mov	    .index_mid_vert2,ax
+
+   mov	    ebx,.edges_counter
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr
+   push     dword .current_edge  ; two indexes
+   pop	    dword[ebx]
+   mov	    word[ebx+4],ax
+
+   add	    .last_vertex,1
+   add	    .edges_counter,1
+   jmp	    .calc_3rd_ind
+ ;  add      .edges_counter,1
+ .index2_found:
+   mov	    ax,word[ebx+4]
+   mov	    .index_mid_vert2,ax
+
+ .calc_3rd_ind:
+
+   mov	    ebx,.counter_new_tri
+   shr	    ebx,2
+   add	    ebx,triangles
+ ;  movzx    ecx,word[ebx+4]
+ ;  shl      ecx,16
+   mov	    ecx,[ebx+2]
+   mov	    cx,[ebx]
+   mov	    .current_edge,ecx  ; two indxes of 3rd edge
+   mov	    edx,ecx  ;word .current_edge   ; contains cur edge indexes
+   mov	    ecx,.edges_counter	     ; check cur edge in edge list
+ @@:
+   mov	    ebx,ecx
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr  ; each edge from list 3 words
+				 ; 1, 2 - indexes of edge
+				 ; 3 - index of midle point
+ ;  mov      edx,dword .current_edge   ; contains cur edge indexes
+   cmp	    dword[ebx],edx
+   je	    .index3_found      ; second exam
+   ror	    edx,16
+   cmp	    dword[ebx],edx
+   je	    .index3_found
+   loop     @b
+   mov	    eax,.last_vertex	 ; last vertex index
+   imul     eax,[i12]
+   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+   mov	    ebx,.current_edge	   ; two indexes of cur edge
+   movzx    edx,bx
+   shr	    ebx,16
+   imul     edx,[i12]
+   imul     ebx,[i12]
+   add	    edx,points_r
+   add	    ebx,points_r
+   movups   xmm0,[edx]
+   movups   xmm1,[ebx]
+   subps    xmm0,xmm1
+   cvtsi2ss xmm2,[i2]
+   shufps   xmm2,xmm2,0
+   divps    xmm0,xmm2
+   addps    xmm0,xmm1
+   movups   [eax],xmm0
+   mov	    eax,.last_vertex ; last ver index
+   mov	    .index_mid_vert3,ax
+
+   mov	    ebx,.edges_counter
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr
+   push     dword .current_edge  ; two indexes
+   pop	    dword[ebx]
+   mov	    word[ebx+4],ax
+
+   add	    .last_vertex,1
+   add	    .edges_counter,1
+   jmp	    .update_triangles_list
+ .index3_found:
+   mov	    ax,word[ebx+4]
+   mov	    .index_mid_vert3,ax
+
+ .update_triangles_list:
+
+   pop	 ecx
+   mov	 ebx,.counter_new_tri
+   mov	 esi,ebx
+   shr	 esi,2
+   add	 ebx,.new_triangles_ptr
+   add	 esi,triangles
+
+
+   push  word[esi]
+   pop	 word[ebx+2]
+   push  .index_mid_vert3
+   pop	 word[ebx]
+   push  .index_mid_vert1
+   pop	 word[ebx+4]
+
+   push  .index_mid_vert1
+   pop	 word[ebx+8]
+   push  .index_mid_vert2
+   pop	 word[ebx+6]
+   push  word[esi+2]
+   pop	 word[ebx+10]
+
+   push  .index_mid_vert1
+   pop	 word[ebx+14]
+   push  .index_mid_vert3
+   pop	 word[ebx+12]
+   push  .index_mid_vert2
+   pop	 word[ebx+16]
+
+   push  word[esi+4]
+   pop	 word[ebx+20]
+   push  .index_mid_vert2
+   pop	 word[ebx+18]
+   push  .index_mid_vert3
+   pop	 word[ebx+22]
+
+   add	 .counter_new_tri,24
+   inc	 ecx
+;   movzx ebx,[triangles_count_var]
+;   inc   ebx
+   cmp	 cx,[triangles_count_var]
+;   cmp   ecx,ebx
+   jnz	 .next_triangle
+   ; end main loop
+
+   mov	 esi,.new_triangles_ptr
+   mov	 edi,triangles
+   cld
+   movzx ecx,[triangles_count_var]
+;   inc   ecx
+   imul  ecx,[i6]
+   rep	 movsd
+
+   movzx ecx,[triangles_count_var]
+   shl	 ecx,2
+;   inc   ecx
+   mov	 [triangles_count_var],cx
+
+   mov	   eax,.last_vertex
+   mov	   [points_count_var],ax
+
+; release allocated temp mem
+
+;   mov     eax,.vertices_buf_size
+   mov	   ebx,.new_vertices_ptr
+   invoke  VirtualFree, ebx , 0, MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+
+;   mov     eax,.triangles_buf_size
+   mov	   ebx,.new_triangles_ptr
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+
+;   mov     eax,.edges_buf_size
+   mov	   ebx,.edges_list_ptr
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+
+  .end:
+   mov	esp,ebp
+   pop	ebp
+
+ret
+
+
 load_tetrahedron:
 
     mov   esi,tetra_points_r
@@ -27,6 +534,7 @@ load_tetrahedron:
 
     mov  [triangles_count_var],tetra_triangles_count
     mov  [points_count_var],tetra_points_count
+
 ret
 if 0
 load_box:
@@ -222,7 +730,7 @@ normalize_object1:  ; procedure don't save registers !!
        mov    esp,ebp
      ;  pop    ebp
 ret 8
-
+if 0
 generate_texture1:		    ; draw heart in texture buffer
        .x1	 equ  ebp-4
        .y1	 equ  ebp-8
@@ -367,10 +875,46 @@ generate_texture1:		    ; draw heart in texture buffer
      mov   esp,ebp
      pop   ebp
 ret
+end if
+generate_texture1:  ; do blank texture uses for smooth objects edges
+       mov  edi,texmap
+       mov  eax,0xffffffff
+       mov  ecx,TEX_X*TEX_Y
+       cld
+       rep  stosd
+ret
 
+generate_texture3:
+;pushad
+       mov  edi,texmap
+       xor  ecx,ecx
+       cld
+     .next:
+       xor  ebx,ebx
+     @@:
+       mov  eax,ecx
+       mov  edx,ebx
+       xor  eax,edx
+       mov  ah,al
+       push ax
+       shl  eax,8
+       pop  ax
+;       or   eax,0x00f00000
+       ;mov  [edi],eax
+       ;add  edi,4
+       stosd
+       inc  ebx
+       cmp  ebx,TEX_X
+       jne  @b
+       inc  ecx
+       cmp  ecx,TEX_Y
+       jne  .next
+;popad
+ret
 
 generate_texture2:
 .const equ 32
+	cld
 	mov	edi,texmap
 	xor	bx,bx
      .next_line:
@@ -499,7 +1043,6 @@ calc_bumpmap_coords:	  ; map texture, bump
       ffree    st0
 
 ret
-
 
 
 calc_bumpmap:		 ; calculate random bumpmap
