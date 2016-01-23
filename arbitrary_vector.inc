@@ -141,7 +141,7 @@ save_object:	   ; make_object - rotate around vector, do points list
   .seg_deg_sin_z    equ dword [ebp-52]
   .seg_deg_cos_z    equ dword [ebp-56]
   .matrix	    equ       [ebp-92]
- ; .center           equ       [ebp-108]
+ ; .center	     equ       [ebp-108]
    mov	ebp,esp
    sub	esp,128
 
@@ -218,7 +218,7 @@ end if
 
    add	 .rot_points_ptr,BSTEPS*12
    add	 eax,1
-   cmp	 eax,BROTARY_STEPS ;;+2  ;;        <-----
+   cmp	 eax,BROTARY_STEPS ;;+2  ;;	   <-----
    jne	 .loop1
 
 ;   mov   eax,.segments_counter
@@ -376,7 +376,7 @@ end if
    mov	  eax,BSTEPS*BROTARY_STEPS ;(BROTARY_STEPS-1) ;
    mul	  edx
 
-   mov	  edx,(BSTEPS-1) ;;;-2); 0000000 * BSEGMENTS       ;     <------
+   mov	  edx,(BSTEPS-1) ;;;-2); 0000000 * BSEGMENTS	   ;	 <------
 
 
    mov	  ebx,eax
@@ -442,7 +442,7 @@ end if
 
 
    mov	 esi,Btriangles
-   mov	 edi,triangles
+   mov	 edi,[triangles_ptr]
    cld
    mov	 ecx,[Btriangles_count]
  @@:
@@ -461,7 +461,7 @@ end if
 
 
    mov	 esi,Bpoints_r
-   mov	 edi,points_r
+   mov	 edi,[points_r_ptr]
    movzx ecx,[points_count_var]
    lea	 ecx,[ecx*3]
    rep	 movsd
@@ -474,7 +474,7 @@ end if
 
     pushad
   ;  pushad
-    push   dword points_r
+    push   dword [points_r_ptr]
     movzx  ecx,[points_count_var]
     push   ecx
     call   normalize_object1
@@ -491,7 +491,7 @@ end if
     movzx eax,[current_seg]
     mul   ebx
     mov   esi,eax
-    add   esi,points_r
+    add   esi,[points_r_ptr]
     mov   ecx,BSTEPS*BSTEPS
     movups   xmm3,[current_seg_add] ; x,y,z
     movss    xmm4,[scale]
@@ -548,7 +548,7 @@ save3ds:
     add edi,6
     mov [edi],byte 0
     inc edi
-    mov [edi],word 4100h     ;    [global_points_counter]
+    mov [edi],word 4100h     ;	  [global_points_counter]
     add  edi,6
     mov [edi],word 4110h
     movzx ecx,[points_count_var]
@@ -556,7 +556,7 @@ save3ds:
     mov edx,ecx
     mov [edi+6],cx
     add edi,8
-    mov esi,points_rotated
+    mov esi,[points_r_ptr]   ;[points_rotated_ptr]
     xor ebx,ebx
     lea ecx,[ecx*3]
 @@:
@@ -565,7 +565,7 @@ save3ds:
     movzx ecx,[triangles_count_var]
     mov  [edi+6],cx
     add  edi,8
-    mov  esi,triangles
+    mov  esi,[triangles_ptr]
     cld
  @@:
     movsd
@@ -712,7 +712,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
 
    add	 .b_curve_points_ptr,12
    inc	 .counter2
-   cmp	 .counter2,BSTEPS + 1 ; +2      000000000000000000000000000
+   cmp	 .counter2,BSTEPS + 1 ; +2	000000000000000000000000000
    jnz	 .loop1
    pop	 ecx
    add	 ecx,1
@@ -900,7 +900,7 @@ end if
 
 
    mov	 esi,Btriangles 	   ; copy triangles list
-   mov	 edi,triangles
+   mov	 edi,[triangles_ptr]
    cld
    mov	 ecx,[Btriangles_count]
  @@:
@@ -926,7 +926,7 @@ end if
 
 
    mov	 esi,Bpoints_r
-   mov	 edi,points_r
+   mov	 edi,[points_r_ptr]
    movzx ecx,[points_count_var]
    lea	 ecx,[ecx*3]
    rep	 movsd
@@ -938,7 +938,7 @@ end if
    mov	[triangles_count_var],bx
 
     pushad
-    push   dword points_r
+    push   dword [points_r_ptr]
     movzx  ecx,[points_count_var]
     push   ecx
     call   normalize_object1
@@ -993,7 +993,7 @@ save_pipe_rot_solid:
   cmp  eax,0
   je   .skip_pipes
 ;if  BPIPES > 0
-;  je   .skip_pipes
+;  je	.skip_pipes
   ; at first draw pipes
    mov	esi,Bx1_axis	  ; radius = lenght of axis
    mov	edi,Bx2_axis
@@ -1089,7 +1089,7 @@ save_pipe_rot_solid:
 
    add	 .b_curve_points_ptr,12
    inc	 .counter2
-   cmp	 .counter2,BSTEPS + 1 ; +2      000000000000000000000000000
+   cmp	 .counter2,BSTEPS + 1 ; +2	000000000000000000000000000
    jnz	 .loop1
    pop	 ecx
    add	 ecx,1
@@ -1277,7 +1277,7 @@ end if
 
 
    mov	 esi,Btriangles 	   ; copy triangles list
-   mov	 edi,triangles
+   mov	 edi,[triangles_ptr]
    cld
    mov	 ecx,[Btriangles_count]
  @@:
@@ -1304,7 +1304,7 @@ end if
 
 
    mov	 esi,Bpoints_r
-   mov	 edi,points_r
+   mov	 edi,[points_r_ptr]
    movzx ecx,[points_count_var]
    lea	 ecx,[ecx*3]
    rep	 movsd
@@ -1322,7 +1322,7 @@ end if
 .end_pipes:
 ;end if
 ;   cmp  BROTSOLIDS,0
-;   je   .skip_solids
+;   je	 .skip_solids
 if BROTSOLIDS>0
 
  ;****************************************************************
@@ -1381,7 +1381,7 @@ if BROTSOLIDS>0
 
    add	 .rot_points_ptr,BSTEPS*12
    add	 eax,1
-   cmp	 eax,BROTARY_STEPS ;;+2  ;;        <-----
+   cmp	 eax,BROTARY_STEPS ;;+2  ;;	   <-----
    jne	 .loop_rot_solid1
 
 
@@ -1599,12 +1599,13 @@ end if
 
 
 
-;  save in triangles, points_r lists
+;  save in triangles, [points_r_ptr] lists
 
    mov	 esi,Btriangles
    movzx eax,[triangles_count_var]
    lea	 eax,[eax*3]
-   lea	 edi,[triangles+eax*2]
+   mov	 edi,[triangles_ptr]
+   lea	 edi,[edi+eax*2]
    cld
    mov	 ecx,[Btriangles_count]
  @@:
@@ -1618,11 +1619,11 @@ end if
 ;   cdq
 ;   mov   ecx,BROTSOLIDS
 ;   div   ecx
-;   mov   [rot_pipe_points_number],eax      ; init this variable
+;   mov   [rot_pipe_points_number],eax	    ; init this variable
 
 
    mov	 esi,Bpoints_r
-   mov	 edi,points_r
+   mov	 edi,[points_r_ptr]
    movzx eax,[points_count_var]
    lea	 eax,[eax*3]
    shl	 eax,2
@@ -1643,7 +1644,7 @@ end if
 
 
     pushad
-    push   dword points_r
+    push   dword [points_r_ptr]
     movzx  ecx,[points_count_var]
     push   ecx
     call   normalize_object1

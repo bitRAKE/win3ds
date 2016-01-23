@@ -1,11 +1,11 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds10 - *.3ds / *.asc files viewer + demonstration of
-;;          several graphics effects + tiny based on Bezier curves,
-;;          3d objects editor.
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; program: Win3ds11 - *.3ds / *.asc files viewer + demonstration of
+;;	    several graphics effects + tiny based on Bezier curves,
+;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
-;; web   :  www.macgub.hekko.pl
+;; web	 :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any 3d graphic library
 ;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
@@ -13,62 +13,71 @@
 ;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's my own mess.
 ;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Key description :
-;;          SPACE -  switching beetwen displaying  models: flat,
-;;             smooth shading, spherical environment, texture, bump,
-;;             smooth + texture, two texture and bump + texture
-;;             mapping pararell, edges only (smooth shaded, textured
-;;             lines), flat with float single precision Z coordinate;
-;;          TAB - generate three unlinear directional lights (Phongs
-;;             illumination);
-;;          F1 - motion blur on/off;
-;;          F2 - cyclic switching between objects (from file and
-;;             predefined: heart (Sanctissimi Cordis Christi) and
-;;             tetrahedron), also turning on edit rotary Bezier object
-;              option - ( Setting object parameters:
-;;             green line with  blue begin and end - rotary arbitrary
-;;             vector, green lines with red bars - derives, to change
-;;             derives  and arbitrary vector move cursor on red, or blue
-;;             bar, press left button on it and move mouse. Currently
-;;             edited object will be  show on the fly. Rotate independent
-;;             current segment of Bezier solid, marked with green frame,
-;;             by pressing and moving left mouse button on main view
-;;             window. Rotating independent segment around its center
-;;             point.); Also Bezier pipes editing option - (editing
-;;             pipes like in previous rotary object, but rotatry vector,
-;;             in this editing option its lenght determines Bezier pipes
-;;             radius, also independent pipe segment rotating around its
-;;             center point are implemented); Also rotated solids and
-;;             pipes pararell drawing possibility, editing options like
-;;             in previous causes. As I wrote, switching beetwen editing
-;;             options by pressing F2;
-;;          F3/F4(+/-) keys - zoom in/out;
-;;          F5 - choose   bumps also texture mapping planar or
-;;             spherical (planar according to axis X, Y, Z);
-;;          F6 - switching between random bumps and texture dependent;
-;;          F7 - select  texture: red white stripes, xored face and blank -
-;;              witch can by used in smoothing objects edges
-;;          F8 - save 3d currently shown object to file "object.asc" and
-;;             "object.3ds";
-;;          F9 - in Bezier rotated solid  option, also pipes and rotated
-;;             solids & pipes pararell - cyclic switching between current
-;;             segment, current segment marked by green frame in two last
-;;             editing options not works correct for now ;
-;;          F11 - main rotary on/off;
-;;          F12 - main rotary cyclic switching - around axis X, Y, Z;
-;;          D   - do displacement mapping texture dependent;
-;;          T   - triangulize all objects faces - it's mean divide each
-;;                face to four smaller faces;
-;;          X   - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
-;;          ESC - exit;
-;;          Right mouse button and move - setting position of texture,
-;;                (works in all drawing models, but is visable only in
-;;                texture displaying models).
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; Keys / GUI Buttons description:
+;;	    SPACE / dr. model button -	switching beetwen displaying
+;;	       models: flat, smooth shading, spherical environment,
+;;	       texture, bump, smooth + texture, two texture and bump
+;;	       + texture mapping pararell, edges only (smooth shaded,
+;;	       textured lines), flat with float single precision Z
+;;	       coordinate;
+;;	    TAB / ran. light - generate three unlinear directional
+;;	       lights (Phongs illumination);
+;;	    F1 / mot. blur - motion blur on/off;
+;;	    F2 / cur object - cyclic switching between objects (from
+;;	       file and predefined: heart (Sanctissimi Cordis Christi)
+;;	       and tetrahedron), also turning on edit rotary Bezier
+;;	       object option - ( Setting object parameters:
+;;	       green line with	blue begin and end - rotary arbitrary
+;;	       vector, green lines with red bars - derives, to change
+;;	       derives	and arbitrary vector move cursor on red, or blue
+;;	       bar, press left button on it and move mouse. Currently
+;;	       edited object will be  show on the fly. Rotate independent
+;;	       current segment of Bezier solid, marked with green frame,
+;;	       by pressing and moving left mouse button on main view
+;;	       window. Rotating independent segment around its center
+;;	       point.); Also Bezier pipes editing option - (editing
+;;	       pipes like in previous rotary object, but rotatry vector,
+;;	       in this editing option its lenght determines Bezier pipes
+;;	       radius, also independent pipe segment rotating around its
+;;	       center point are implemented); Also rotated solids and
+;;	       pipes pararell drawing possibility, editing options like
+;;	       in previous causes. As I wrote, switching beetwen editing
+;;	       options by pressing F2 / cur object GUI button;
+;;	    F3/F4(+/-) keys / zoom in/out buttons - no comment;
+;;	    F5 / tex. mapp. button - choose   bumps also texture mapping
+;;	       planar or spherical (planar according to axis X, Y, Z);
+;;	    F6 / bumps - switching between random bumps and texture
+;;	       dependent;
+;;	    F7 / texture - select  texture: red white stripes, xored face
+;;	       and blank -  witch can by used in smoothing objects edges
+;;	    F8 / save obj. - save 3d currently shown object to file
+;;	       "object.asc" and "object.3ds";
+;;	    F9 / cur.segm. - in Bezier rotated solid  option, also pipes
+;;	       and rotated solids & pipes pararell - cyclic switching
+;;	       between current segment, current segment marked by green
+;;	       frame in two last editing options not works correct now;
+;;	    F11 / run/stop button - main rotary on/off;
+;;	    F12 / rotary - main rotary cyclic switching - around axis
+;;	       X, Y, Z;
+;;	    D  / do displ. - do displacement mapping texture dependent;
+;;	    T  / do triang. - triangulize all objects faces - it's mean
+;;	       divide each face to four smaller faces;
+;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;	    ESC - exit;
+;;	    Right mouse button and move - setting position of texture,
+;;		  (works in all drawing models, but is visable only in
+;;		  texture displaying models).
 ;;
-;;          After run program shows dialog to open file.
-;;          Choose file in 3ds or asc format and ...admire. ;)
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;	    After run program shows dialog to open file.
+;;	    Choose file in 3ds or asc format and ...admire. ;)
+;;
+;;
+;;
+;;				      "No work is ever complete,
+;;				       and this one is no exception."
+;;							Pierre Bezier
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 format PE GUI 4.0
 entry start
@@ -76,12 +85,14 @@ entry start
 include '/include/win32a.inc'
 BSEGMENTS = 2	    ; Bezier curve segments count
 BPIPES = 1	    ; Bezier pipes count (only in solid and pipes
-		    ; pararell editing cause.
+		    ; pararell editing cause).
 BROTSOLIDS =  BSEGMENTS - BPIPES
 BXRES	 equ 400 ;1600 ;1200 ;800      ;choose window size of bezier curve editor area
 BYRES	 equ 400 ; 900 ; 675 ;450
 BSIZE_X  equ BXRES
 BSIZE_Y  equ BYRES
+MXRES	 equ BXRES  ; menu window size
+MYRES	 equ 250 ;BYRES
 BROUND	 equ 8
 
 BROTARY_STEPS = BSTEPS	 ; BROTARY_STEPS and BSTEPS  must have the same
@@ -110,7 +121,7 @@ SSE4.1 = 5
 AVX = 6
 AVX2 = 7
 Ext  =	SSE2
-HEAP_MAX_SIZE = 1024 * 1024 * 20 ;1024  ; = 1GB address space.
+HEAP_MAX_SIZE = 1024 * 1024 * 20 ;1024	; = 1GB address space.
 
 
 section '.text' code readable executable
@@ -127,14 +138,16 @@ start:
     mov [wc.hCursor],eax
 
      invoke  GetSystemMetrics,SM_CXSCREEN
+     mov     [whole_xres],ax
+     sub      eax,MXRES    ; place for menu and bezier curves area
      mov     ebx,eax
      mov     [xres_var],ax
- ;    sub     [xres_var],160
      shr     eax,1
      mov     [xxadd],eax
      invoke  GetSystemMetrics,SM_CYSCREEN
+     mov     [whole_yres],ax
+     sub     eax,100
      mov     [yres_var],ax
-     sub     [yres_var],100
      mov     ecx,eax
      shr     ecx,1
      mov     [yyadd],ecx
@@ -146,6 +159,8 @@ start:
      cvtsi2ss xmm0,ecx
      movss   [max_clip_seg+4],xmm0
 
+     movzx   eax,[xres_var]
+     movzx   ebx,[yres_var]
 
      mul     ebx
      shl     eax,2
@@ -160,6 +175,8 @@ start:
     mov     [line_buffer_var],eax
     mov     [lbuffer_ptr],eax
 
+
+
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [Zbuffer_ptr],eax
 
@@ -169,7 +186,7 @@ start:
     movzx edx,[yres_var]
 
     neg   edx
-    sub   edx,30
+ ;   sub   edx,30
     mov [bmi.biHeight],edx ;-YRES-30
     mov [bmi.biPlanes],1
     mov [bmi.biBitCount],32
@@ -180,14 +197,6 @@ start:
     mov [bmi.biYPelsPerMeter],0
     mov [bmi.biClrUsed],0
     mov [bmi.biClrImportant],0
-
-    mov [rect.left],0
-    mov [rect.top],0
-    mov [rect.right],eax ;XRES+0
-    movzx edx,[yres_var]
-    add   edx,30
-;    neg edx
-    mov   [rect.bottom],edx ;YRES+30
 
 
     mov [Bbmi.biSize],sizeof.BITMAPINFOHEADER
@@ -203,6 +212,29 @@ start:
     mov [Bbmi.biClrUsed],0
     mov [Bbmi.biClrImportant],0
 
+    mov [Mbmi.biSize],sizeof.BITMAPINFOHEADER
+    mov [Mbmi.biWidth],MXRES
+    mov [Mbmi.biHeight],-MYRES ;-30 ;-BYRES-30
+    mov [Mbmi.biPlanes],1
+    mov [Mbmi.biBitCount],32
+    mov [Mbmi.biCompression],BI_RGB
+
+    mov [Mbmi.biSizeImage],0
+    mov [Mbmi.biXPelsPerMeter],0
+    mov [Mbmi.biYPelsPerMeter],0
+    mov [Mbmi.biClrUsed],0
+    mov [Mbmi.biClrImportant],0
+
+
+
+    mov   [rect.left],0
+    mov   [rect.top],0
+    movzx eax,[whole_xres]
+    mov   [rect.right],eax
+    movzx edx,[whole_yres]
+    add   edx,30
+;    neg edx
+    mov   [rect.bottom],edx ;YRES+30
 
     invoke AdjustWindowRect,rect,WS_POPUP or WS_SYSMENU or WS_CAPTION,0
 
@@ -219,16 +251,14 @@ start:
 				0, 0, eax, ecx, NULL, NULL, [wc.hInstance], NULL
 
 ;    invoke  CreateWindowEx, 0,_class, _title, WS_VISIBLE + WS_OVERLAPPEDWINDOW,\
-;                                CW_USEDEFAULT, CW_USEDEFAULT, eax, ecx, NULL, NULL, [wc.hInstance], NULL
+;				 CW_USEDEFAULT, CW_USEDEFAULT, eax, ecx, NULL, NULL, [wc.hInstance], NULL
     ; non resizable window
  ;   invoke CreateWindowEx,0,_class,_title,WS_OVERLAPPEDWINDOW\
- ;          xor WS_THICKFRAME xor WS_MAXIMIZEBOX,0,0,eax,ecx,NULL,NULL,0,0
+ ;	    xor WS_THICKFRAME xor WS_MAXIMIZEBOX,0,0,eax,ecx,NULL,NULL,0,0
     mov [hwnd],eax
     invoke GetDC,[hwnd]
     mov [hdc],eax
     invoke ShowWindow,[hwnd],SW_SHOW
-
-
 
     pushad
     movzx  eax,[yres_var]  ;YRES / 2
@@ -249,40 +279,45 @@ start:
     rep    stosd
 
 
+    mov    edi,menu_screen		 ; zero menu screen
+    mov    ecx,MXRES * MYRES
+    rep    stosd
+
+;    mov    eax,0x00ffffff
+;    mov    ecx,MENU_XRES * MENU_YRES/2
+;    rep    stosd
+
+
+
+
     call   Binit_derives
 
     call   open_file
- ;   call   open_texture
     cmp    [file_ext_flag],0
     jne    @f
+    call   read_tp_variables
+    call   alloc_mem_for_tp
     call   read_from_file     ; 3ds
     jmp    .norm
   @@:
 ;    cmp    [file_ext_flag],1
+    call   read_asc_tp_variables
+    call   alloc_mem_for_tp
     call   read_asc		; asc
   .norm:
-    pushad
-    push   dword points_r
-    movzx  ecx,[points_count_var]
-    push   ecx
-    call   normalize_object1
-    popad
 
-    call   init_triangles_normals2
-    call   init_point_normals
+    call   prepare_object
     call   normalize_all_light_vectors
     call   init_envmap2
     call   do_color_buffer
     mov    edi,bump_map
     call   calc_bumpmap
-    call   calc_bumpmap_coords
     call   generate_texture2
-
+    call   draw_menu
     popad
-
 msg_loop:
     stdcall g_draw
-    mov  eax,[ccounter_inc]
+    movzx eax,[ccounter_inc]
 
     cmp   [rotary_flag],0
     jne   @f
@@ -300,47 +335,43 @@ msg_loop:
     jne   @f
     add   dword[main_rotary+8],eax
     and   dword[main_rotary+8],0xff
-;    jmp   .end_rot_inc
   @@:
 
   .end_rot_inc:
 
+; draw image
+
+    movzx  eax,[xres_var]
+    movzx  ebx,[yres_var]
+    lea    edx,[ebx+30]
+
+    invoke StretchDIBits,[hdc],0,30,eax,edx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
+
+
+;    call draw_menu
+    movzx    eax,[whole_xres]
+    mov      ecx,eax
+    sub      eax,MXRES
+
+    invoke StretchDIBits,[hdc],eax,0,MXRES,MYRES,0,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
+
+
     cmp  [hrt_flag],3		 ; hrt_flag indicates what object is current
     jl	 @f
-    movzx  eax,[xres_var]
-    movzx  ebx,[yres_var]
-    mov  ecx,eax
-    mov  edx,ebx
-    sub  ecx,BXRES
-    add  edx,30
 
-
-;    invoke StretchDIBits,[hdc],0,30,XRES-BXRES,YRES+30,0,0,XRES,YRES,[screen_ptr],bmi,0,SRCCOPY
-    invoke StretchDIBits,[hdc],0,30,ecx,edx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
     call   Bdraw_all
-    movzx  eax,[xres_var]
-    movzx  ebx,[yres_var]
-    mov    ecx,eax
-    sub    ecx,BXRES
-    mov    edx,ebx
-    sub    edx,BYRES-30
+    movzx  eax,[whole_xres]
+    movzx  ebx,[whole_yres]
+    sub    ebx,(100+BYRES) ; 30
+    sub    eax,BXRES
 
-;    invoke StretchDIBits,[hdc],XRES-BXRES,YRES-BYRES+30,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
-     invoke StretchDIBits,[hdc],ecx,edx,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
-    jmp  .no_editor
+
+     invoke StretchDIBits,[hdc],eax,ebx,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
 
   @@:
-
-
-     movzx    eax,[xres_var]
-     movzx    ebx,[yres_var]
-     mov      ecx,ebx
-     add      ecx,30
-     invoke   StretchDIBits,[hdc],0,30,eax,ecx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
-;          invoke StretchDIBits,[hdc],0,30,XRES,YRES+30,0,0,XRES,YRES,[screen_ptr],bmi,0,SRCCOPY
- .no_editor:
+; .no_editor:
     movzx  eax,[draw_flag]
-    mov    ebx,36
+    mov    ebx,36  ; 36 - text chain lenght
     mul    ebx
     add    eax,sh_model
     invoke TextOut,[hdc],10,10,eax,36
@@ -365,57 +396,16 @@ error:
 
 end_loop:
 
-     movzx    ebx,[xres_var]
-     movzx    eax,[yres_var]
-     mul      eax
-     shl      eax,2
-;     imul   ebx,[yres_var]
-;     shl    ebx,2
-     invoke  VirtualFree,[screen_ptr], eax, MEM_DECOMMIT
-
+    movzx    ebx,[xres_var]
+    movzx    eax,[yres_var]
+    mul      ebx
+    shl      eax,2
+    invoke  VirtualFree,[screen_ptr], eax, MEM_DECOMMIT
+    call    free_mem_for_tp
 
     invoke ReleaseDC,[hwnd],[hdc]
     invoke DestroyWindow,[hwnd]
     invoke ExitProcess,[msg.wParam]
-
-mem_alloc_heap:
-; in eax - size
-
-	push	ecx edx
-	invoke	VirtualAlloc, [heap_start_ptr], eax, MEM_COMMIT, PAGE_EXECUTE_READWRITE
-	test	eax, eax
-	jz	.error_VirtualAlloc
-	clc
-	pop	edx ecx
-	ret
-     .error_VirtualAlloc:
-	int3
-	xor	eax,eax
-	stc
-	pop	edx ecx
-	ret
-
-mem_free_heap: ;.block, .size
-;   eax -  block
-;   ebx -  size
-
-	 push	 ecx edx eax
-
-	 invoke  VirtualFree, eax, ebx, MEM_DECOMMIT
-	 test	 eax, eax
-	 jz	 .error
-
-	 clc
-	 pop	 eax edx ecx
-	 ret
-   .error: stc
-	 xor	eax,eax
-	 int3
-	 ret
-
-
-
-
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -427,21 +417,70 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
    @@:
      cmp   [wmsg],WM_LBUTTONDOWN
      jne   .next_mess345
+     mov   eax,[lparam]
+     sub   ax,[whole_xres]
+     cmp   ax,-MXRES
+     jl    .bez
+     ror   eax,16
+     cmp   ax,MYRES  ; menu work
+     jg    .bez
+     ror   eax,16
+     mov   esi,menu_data
+     mov   eax,[lparam]
+     sub   ax,[whole_xres]
+     add   ax,MXRES
+  @@:
+     push  eax
+     mov   ecx,[esi+2]
+     mov   edx,[esi+6]
+     call  xy_in_rect
+     pop   eax
+     or    ebx,ebx
+     jnz   @f
+     add   esi,33		; size of one position in menu
+     cmp   [esi],word -1	; end mark
+     jnz   @b
+     jmp  .bez
+  @@:
+     mov   ax,[esi+2]
+     add   ax,2
+     shl   eax,16
+     mov   ax,[esi+6]
+     sub   ax,2
+     mov   bx,[esi+4]
+     add   bx,2
+     shl   ebx,16
+     mov   bx,[esi+8]
+     sub   bx,2
+     mov   [screen_width_var],MXRES
+     mov   [lbuffer_ptr],menu_screen
+     mov   [line_color],0x0000ff00
+     pushad
+     call  write_frame
+     popad
+     mov   word[esi],1	    ;mark button chosen
+
+     movzx    eax,[whole_xres]
+     sub      eax,MXRES
+
+     invoke StretchDIBits,[hdc],eax,0,MXRES,MYRES,0,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
+
+   .bez:
      cmp   [hrt_flag],3
      jl    .next_mess345
      mov   eax,[lparam]
-     sub   ax,[xres_var]  ;XRES-BXRES
+     sub   ax,[whole_xres]  ;XRES-BXRES
      add   ax,BXRES
      ror   eax,16
-     sub   ax,[yres_var]  ;YRES+30-BYRES
-     sub   ax,30-BYRES
+     sub   ax,[whole_yres]  ;YRES+30-BYRES
+     add   ax,BYRES+100
      ror   eax,16
-     cmp   ax,[yres_var]  ;BYRES
+     cmp   ax,BXRES
      jg    @f
      cmp   ax,0
      jl    @f
      ror   eax,16
-     cmp   ax,BXRES
+     cmp   ax,BYRES
      jg    @f
      cmp   ax,0
      jl    @f
@@ -466,7 +505,7 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
   @@:
      cmp   [current_seg],255
      je    @f
-    if 0
+if 0
      mov   eax,[lparam]
      ror   eax,16
      sub   ax,30
@@ -480,30 +519,24 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      jg    @f
      cmp   ax,0
      jl    @f
-   end if
+end if
      mov   [seg_rot_flag_button_down],1
   @@:
    .next_mess345:
      cmp   [wmsg],WM_MOUSEMOVE
       jne   .next_msg
-;     cmp   [hrt_flag],3
-;     jl    @f
-;     cmp   [current_seg_add_flag],1     ; note - too paranoid seg_add work
-;     jne    .Bezier_mov @f
 
-;   @@:
      cmp   [seg_rot_flag_button_down],1
      jne   .Bezier_mov
      cmp   [hrt_flag],3
      jge   @f
      jmp   .Bezier_mov
-   ;  cmp   [hrt_flag],4
-   ;  jne   .Bezier_mov
+
    @@:
      mov   eax,[lparam]    ; rotate single segment of bezier
 					    ; rotated solid
      ror   eax,16
-     sub   ax,30
+     sub   ax,100
      movzx ebx,ax
      shr   eax,16
      movzx ecx,[current_seg]
@@ -531,13 +564,14 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      cmp   [Bmove_flag],1
      jne   .next_msg
      mov   ecx,[lparam]
-     mov   ax,[xres_var]
+     mov   ax,[whole_xres]
      sub   ax,BXRES
      cmp   cx,ax  ;XRES-BXRES
      jl    .next_msg
      ror   ecx,16
-     mov   bx,[yres_var]
-     add   bx,30-BYRES
+     mov   bx,[whole_yres]
+     sub   bx,BYRES
+     sub   bx,100
      cmp   cx,bx  ;YRES+30-BYRES
      jl    .next_msg
      sub   cx,bx   ;YRES+30-BYRES
@@ -560,38 +594,99 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      popad
      cmp   [hrt_flag],4
      jne   @f
-     call save_pipe	   ; save changes - on the fly write to points / triangles lists
+     call  save_pipe	    ; save changes - on the fly write to points / triangles lists
+     jmp   .next_msg
+   @@:
+     cmp   [hrt_flag],5
+     jne   @f
+
+     call  save_pipe_rot_solid
      jmp  .next_msg
    @@:
-     cmp  [hrt_flag],5
-     jne  @f
-;     pushad
-;     call  Bdraw_all
-;     popad
-     call    save_pipe_rot_solid
-     jmp  .next_msg
-   @@:
-;     pushad
-;     call  Bdraw_all
-;     popad
      call  save_object	 ; if hrt_flag = 3 save solid rotared curve
 
 
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
-     jne   @f
+     jne   .rbutd
      mov   [seg_rot_flag_button_down],0
      mov   [Bmove_flag],0
 
+     ; GUI buttons work
+     mov   eax,[lparam]     ; check if sth in menu marked
+     sub   ax,[whole_xres]
+     cmp   ax,-MXRES
+     jl    .dr_mn
+     ror   eax,16
+     cmp   ax,MYRES
+     jg    .dr_mn
+     ror   eax,16
+     mov   esi,menu_data
+     mov   eax,[lparam]
+     sub   ax,[whole_xres]
+     add   ax,MXRES
   @@:
+     push  eax
+     mov   ecx,[esi+2]
+     mov   edx,[esi+6]
+     call  xy_in_rect
+     pop   eax
+     or    ebx,ebx
+     jnz   @f
+     add   esi,33		; size of one position in menu
+     cmp   [esi],word -1
+     jnz   @b
+     jmp  .dr_mn
+  @@:
+     cmp   word[esi],1
+     jne   .dr_mn
+     ; this button was pressed (pointed in esi)
+			    ; update flags
+     mov   word[esi],0	    ; mark
+     mov   al,byte[esi+22]
+     inc   al
+     cmp   al,[esi+21]
+     jne   @f
+     xor   al,al
+   @@:
+     mov   [esi+22],al
+     mov   ax,[esi+27]
+     mov   [menu_button_number],ax
+   .dr_mn:
 
+     mov    edi,menu_screen
+     cld
+     mov    ecx,MXRES*MYRES
+     xor    eax,eax
+     rep    stosd
+     call   draw_menu
+if 0
+     mov   ax,[esi+2]
+     add   ax,2
+     shl   eax,16
+     mov   ax,[esi+6]
+     add   ax,2
+     mov   bx,[esi+4]
+     sub   bx,2
+     shl   ebx,16
+     mov   bx,[esi+8]
+     sub   bx,2
+     mov   [screen_width_var],MXRES
+     mov   [lbuffer_ptr],menu_screen
+     mov   [line_color],0x00000000
+     pushad
+     call  write_frame
+     popad
+     mov   word[esi],0	    ;mark
+end if
+
+  .rbutd:
     cmp   [wmsg],WM_RBUTTONDOWN
     jne   @f
     mov   [tex_button_pres],1
     mov   eax,[lparam]
     mov   [tex_mov_begin_x],eax
- ;   shr   eax,16
- ;   mov   [tex_mov_begin_y],ax
+
   @@:
     cmp   [wmsg],WM_RBUTTONUP
     jne   @f
@@ -617,227 +712,101 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
    @@:
  .next_1:
 
+    cmp    [wmsg],WM_DESTROY
+    je	   .wmdestroy
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-   @@:
-    cmp [wmsg],WM_DESTROY
-    je .wmdestroy
   .defwndproc:
     invoke DefWindowProc,[hwnd],[wmsg],[wparam],[lparam]
-    jmp .finish
-  .wmkeydown:
-    cmp [wparam],VK_UP
-    jne .vescape_or_set_shading
+    jmp    .finish
 
-    xor eax,eax
-    jmp .finish
-  .vescape_or_set_shading:
-    cmp [wparam],VK_SPACE
-    jne .next_cmp
-    inc [draw_flag]
-    cmp [draw_flag],14
-    jne  @f
-    mov [draw_flag],0
-   @@:
-    movzx  eax,[xres_var]
-    invoke StretchDIBits,[hdc],0,0,eax,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
-  .next_cmp:
-    cmp   [wparam],VK_TAB
+  .wmkeydown:
+    cmp   [wparam],VK_UP
+    jne   @f
+    xor   eax,eax
+    jmp   .finish
+  @@:
+
+    mov   eax,[wparam]
+    call  update_flags_after_keypress
+
+    cmp   [wparam],0x58 ;  'x'
+    jne   @f
+    call   open_texture
+  @@:
+
+    cmp   [wparam],VK_ESCAPE
+    jne   .finish
+
+  .wmdestroy:
+    invoke PostQuitMessage,0
+    xor    eax,eax
+
+  .finish:    ; GUI buttons
+    cmp   [menu_button_number],3  ; zoom in
+    jne   @f
+    fninit
+    fld   [scale]
+    fmul  [scale_plus]
+    fstp  [scale]
+    jmp   .end
+  @@:
+    cmp   [menu_button_number],4  ; zoom out
+    jne   @f
+    fninit
+    fld   [scale]
+    fmul  [scale_minus]
+    fstp  [scale]
+    jmp   .end
+  @@:
+    cmp   [menu_button_number],5  ; tex map
+    jne   @f	     ; bump, texture - spherical or planar mapping
+    call  calc_bumpmap_coords
+    jmp   .end
+  @@:
+    cmp   [menu_button_number],6  ; random directional lights
     jne   @f
     call  make_random_lights
     call  normalize_all_light_vectors
     call  do_color_buffer
     call  init_envmap2
-  @@:
-    cmp   [wparam],VK_F1
-    jne   .next_wparam
-    not   [blur_flag]
-
- @@:
-;    jmp   .skip11
-  .next_wparam:
-    cmp   [wparam],VK_F2
-    jne   .next_mes
-    inc   [hrt_flag]
-    cmp   [hrt_flag],6
-    jne   @f
-    mov   [hrt_flag],0
-  @@:
-    cmp   [hrt_flag],1
-    jne   @f
-    call  read_hrt
-    jmp   .skip11
-  @@:
-    cmp   [hrt_flag],2
-    jne    @f
-    call   load_tetrahedron
-    jmp   .skip11
-  @@:
-     cmp   [hrt_flag],3
-     jne   @f
-     pushad
-  ;   mov   [scale],dword 1.0
-     call  Bdraw_all
-     popad
-     call save_object	     ; save changes - on the fly write to points / triangles lists
-     jmp   .skip11
- @@:
-     cmp   [hrt_flag],4
-     jne   @f
-     pushad
-;     mov    eax,YRES / 2
-;     cvtsi2ss xmm0,eax
-;     movss  [scale],xmm0
-     call  Bdraw_all
-     popad
-     call save_pipe	   ; save changes - on the fly write to points / triangles lists
-     jmp   .skip11
-  @@:
-     cmp   [hrt_flag],5
-     jne   @f
-     pushad
-;     mov    eax,YRES / 2
-;     cvtsi2ss xmm0,eax
-;     movss  [scale],xmm0
-     call  Bdraw_all
-     popad
-     call   save_pipe_rot_solid       ; save changes - on the fly write to points / triangles lists
-     jmp   .skip11
-  @@:
-;  @@:
-;     cmp   [hrt_flag],4
-;     jne  @f
-;     pushad
-;     call  draw_curve
-;     mov   [Bsave_flag],1
-;     call  Bdraw_all
-;     popad
-;     call  save_pipe        ; save changes
-;     jmp   .skip11
+    jmp   .end
    @@:
-
-;     cmp   [hrt_flag],5     ; do random bezier surface
-;     jne  @f
-;     pushad
-;     call  calc_surface
-;     call  do_triangles_list_surface
-;     popad
-;     jmp   .skip11
-   @@:
-
-
-    cmp    [file_ext_flag],0
-    jne    @f
-    pushad
-    call   read_from_file
-    popad
-    jmp    .skip11
-  @@:
-    call   read_asc
-  .skip11:
-
-    pushad
-    push   dword points_r
-    movzx  ecx,[points_count_var]
-    push   ecx
-    call   normalize_object1
-    call   init_triangles_normals2
-    call   init_point_normals
-    popad
-    call   calc_bumpmap_coords
-    jmp    .finish
-
-  .next_mes:
-    cmp   [wparam],VK_F3  ;ADD
-    je	  @f
-
-    cmp   [wparam],VK_ADD
-    jne   .next_mes6
-  @@:
-    fninit
-    fld   [scale]
-    fmul  [scale_plus]
-    fstp  [scale]
-  .next_mes6:
-    cmp   [wparam],VK_F4  ;SUBTRACT
-    je	  @f
-    cmp   [wparam],VK_SUBTRACT
-    jne   .next_mes5
-  @@:
-    fninit
-    fld   [scale]
-    fmul  [scale_minus]
-    fstp  [scale]
-  .next_mes5:
-    cmp   [wparam],VK_F5
-  ;  mov   eax,[wparam]
-  ;  int3
-    jne   .next_mes2
-    inc   [map_flag]	     ; bump, texture - spherical or planar mapping ?
-    cmp   [map_flag],4
+    cmp   [menu_button_number],7  ; displaying models
     jne   @f
-    mov   [map_flag],0
+    movzx  eax,[xres_var]
+    invoke StretchDIBits,[hdc],0,0,eax,30,0,0,1,1,fakebitmap,bmi,0,SRCCOPY
+    jmp   .end
   @@:
-    call  calc_bumpmap_coords
-  .next_mes2:
-    cmp   [wparam],VK_F6
-    jne   .next_mes3	      ; bumps - random or texture dependent ?
-    inc   [bump_flag]
-    cmp   [bump_flag],2
+    cmp   [menu_button_number],8  ; bumps random/texture dependent
     jne   @f
-    mov   [bump_flag],0
-  @@:
     call  calc_bumpmap
-  .next_mes3:
-    cmp   [wparam],VK_F7
-    jne   .next_mes4  ; bumps - random or texture dependent ?
-
-    inc   [tex_flag]
-    cmp   [tex_flag],3
-    jne   @f
-    mov   [tex_flag],0
   @@:
+    cmp   [menu_button_number],9  ; bumps random/texture dependent
+    jne   .next_no
     cmp   [tex_flag],0
     jne   @f
     call  generate_texture2    ; draw stripes
-    call  calc_bumpmap	       ; should I recreate bumps ?
-    jmp   .next_mes4
+    jmp   .tex_end
   @@:
     cmp   [tex_flag],1
     jne   @f
     call  generate_texture3	; draw xor
-    call  calc_bumpmap		; should I recrete bumps ?
-    jmp   .next_mes4
+    jmp   .tex_end
   @@:
-    call  generate_texture1
+    call  generate_texture1	; white area
+  .tex_end:
     call  calc_bumpmap
-  .next_mes4:
-    cmp   [wparam],VK_F8
-    jnz   @f
+  .next_no:
+    cmp   [menu_button_number],10  ; save 3d object
+    jne   @f
     call  write_asc
     call  save3ds
+    jmp   .end
   @@:
-    cmp   [wparam],VK_F9
-    jnz   .next_mesf11
+    cmp   [menu_button_number],12  ; active segment chosen
+    jne   .seg_ch_end
     cmp   [hrt_flag],3
-    jl	  .next_mesf11
+    jl	  .seg_ch_end
     inc   [current_seg]
     cmp   [current_seg],BSEGMENTS
     jne   @f
@@ -849,56 +818,171 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
     cmp  [hrt_flag],3
     jne  @f
     call save_object
-    jmp   .next_mesf11
+    jmp   .end
   @@:
     cmp   [hrt_flag],4
     jne   @f
     call  save_pipe
-    jmp   .next_mesf11
+    jmp   .end
   @@:
     call  save_pipe_rot_solid
-   .next_mesf11:
-  @@:
-    cmp   [wparam],VK_F11
-    jnz   @f
-    inc   [ccounter_inc]
-    and   [ccounter_inc],1
-  @@:
-    cmp   [wparam],VK_F12
-    jnz   @f
-    add   [rotary_flag],1
-    cmp   [rotary_flag],3
-    jnae  @f
-    mov   [rotary_flag],0
-  @@:
+    jmp  .end
+  .seg_ch_end:
+;    cmp   [menu_button_number],13  ; load texture
+;    jne   @f
+;    call  open_texture
+;    jmp   .end
+;   @@:
 
-    cmp  [wparam],0x44	;'D'
-    jne  @f
+    cmp   [menu_button_number],13  ; do displacement
+    jne   @f
     pushad
     call  apply_displacement_from_tex
     popad
-    jmp   .skip11
-  @@:
+    call   prepare_object
+    jmp   .end
+   @@:
 
-    cmp   [wparam],0x54 ;'T'
-    jne    .next_mes13
+
+    cmp   [menu_button_number],14  ; do displacement
+    jne   .triang_end
+    cmp   [points_count_var],16000  ; 65536/4 - max triangles,
+    jg	  .triang_end		   ;	     vertexes count
+    cmp   [triangles_count_var],16000
+    jg	  .triang_end
     pushad
     call  triangulize_all_faces
     popad
-    jmp   .skip11
-  .next_mes13:
-    cmp   [wparam],0x58 ;  'x'
-    jne   .next_mes14
-    call   open_texture
-  .next_mes14:
-    cmp   [wparam],VK_ESCAPE
-    jne   .finish
-  .wmdestroy:
-    invoke PostQuitMessage,0
-    xor eax,eax
-  .finish:
+    mov   [tp_mem_alloc],1
+    call  alloc_mem_for_tp
+    mov   [tp_mem_alloc],0
+    call   prepare_object
+    jmp   .end
+  .triang_end:
+
+
+    cmp   [menu_button_number],15  ; do displacement
+    jne   .active_obj_end
+    cmp   [hrt_flag],1
+    jne   @f
+    call  read_hrt
+    call   prepare_object
+    jmp    .end
+
+  @@:
+    cmp   [hrt_flag],2
+    jne    @f
+    call   load_tetrahedron
+    call   prepare_object
+    jmp    .end
+
+  @@:
+     cmp   [hrt_flag],3
+     jne   @f
+     mov   [triangles_count_var],BROTARY_STEPS*BSTEPS*BSEGMENTS*2
+     mov   [points_count_var],BROTARY_STEPS*BSTEPS*BSEGMENTS*5/4
+     call  alloc_mem_for_tp
+     pushad
+     call  Bdraw_all
+     popad
+     call  save_object	      ; save changes - on the fly write to points / triangles lists
+     call  prepare_object
+     jmp   .end
+
+ @@:
+     cmp   [hrt_flag],4
+     jne   @f
+     pushad
+     call  Bdraw_all
+     popad
+     call  save_pipe	    ; save changes - on the fly write to points / triangles lists
+     call  prepare_object
+     jmp   .end
+
+  @@:
+     cmp   [hrt_flag],5
+     jne   @f
+     pushad
+     call  Bdraw_all
+     popad
+     call  save_pipe_rot_solid	     ; save changes - on the fly write to points / triangles lists
+     call  prepare_object
+     jmp   .end
+  @@:
+
+    cmp    [file_ext_flag],0
+    jne    @f
+    pushad
+    call   read_tp_variables  ; 3ds
+    call   alloc_mem_for_tp
+    call   read_from_file
+    popad
+    call   prepare_object
+    jmp    .end
+   @@:
+    call   read_asc_tp_variables  ; asc
+    call   alloc_mem_for_tp
+    call   read_asc
+    call   prepare_object
+    jmp   .end
+  .active_obj_end:
+
+
+
+
+
+  .end:
+    mov   [menu_button_number],0
     ret
 endp
+
+prepare_object:
+    pushad
+    push   dword [points_r_ptr]
+    movzx  ecx,[points_count_var]
+    push   ecx
+    call   normalize_object1
+    call   init_triangles_normals2
+    call   init_point_normals
+    popad
+    call   calc_bumpmap_coords
+ret
+
+update_flags_after_keypress:
+  ;   in ax - wparam
+     pushad
+     mov   esi,menu_data
+   @@:
+     cmp   word[esi+29],ax
+     je    .updat
+     cmp   word[esi+31],ax
+     je    .updat
+     add   esi,33
+     cmp   word[esi],-1
+     jnz   @b
+     jmp   .end
+  .updat:
+     mov   al,byte[esi+22]
+     inc   al
+     cmp   al,[esi+21]
+     jne   @f
+     xor   al,al
+   @@:
+     mov   [esi+22],al
+     mov   ax,[esi+27]
+     mov   [menu_button_number],ax
+
+     mov    edi,menu_screen
+     cld
+     mov    ecx,MXRES*MYRES
+     xor    eax,eax
+     rep    stosd
+     call   draw_menu
+   .end:
+     popad
+ret
+
+
 open_texture:
 
    mov	   [ofntex.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
@@ -937,22 +1021,19 @@ open_texture:
    invoke  CloseHandle,[hfiletex]
    mov	   [hfiletex],0
 
-  ; mov     ecx,[BytesRead]
-;   mov     cx,WORD [ebx]
-
-   mov	   esi,ebx
+   mov	   esi,[pmemtex]  ;ebx
    mov	   edi,texmap
    cld
-;   push     eax
+
    mov	    ecx,TEX_X*TEX_Y  ;eax
-;   shr      ecx,2
+
    xor	    eax,eax
  @@:
    movsw
    movsb
    stosb
    loop  @b
-;   pop     eax
+
    mov	   eax,[BytesRead]
   .init_ptr:
    mov	   [File_tex_ptr],ebx
@@ -972,22 +1053,7 @@ open_texture:
   @@:
    invoke  MessageBox,[hwnd],_notraw,0,MB_OK
    .cancel:
-  ; invoke ReleaseDC,[hwnd],[hdc]
-  ; invoke DestroyWindow,[hwnd]
-  ; invoke ExitProcess,[msg.wParam]
 ret
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 open_file:
@@ -1005,49 +1071,28 @@ open_file:
    cmp	   eax,-1
    je	   .failed
    mov	   [FileSize],eax
-   cmp	   [pmem],0
-   jne	   .heap_realloc
-   invoke  GetProcessHeap
-   mov	   [hheap],eax
-   invoke  HeapAlloc,[hheap],0,[FileSize]
-   jmp	   .read_file
-
- .heap_realloc:
-   invoke  HeapReAlloc,[hheap],0,[pmem],[FileSize]
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; read 3ds file
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
- .read_file:
-   mov	   [pmem],eax
-   mov	   ebx,eax
-   invoke  ReadFile,[hfile],[pmem],[FileSize],BytesRead,0
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   mov	   [File_ptr],eax
+   invoke  ReadFile,[hfile],eax,[FileSize],BytesRead,0
    or	   eax,eax
    jz	   .read_error
    invoke  CloseHandle,[hfile]
    mov	   [hfile],0
 
    mov	   eax,[BytesRead]
+   mov	   ebx,[File_ptr]
    mov	   cx,WORD [ebx]
    cmp	   cx,'MM'
    je	  @f
-;   cmp     cx,'Am'
-;   jne     .read_error
    mov	   [file_ext_flag],1  ; asc
    jmp	   .init_ptr
-;  mov     edx,[ebx+2]
  @@:
    mov	   [file_ext_flag],0
-  .init_ptr:
-   mov	   [File_ptr],ebx
+ .init_ptr:
    invoke  InvalidateRect,[hwnd],0,1
    xor	   eax,eax
    ret
-
-
  .read_error:
-   invoke  HeapFree,[hheap],0,[pmem]
-   mov	   [pmem],0
-
  .failed:
    cmp	   [hfile],0
    je	   @f
@@ -1055,46 +1100,9 @@ open_file:
   @@:
    invoke  MessageBox,[hwnd],_not3ds,0,MB_OK
    .cancel:
-   invoke ReleaseDC,[hwnd],[hdc]
-   invoke DestroyWindow,[hwnd]
-   invoke ExitProcess,[msg.wParam]
-ret
-
-
-init_sincos:
-;in:  ebx - ptr to integer marks of rotary
-    fninit
-    fild    dword[ebx]
-    fmul   [one_deg]
-
-
-    fsincos
-    fst   dword[cos_x]
-    fchs
-    fstp  [neg_cos_x]
-    fst   [sin_x]
-    fchs
-    fstp  [neg_sin_x]
-
-
-    fild   dword[ebx+4]
-    fmul   [one_deg]
-    fsincos
-    fst   dword[cos_y]
-    fchs
-    fstp  [neg_cos_y]
-    fst   [sin_y]
-    fchs
-    fstp  [neg_sin_y]
-    fild   dword[ebx+8]
-    fmul   [one_deg]
-    fsincos
-    fst   dword[cos_z]
-    fchs
-    fstp  [neg_cos_z]
-    fst   [sin_z]
-    fchs
-    fstp  [neg_sin_z]
+   invoke  ReleaseDC,[hwnd],[hdc]
+   invoke  DestroyWindow,[hwnd]
+   invoke  ExitProcess,[msg.wParam]
 ret
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1116,13 +1124,14 @@ local .siny dd ?, .cosy dd ?
 local .sinz dd ?, .cosz dd ?
 local .matrix rb 36
     pushad
-    cmp   [blur_flag],0
+    cmp   [blur_flag],1
     jne   @f
     xor   eax,eax	   ; clear draw buffer
     mov   edi,[screen_ptr]
     cld
 ;    mov  ecx,XRES * YRES
     movzx ebx,[xres_var]
+;    sub   ebx,BSIZE_X
     movzx ecx,[yres_var]
     imul  ecx,ebx
     rep   stosd
@@ -1139,7 +1148,6 @@ local .matrix rb 36
     mov   eax,6000.1
   .m_back:
     mov   edi,[Zbuffer_ptr]
-;    mov   ecx,XRES * YRES
     movzx ecx,[xres_var]
     movzx ebx,[yres_var]
     imul  ecx,ebx
@@ -1148,13 +1156,8 @@ local .matrix rb 36
 
   .rotate:
 if 1
- ;  cmp [rotary_flag],2
- ;
- ;  jnl .classic_rot
 
    fninit
- ;  fldpi
- ;  fidiv [i180]
    fld	 [one_deg]
    fld	 st
    fimul dword[main_rotary+8]	; z
@@ -1184,8 +1187,8 @@ if 1
    popad
 
    push   ebp
-   mov	  esi,points_normals	       ; rotate normals
-   mov	  edi,points_normals_rotated
+   mov	  esi,[points_normals_ptr]	     ; rotate normals
+   mov	  edi,[points_normals_rotated_ptr]
    movzx  ecx,[points_count_var]
    lea	  ebx,[.matrix]
    call   rotary
@@ -1202,31 +1205,11 @@ if 1
 
    lea	  ebx,[.matrix]
    movzx  ecx,[points_count_var]
-   mov	  esi,points_r
-   mov	  edi,points_rotated
+   mov	  esi,[points_r_ptr]
+   mov	  edi,[points_rotated_ptr]
    call   rotary
    pop	  ebp
-;   jmp    .draw
-end if
-; .classic_rot:
-;    mov  ebx,main_rotary
-;    call init_sincos
-if 0
 
- .skip2:
-    mov    [.rot_flag],0
- .rot_points_and_normals:
-    mov    esi,points_r 	; rotate points
-    mov    edi,points_rotated
-    movzx  ecx,[points_count_var]
-    mov    ebx,cos_x
-    call   classic_rotor
-
-    mov    esi,points_normals		; rotate normals
-    mov    edi,points_normals_rotated
-    movzx  ecx,[points_count_var]
-    mov    ebx,cos_x
-    call   classic_rotor
 end if
 
 
@@ -1240,7 +1223,7 @@ end if
     movdqu   xmm3,[xxadd]
     cvtdq2ps xmm3,xmm3
     movzx    ecx,[points_count_var]
-    mov      ebx,points_rotated
+    mov      ebx,[points_rotated_ptr]
  @@:
     movups   xmm1,[ebx]
  ;   mulps    xmm1,xmm2
@@ -1257,7 +1240,7 @@ if 0
     movzx eax,[current_seg]
     mul   ebx
     mov   esi,eax
-    add   esi,points_rotated
+    add   esi,[points_rotated_ptr]
     mov   ecx,BSTEPS*BSTEPS
 
     movups   xmm0,[current_seg_add] ; x,y,z
@@ -1276,7 +1259,7 @@ if 0
 end if
 
  .draw:
-    mov   esi,triangles 	   ; draw triangles
+    mov   esi,[triangles_ptr]		 ; draw triangles
     movzx ecx,[triangles_count_var]
   .draw_triangle:
     push  ecx
@@ -1285,7 +1268,7 @@ end if
     shl   edx,2
     lea   edx,[edx*3]
     mov   [first_p_index],edx
-    add   edx,points_rotated
+    add   edx,[points_rotated_ptr]
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
@@ -1307,7 +1290,7 @@ end if
     shl   edx,2
     lea   edx,[edx*3]
     mov   [second_p_index],edx
-    add   edx,points_rotated
+    add   edx,[points_rotated_ptr]
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
@@ -1329,7 +1312,7 @@ end if
     shl   edx,2
     lea   edx,[edx*3]
     mov   [third_p_index],edx
-    add   edx,points_rotated
+    add   edx,[points_rotated_ptr]
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
@@ -1393,7 +1376,7 @@ end if
 	mov	ecx,3
       .again_grd_draw:
 	mov	eax,[esi]
-	add	eax,points_normals_rotated
+	add	eax,[points_normals_rotated_ptr]
 	fld	dword[eax]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
@@ -1432,7 +1415,7 @@ if 0
     push  [zz1+edx]
 ; calc color of triangle light vector dependent
     mov   esi,light_vect
-    mov   edi,points_normals_rotated
+    mov   edi,[points_normals_rotated_ptr]
     add   edi,[first_p_index+2*edx]
     call  dot_product
     fst   [.dpr]	    ; orginal+specular*st+emmisive*st^5
@@ -1500,7 +1483,7 @@ end if
 	mov	edi,[screen_ptr]
 	mov	eax,[.xy1]
 
-;        mov     edx,[yres_var]
+;	 mov	 edx,[yres_var]
 	cmp	ax,[yres_var]  ; SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -1509,7 +1492,7 @@ end if
 	movzx	ebx,ax
 	ror	eax,16
 
-   ;     mov     edx,[xres_var]
+   ;	 mov	 edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -1526,14 +1509,14 @@ end if
 	mov	dword[eax],-1
 ;------------------
 	mov	eax,[.xy2]
- ;       mov     edx,[yres_var]
+ ;	 mov	 edx,[yres_var]
 	cmp	ax,[yres_var] ;dx ;SIZE_Y
 	jge	.end_draw
 	or	ax,ax
 	jle	.end_draw
 
 	ror	eax,16
-;        mov     edx,[xres_var]
+;	 mov	 edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -1551,7 +1534,7 @@ end if
 	mov	dword[eax],-1
 
 	mov	eax,[.xy3]
-      ;  mov     edx,[yres_var]
+      ;  mov	 edx,[yres_var]
 	cmp	ax,[yres_var] ;dx ;SIZE_Y
 	jge	.end_draw
 	or	ax,ax
@@ -1559,14 +1542,14 @@ end if
 
 	ror	eax,16
 
-    ;    mov     edx,[xres_var]
+    ;	 mov	 edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
 	jle	.end_draw
 
 	movzx	ebx,ax
-     ;   mov     edx,SIZE_X
+     ;	 mov	 edx,SIZE_X
 	ror	eax,16
 	cwde
 	mul	edx
@@ -1584,7 +1567,7 @@ end if
 	mov	ecx,3
       .again_grd_line_param:
 	mov	eax,[esi]
-	add	eax,points_normals_rotated
+	add	eax,[points_normals_rotated_ptr]
 	fld	dword[eax]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
@@ -1653,7 +1636,7 @@ end if
 	fninit
 	sub	esp,4
 	mov	edx,[first_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -1669,7 +1652,7 @@ end if
 	mov    eax,[first_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
      .pushzbuff1:
 	push	word[zz1]
@@ -1682,7 +1665,7 @@ end if
 	je	@f
 	sub	esp,4
 	mov	edx,[second_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -1698,7 +1681,7 @@ end if
 	mov    eax,[second_p_index]	 ; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
      .pushzbuff2:
 
@@ -1730,14 +1713,18 @@ end if
 
     mov 	eax,[.xy1]	; check if parameters exceedes screen area
     mov 	ecx,[.xy2]
+    inc 	ax
     cmp 	ax,[yres_var] ;SIZE_Y
     jg		.end_draw
+    inc 	cx
     cmp 	cx,[yres_var] ;SIZE_Y
     jg		.end_draw
     ror 	eax,16
+    inc 	ax
     cmp 	ax,[xres_var] ;SIZE_X
     jg		.end_draw
     ror 	ecx,16
+    inc 	cx
     cmp 	cx,[xres_var] ;SIZE_X
     jg		.end_draw
 
@@ -1745,11 +1732,11 @@ end if
 	mov	 [screen_width_var],ebx ;,XRES
 
 	mov	 eax,[.xy1]
-    ;    ror      eax,16
+    ;	 ror	  eax,16
 	movzx	 ebx,ax
 	shr	 eax,16
 	mov	 ecx,[.xy2]
-   ;     ror      ecx,16
+   ;	 ror	  ecx,16
 	movzx	 edx,cx
 	shr	 ecx,16
 
@@ -1768,19 +1755,19 @@ end if
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov	esi,third_p_index
@@ -1789,7 +1776,7 @@ end if
       .again_grd_tex_draw:
 
 	mov	eax,[esi]
-	add	eax,points_normals_rotated
+	add	eax,[points_normals_rotated_ptr]
 	fld	dword[eax]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
@@ -1835,20 +1822,20 @@ end if
 
 
 
-     .flat_draw:		     ;**************************                                     ; FLAT DRAWING
+     .flat_draw:		     ;**************************				     ; FLAT DRAWING
 	fninit
 	push	eax
 	push	ebx
 	push	ecx
 
 	mov	eax,[first_p_index]
-	add	eax,points_normals_rotated
+	add	eax,[points_normals_rotated_ptr]
 	fld	dword[eax]
 	mov	ebx,[second_p_index]
-	add	ebx,points_normals_rotated
+	add	ebx,[points_normals_rotated_ptr]
 	fadd	dword[ebx]
 	mov	ecx,[third_p_index]
-	add	ecx,points_normals_rotated
+	add	ecx,[points_normals_rotated_ptr]
 	fadd	dword[ecx]
 
 	fidiv	[i3]
@@ -1861,7 +1848,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	dword[.y_temp_var];[esp-8]   ;  y
+	fistp	dword[.y_temp_var];[esp-8]   ;	y
 	mov	edx,[.x_temp_var]  ; dword[esp-8]
 	shl	edx,TEX_SHIFT
 	add	edx,[.y_temp_var] ;dword[esp-4]
@@ -1899,7 +1886,7 @@ end if
 	mov	[.counter],3
       @@:
 	mov	edx,[esi+first_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -1937,13 +1924,13 @@ end if
 	push	ecx
 
 	mov	eax,[first_p_index]
-	add	eax,points_normals_rotated
+	add	eax,[points_normals_rotated_ptr]
 	fld	dword[eax]
 	mov	ebx,[second_p_index]
-	add	ebx,points_normals_rotated
+	add	ebx,[points_normals_rotated_ptr]
 	fadd	dword[ebx]
 	mov	ecx,[third_p_index]
-	add	ecx,points_normals_rotated
+	add	ecx,[points_normals_rotated_ptr]
 	fadd	dword[ecx]
 
 	fidiv	[i3]
@@ -1956,7 +1943,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	dword[.y_temp_var];[esp-8]   ;  y
+	fistp	dword[.y_temp_var];[esp-8]   ;	y
 	mov	edx,[.x_temp_var]  ; dword[esp-8]
 	shl	edx,TEX_SHIFT
 	add	edx,[.y_temp_var] ;dword[esp-4]
@@ -1972,7 +1959,7 @@ end if
 
 if 0
     mov   esi,light_vect
-    mov   edi,points_normals_rotated
+    mov   edi,[points_normals_rotated_ptr]
     add   edi,[first_p_index]
     call  dot_product
     fst   [.dpr]	    ; orginal+specular*st+emmisive*st^5
@@ -2027,24 +2014,24 @@ end if
 	push	[zz3]
 	push	[zz2]
 	push	word[zz1]
-   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
    ;  je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
     .no_tetra:
@@ -2073,7 +2060,7 @@ end if
 	mov	[.counter],3
       @@:
 	mov	edx,[esi+first_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -2093,19 +2080,19 @@ end if
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[.xy1]
@@ -2133,7 +2120,7 @@ end if
 	mov	[.counter],3
       @@:
 	mov	edx,[esi+first_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -2150,25 +2137,25 @@ end if
 	dec	[.counter]
 	jnz	@b
 
-   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
    ;  je     @f
 
 	mov    eax,[third_p_index]	; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 
@@ -2190,19 +2177,19 @@ end if
 	mov    eax,[third_p_index]	; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; tex coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	push	texmap
@@ -2219,7 +2206,7 @@ end if
 	mov	[.counter],3
       @@:
 	mov	edx,[esi+first_p_index]
-	add	edx,points_normals_rotated    ;point_normals_rotated
+	add	edx,[points_normals_rotated_ptr]    ;point_normals_rotated
 	; texture x=(rotated point normal -> x * 255)+255
 	fld	dword[edx]
 	fimul	[correct_tex]
@@ -2236,24 +2223,24 @@ end if
 	dec	[.counter]
 	jnz	@b
 
-    ; cmp    [hrt_flag],3          ; check tetrahedron object cause
+    ; cmp    [hrt_flag],3	   ; check tetrahedron object cause
     ; je     @f
 	mov    eax,[third_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[second_p_index]	 ; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 	mov    eax,[first_p_index]	; bump map coords
 	cdq
 	idiv   [i3]
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	push   dword[eax]
 
 
@@ -2287,7 +2274,7 @@ end if
     cmp  [current_seg],255
     jz	 .no_rectangle
 
-    mov   esi,points_rotated
+    mov   esi,[points_rotated_ptr]
     movzx ebx,[current_seg]
 
     cmp   [hrt_flag],3
@@ -2389,18 +2376,29 @@ end if
     movzx     eax,[xres_var]
     mov       [screen_width_var],eax ;,XRES
 
-    mov      eax,[cur_seg_max_rot+12]	; xmin
-    mov      ebx,[cur_seg_max_rot+16]	; ymin
-    mov      edx,ebx			; ymin
-    mov      ecx,[cur_seg_max_rot]	; xmax
+
+
+
+;    mov      eax,[cur_seg_max_rot+12]	 ; xmin
+;    mov      ebx,[cur_seg_max_rot+16]	 ; ymin
+;    mov      edx,ebx			 ; ymin
+;    mov      ecx,[cur_seg_max_rot]	 ; xmax
+
+    mov      ax,.xsegmin
+    shl      eax,16
+    mov      ax,.xsegmax
+    mov      bx,.ysegmin
+    shl      ebx,16
+    mov      bx,.ysegmax
 
     push     [screen_ptr]
     pop      [lbuffer_ptr]
-    call     linea
+    call     write_frame
 
+if 0
     mov     eax,[cur_seg_max_rot]      ; x max
     mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]      ; x max
+;    mov     ecx,[cur_seg_max_rot]	; x max
     mov     ecx,eax
     mov     edx,[cur_seg_max_rot+4]    ; y max
     call    linea
@@ -2408,7 +2406,7 @@ end if
     mov     eax,[cur_seg_max_rot]      ; x max
     inc     eax
     mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]      ; x max
+;    mov     ecx,[cur_seg_max_rot]	; x max
 ;    inc     ecx
     mov     ecx,eax
     mov     edx,[cur_seg_max_rot+4]    ; y max
@@ -2418,7 +2416,7 @@ end if
     mov     eax,[cur_seg_max_rot]      ; x max
     add     eax,2
     mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]      ; x max
+;    mov     ecx,[cur_seg_max_rot]	; x max
 ;    add     ecx,2
     mov     ecx,eax
     mov     edx,[cur_seg_max_rot+4]    ; y max
@@ -2453,12 +2451,12 @@ end if
     mov     ecx,eax
     mov     edx,.ysegmin
     call    linea
-
+end if
  @@:
    .no_rectangle:
     popad
 
-   ; invoke      MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
+   ; invoke	 MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
 ;   invoke stop_ticks
 ret
 
@@ -2467,7 +2465,7 @@ endp
 normalize_all_light_vectors:
 	mov	edi,lights
      @@:
-	call	normalize_vector	   ;       3dmath.inc
+	call	normalize_vector	   ;	   3dmath.inc
 	add	edi,LIGHT_SIZE
 	cmp	edi,lightsend	;ecx
 	jl	@b
@@ -2475,7 +2473,7 @@ ret
 read_hrt:
 	fninit
 	mov    esi,hrt_triangles
-	mov    edi,triangles
+	mov    edi,[triangles_ptr]
 	cld
 	mov    [triangles_count_var],hrt_triangles_count
 	mov    ecx,hrt_triangles_count
@@ -2487,7 +2485,7 @@ read_hrt:
 
 
 	mov    esi,hrt_points
-	mov    edi,points_r
+	mov    edi,[points_r_ptr]
 	mov    [points_count_var],0
       @@:
 	fild   word[esi]
@@ -2501,14 +2499,236 @@ read_hrt:
 	add    esi,6
 	cmp    dword[esi],-1
 	jne    @b
-	movsd	 ;copy  end mark too
+	movsd	 ;copy	end mark too
+
+ret
+alloc_mem_for_tp:
+     cmp     [tp_mem_alloc],1	   ; cmp triangulize cause
+     jne     @f
+     call    free_mem_for_tp
+     jmp     .no_tp
+  @@:
+     movzx   eax,[points_count_var]
+     imul    eax,[i12]
+     add     eax,20
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [points_r_ptr],eax
+
+     movzx   eax,[triangles_count_var]
+     imul    eax,[i6]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [triangles_ptr],eax
+ .no_tp:
+     movzx   eax,[triangles_count_var]
+     imul    eax,[i12]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [triangles_normals_ptr],eax
+
+     movzx   eax,[points_count_var]
+     imul    eax,[i12]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [points_normals_ptr],eax
+
+     movzx   eax,[points_count_var]
+     imul    eax,[i12]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [points_normals_rotated_ptr],eax
+
+     movzx   eax,[points_count_var]
+     imul    eax,[i12]
+     add     eax,20
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [points_rotated_ptr],eax
+
+     movzx   eax,[points_count_var]
+     shl     eax,2
+     add     eax,20
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [tex_points_ptr],eax
+ret
+free_mem_for_tp:
+   cmp	   [tp_mem_alloc],1    ; check triangulize cause
+   je	   .no_tp
+   mov	   ebx,[points_r_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+;   int3
+ @@:
+
+   mov	   ebx,[triangles_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+;   int3
+ @@:
+ .no_tp:
+   mov	   ebx,[triangles_normals_ptr]
+   movzx   eax,[triangles_count_var]
+   imul    eax,[i12]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+;   int3
+ @@:
+
+   mov	   ebx,[points_normals_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+ ;  int3
+ @@:
+
+   mov	   ebx,[points_normals_rotated_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+ ;  int3
+ @@:
+
+   mov	   ebx,[points_rotated_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+;   int3
+ @@:
+
+   mov	   ebx,[tex_points_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+;   int3
+ @@:
 
 ret
 
+read_tp_variables:	      ; read [triangles_count_var] and ...
+			      ; ..[points_count_var]
+	xor	ebx,ebx
+	xor	ebp,ebp
+	mov	[points_count_var],bx
+	mov	[triangles_count_var],bx
+	mov	esi,[File_ptr]
+
+
+	cmp	[esi],word 4D4Dh
+	je	@f ;Must be legal .3DS file
+	xor	eax,eax
+	ret
+    @@:
+	mov	eax,dword[esi+2]
+	cmp	eax,[FileSize] ;This must tell the length
+	je	@f
+	xor	eax,eax
+	ret
+     @@:
+	add	eax,esi
+	mov	[EndFile],eax	 ;
+
+	add	esi,6
+      @@:
+	cmp	[esi],word 3D3Dh
+	je	@f
+	add	esi,[esi+2]
+	jmp	@b
+      @@:
+	add	esi,6
+      .find4k:
+	cmp	[esi],word 4000h
+	je	@f
+	add	esi,[esi+2]
+	cmp	esi,[EndFile]
+	jc	.find4k
+	jmp	.exit
+      @@:
+	add	esi,6
+      @@:
+	cmp	[esi],byte 0
+	je	@f
+	inc	esi
+	jmp	@b
+      @@:
+	inc	esi
+      @@:
+	cmp	[esi],word 4100h
+	je	@f
+	add	esi,[esi+2]
+	jmp	@b
+      @@:
+	add	esi,6
+      @@:
+	cmp	[esi],word 4110h
+	je	@f
+	add	esi,[esi+2]
+	jmp	@b
+      @@:
+	movzx	ecx,word[esi+6]
+	add	[points_count_var],cx
+
+	mov	edx,ecx
+	add	esi,8
+     @@:
+
+	add	ebx,6
+	add	esi,12
+     ;	 dec	 ecx
+	loop	 @b
+      @@:
+
+      @@:
+	cmp	[esi],word 4120h
+	je	@f
+	add	esi,[esi+2]
+	jmp	@b
+      @@:
+	movzx	ecx,word[esi+6]
+	add	[triangles_count_var],cx
+	add	esi,8
+
+      @@:
+	add	esi,8
+	dec	ecx
+	jnz	@b
+;	 xor	 ecx,ecx
+	add	ebp,edx
+	jmp	.find4k
+	mov	eax,-1 ;<---mark if OK
+      .exit:
+ret
+
+
 read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	fninit
-    ;    mov     edi,[triangles_ptr]
-	mov	edi,triangles
+    ;	 mov	 edi,[triangles_ptr]
+	mov	edi,[triangles_ptr]
 	xor	ebx,ebx
 	xor	ebp,ebp
 	mov	[points_count_var],0
@@ -2518,11 +2738,11 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 
 	cmp	[esi],word 4D4Dh
 	jne	.exit ;Must be legal .3DS file
-;        cmp     dword[esi+2],EndFile-SourceFile
-;        jne     .exit ;This must tell the length
+;	 cmp	 dword[esi+2],EndFile-SourceFile
+;	 jne	 .exit ;This must tell the length
 	mov	eax,dword[esi+2]
-  ;      cmp     eax,[fsize]
-  ;      jne     .exit
+  ;	 cmp	 eax,[fsize]
+  ;	 jne	 .exit
 
 	add	eax,esi
 	mov	[EndFile],eax	 ;
@@ -2571,8 +2791,7 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	add	esi,8
      @@:
 	push	edi
-    ;    mov     edi,[points_ptr]
-	mov	edi,points_r
+	mov	edi,[points_r_ptr]
 	push	dword[esi+0]
 	pop	dword[edi+ebx*2+0]
 	push	dword[esi+4]
@@ -2586,10 +2805,10 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	dec	ecx
 	jnz	@b
       @@:
-  ;      mov     dword[points+ebx],-1
+  ;	 mov	 dword[points+ebx],-1
 	push	edi
-    ;    mov     edi,[points_ptr]
-	mov	edi,points_r
+    ;	 mov	 edi,[points_ptr]
+	mov	edi,[points_r_ptr]
 	mov	dword[edi+ebx*2],-1	   ; end mark (not always in use)
 	pop	edi
       @@:
@@ -2601,7 +2820,7 @@ read_from_file:   ;; this procedure coded orginally by Madis Kalme
 	movzx	ecx,word[esi+6]
 	add	[triangles_count_var],cx
 	add	esi,8
-	;mov     edi,triangles
+	;mov	 edi,[triangles_ptr]
       @@:
 	movsd
 	movsw
@@ -2620,10 +2839,8 @@ ret
 
 init_triangles_normals2:
 	fninit
-    ;    mov     ebx,[triangles_normals_ptr]
-	mov	ebx,triangles_normals
-    ;    mov     ebp,[triangles_ptr]
-	mov	ebp,triangles
+	mov	ebx,[triangles_normals_ptr]
+	mov	ebp,[triangles_ptr]
 	movzx	ecx,[triangles_count_var]
      @@:
 	push	ecx
@@ -2631,17 +2848,17 @@ init_triangles_normals2:
 	mov	ebx,vectors
 	movzx	esi,word[ebp]	       ; first point index
 	lea	esi,[esi*3]
-    ;    lea     esi,[points+esi*2]     ; esi - pointer to 1st 3d point
+    ;	 lea	 esi,[points+esi*2]	; esi - pointer to 1st 3d point
 	shl	esi,2
-	add	esi,points_r
+	add	esi,[points_r_ptr]
 	movzx	edi,word[ebp+2] 	 ; first point index
 	lea	edi,[edi*3]
 	shl	edi,2
-  ;      add     edi,[points_ptr]
-	add	edi,points_r
-;        movzx   edi,word[ebp+2]        ; second point index
-;        lea     edi,[edi*3]
-;        lea     edi,[points+edi*2]     ; edi - pointer to 2nd 3d point
+  ;	 add	 edi,[points_ptr]
+	add	edi,[points_r_ptr]
+;	 movzx	 edi,word[ebp+2]	; second point index
+;	 lea	 edi,[edi*3]
+;	 lea	 edi,[points+edi*2]	; edi - pointer to 2nd 3d point
 
 	call	make_vector_r
 	add	ebx,12
@@ -2649,9 +2866,9 @@ init_triangles_normals2:
 	movzx	edi,word[ebp+4]        ; third point index
 	lea	edi,[edi*3]
 	shl	edi,2
-      ;  add     edi,[points_ptr]
-	add	edi,points_r
-;        lea     edi,[points+edi*2]
+      ;  add	 edi,[points_ptr]
+	add	edi,[points_r_ptr]
+;	 lea	 edi,[points+edi*2]
 	call	make_vector_r
 	mov	edi,ebx 		; edi - pointer to 2nd vector
 	mov	esi,ebx
@@ -2664,8 +2881,8 @@ init_triangles_normals2:
 	add	ebx,12
 	pop	ecx
 	loop	@b
-    ;    cmp     dword[ebp],-1
-      ;  jne     @b
+    ;	 cmp	 dword[ebp],-1
+      ;  jne	 @b
 ret
 
 init_point_normals:
@@ -2678,14 +2895,14 @@ init_point_normals:
 	fninit
 	mov	  ebp,esp
 	sub	  esp,28
-	mov	  edi,points_normals ;[points_normals_ptr]
+	mov	  edi,[points_normals_ptr] ;[points_normals_ptr]
 	mov	  .point_number,0
     .ipn_loop:
 	mov	  .hit_faces,0
 	mov	  .x,0
 	mov	  .y,0
 	mov	  .z,0
-	mov	  esi,triangles;[triangles_ptr]
+	mov	  esi,[triangles_ptr];[triangles_ptr]
 	xor	  ecx,ecx	       ; ecx - triangle number
     .ipn_check_face:
 	xor	  ebx,ebx	       ; ebx - 'position' in one triangle
@@ -2696,9 +2913,9 @@ init_point_normals:
 	push	  esi
 	mov	  esi,ecx
 	lea	  esi,[esi*3]
-       ; lea       esi,[triangles_normals+esi*4]
+       ; lea	   esi,[triangles_normals+esi*4]
 	shl	  esi,2
-	add	  esi,triangles_normals ;[triangles_normals_ptr]
+	add	  esi,[triangles_normals_ptr];[triangles_normals_ptr]
 
 	fld	  .x
 	fadd	  dword[esi]
@@ -2741,6 +2958,71 @@ init_point_normals:
 	mov	  esp,ebp
 ret
 
+
+draw_menu:
+   ;draw menu
+;    mov    edi,menu_screen
+;    cld
+;    mov    ecx,MXRES*MYRES
+;    xor    eax,eax
+;    rep    stosd
+
+    mov    [screen_width_var],MXRES
+    mov    [lbuffer_ptr],menu_screen
+    mov    [line_color],0x0000ff00
+    mov    esi,menu_data
+  .lab:
+    push  esi
+
+    mov   ax,[esi+2]
+    shl   eax,16
+    mov   ax,[esi+6]
+    mov   bx,[esi+4]
+    shl   ebx,16
+    mov   bx,[esi+8]
+    push  esi
+    call  write_frame
+    pop   esi
+
+
+
+    mov   eax,[esi+2]	   ; write button desc
+    ror   eax,16
+    add   eax,0x00030000
+    mov   ebx,font_table + 62
+    mov   ecx,MXRES shl 16 + MYRES
+    add   esi,10
+    mov   edi,menu_screen
+    pushad
+    call  write_text
+    popad
+
+    add   eax,90 shl 16 + 0	 ; write flag of button
+    cmp   dword[esi+13],-1
+    je	  @f
+    movzx edi,byte[esi+12]
+    imul  edi,[i5]
+    mov   esi,[esi+13]
+    add   esi,edi
+    mov   edi,menu_screen
+    call  write_text
+   @@:
+
+    pop   esi
+    add   esi, 33
+    cmp   word[esi],-1
+    jne   .lab
+
+
+    movzx    eax,[whole_xres]
+    mov      ecx,eax
+    sub      eax,MXRES
+  ;  invoke BitBlt,[hdc],eax,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
+    invoke StretchDIBits,[hdc],eax,0,MXRES,MYRES,0,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
+ret
+
+
+
 include 'grd_cat.inc'
 include 'tex_cat.inc'
 include 'flat_cat.inc'
@@ -2767,6 +3049,7 @@ include 'rotated_bezier.inc'
 ;include 'b_surface.inc'
 include 'asc.inc'
 include 'asc_header.inc'
+include 'menu.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -2801,12 +3084,15 @@ section '.data' data readable writeable
 	.tx12  TCHAR	 'Textured Line                       '
 	.line  TCHAR	 'Simple line without z coord. interp.'
 
-;    no_display  dw 11    ; Number of displaying models    '
+  ;  menu_text	db	  '@ABCDEFGHIJKLMNO',0
+  ;  mt2	db	  'PQRSTUVWXYZ[/]^_',0
+  ;  mt3	db	  'menu programu win3ds! 0123',0
+;    no_display  dw 11	  ; Number of displaying models    '
 
     File_ptr	 dd ?
     File_tex_ptr dd ?
     SourceFile:
-;    file        'knot.3ds'
+;    file	 'knot.3ds'
     EndFile	dd ?
     asc_file_name db 'object.asc'
     up		dd 0
@@ -2814,9 +3100,8 @@ section '.data' data readable writeable
     e_time	dd 0
     num_animations dd 3
     ccounter	   dd 0
-    ccounter_inc   dd 1
+
     screen_width_var dd ?  ; SIZE_X
-;    line_buffer_var dd buffer
     triangles_count_var  dw TRIANGLES_COUNT
     points_count_var	 dw POINTS_COUNT
 
@@ -2833,6 +3118,7 @@ section '.data' data readable writeable
     tex_y_div2	dd  TEX_Y / 2
     i3		dd  3
     i2		dd  2
+    i5		dd  5
     i6		dd  6
     i12 	dd  12
     i24 	dd  24
@@ -2850,20 +3136,22 @@ section '.data' data readable writeable
     scale	dd 200.0
     scale_plus	dd 1.2
     scale_minus dd 0.8
+    line_color	dd 0x0000ff00
     xxadd:
 		dd   ?	;XRES/2
     yyadd	dd   ?	;YRES/2
     zzadd	dd 1000
     seg_rot_flag_button_down db 0
-    tex_button_pres db 0
-    current_seg_add_flag db 0
-    draw_flag	db 1
-    blur_flag	db 0
-    hrt_flag	db 0
-    map_flag	db 0
-    bump_flag	db 0
-    tex_flag	db 0
-    rotary_flag db 0
+    tex_button_pres	     db 0
+    tp_mem_alloc	     db 0
+    current_seg_add_flag     db 0
+ ;   draw_flag	 db 1
+;    blur_flag	 db 0
+;    hrt_flag	 db 0
+  ;  map_flag	 db 0
+  ;  bump_flag	 db 0
+ ;   tex_flag	 db 0
+  ;  rotary_flag db 0
 ;    lbuffer_ptr dd buffer
     piD128:
     one_deg	dd   0.024543692
@@ -3053,21 +3341,259 @@ allsegcenter:
     dd 0, 0, 0, 0
 rot_pipe_points_number dd  0
 
-if 0
-segments_add:
-    dd 10
-    dd 10
-    dd 10
-    dd 260
-    dd 260
-    dd 10
-    dd 50
-    dd 60
-    dd 80
-end if
 include  'b_rot_var_init.inc'
-;include  'b_surface_data.inc'
 
+font_table:
+file 'font8x16.bmp'
+;include  'b_surface_data.inc'
+if 1
+;menu_button_pressed db 0
+menu_button_number  dw 0
+menu_data:
+
+	       dw 0		   ; mark if button chosen
+	       dw 2		   ; x1
+	       dw 2		   ; y1
+	       dw 85		   ; x2
+	       dw 20		   ; y2
+	       db 'rotary    ',0   ; label
+	       db 3		   ; max flag  + 1 , if = 255, no flag
+  rotary_flag  db 0		   ; flag
+	       dd axl_f 	   ; offset to flags description
+	       dw 1		   ; button number
+	       dw VK_F12	   ; key 1
+	       dw 0		   ; key 2 if '0' - none
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 22		   ; y1
+	       dw 85		   ; x2
+	       dw 40
+	       db 'mot. blur ',0
+	       db 2
+   blur_flag   db 1
+	       dd on_of_f
+	       dw 2
+	       dw VK_F1
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 42		   ; y1
+	       dw 85		   ; x2
+	       dw 60
+	       db 'zoom in   ',0
+	       db 2
+  zoom_in_flag db 0
+	       dd -1		  ; if 0xffffffff - no flag desc
+	       dw 3
+	       dw VK_F3
+	       dw VK_ADD
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 62		   ; y1
+	       dw 85		   ; x2
+	       dw 80
+	       db 'zoom out  ',0
+	       db 2
+ zoom_out_flag db 0
+	       dd -1
+	       dw 4
+	       dw VK_F4
+	       dw VK_SUBTRACT
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 82		   ; y1
+	       dw 85		   ; x2
+	       dw 100
+	       db 'tex. mapp.',0
+	       db 4
+    map_flag   db 0
+	       dd tex_map_f
+	       dw 5
+	       dw VK_F5
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 102		    ; y1
+	       dw 85		   ; x2
+	       dw 120
+	       db 'ran. light',0
+	       db 2
+       rd_flag db 0
+	       dd -1
+	       dw 6
+	       dw VK_TAB
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 122		    ; y1
+	       dw 85		   ; x2
+	       dw 140
+	       db 'dr. model ',0
+	       db 14
+     draw_flag db 1
+	       dd -1
+	       dw 7
+	       dw VK_SPACE
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 142		    ; y1
+	       dw 85		   ; x2
+	       dw 160
+	       db 'bumps     ',0
+	       db 2
+     bump_flag db 0
+	       dd bumps_f
+	       dw 8
+	       dw VK_F6
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 162		    ; y1
+	       dw 85		   ; x2
+	       dw 180
+	       db 'texture   ',0
+	       db 3
+     tex_flag  db 0
+	       dd tex_f
+	       dw 9
+	       dw VK_F7
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 182		    ; y1
+	       dw 85		   ; x2
+	       dw 200
+	       db 'save obj. ',0
+	       db 2
+     sav_flag  db 0
+	       dd -1
+	       dw 10
+	       dw VK_F8
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 202		    ; y1
+	       dw 85		   ; x2
+	       dw 220
+	       db 'run / stop',0
+	       db 2
+  ccounter_inc db 1
+	       dd run_st_f
+	       dw 11
+	       dw VK_F11
+	       dw 0
+
+	       dw 0
+	       dw 2		   ; x1
+	       dw 222		    ; y1
+	       dw 85		   ; x2
+	       dw 240
+	       db 'cur.segm. ',0
+	       db 2 ;BSEGMENTS
+	       db 0
+	       dd -1
+	       dw 12
+	       dw VK_F9
+	       dw 0
+
+;		dw 0
+;		dw 130		      ; x1
+;		dw 2		   ; y1
+;		dw 212		     ; x2
+;		dw 20
+;		db 'load tex. ',0
+;		db 2
+;		db 0
+;		dd -1
+;		dw 13
+;		dw 0x58 	 ; x
+;		dw 0
+
+	       dw 0
+	       dw 130		     ; x1
+	       dw 2		  ; y1
+	       dw 212		    ; x2
+	       dw 20
+	       db 'do displ. ',0      ; displacement
+	       db 2
+	       db 0
+	       dd -1
+	       dw 13
+	       dw 0x44		; D
+	       dw 0
+
+	       dw 0
+	       dw 130		     ; x1
+	       dw 22		   ; y1
+	       dw 212		    ; x2
+	       dw 40
+	       db 'do triang.',0
+	       db 2
+	       db 0
+	       dd -1
+	       dw 14
+	       dw 0x54		; T
+	       dw 0
+
+	       dw 0
+	       dw 130		    ; x1
+	       dw 42		    ; y1
+	       dw 212		    ; x2
+	       dw 60		    ; y2
+	       db 'cur object',0
+	       db 6
+      hrt_flag db 0
+	       dd cur_obj_f
+	       dw 15
+	       dw VK_F2
+	       dw 0
+
+
+	       dw -1  ; <- end flag
+
+end if
+cur_obj_f:
+     db 'file',0
+     db 'hrt ',0
+     db 'tetr',0
+     db 'r.s.',0
+     db 'pipe',0
+     db 'r.sp',0
+
+tex_map_f:
+     db 'p.xy',0
+     db 'p.xz',0
+     db 'p.yz',0
+     db 'sph.',0
+
+axl_f:
+     db 'y   ',0
+     db 'x   ',0
+     db 'z   ',0
+on_of_f:
+     db 'on  ',0
+     db 'off ',0
+bumps_f:
+     db 'rand',0
+     db 'tex ',0
+tex_f:
+     db 'str.',0
+     db 'xor ',0
+     db 'none',0
+run_st_f:
+    db	'stop',0
+    db	'run ',0
 
     msg     MSG
     rect    RECT
@@ -3077,22 +3603,34 @@ include  'b_rot_var_init.inc'
     ps PAINTSTRUCT
 
       ; single pipe points count
+    whole_xres	    dw ?
+    whole_yres	    dw ?
     xres_var	    dw ?
     yres_var	    dw ?
+    mwxres	    dw ?
+    mwyres	    dw ?
     screen_ptr	    dd ?
     Zbuffer_ptr     dd ?
     line_buffer_var dd ?
     heap_start_ptr  dd ?
     lbuffer_ptr     dd ?
+    points_r_ptr    dd ?
+    triangles_ptr   dd ?
+    triangles_normals_ptr      dd ?
+    points_normals_ptr	       dd ?
+    points_normals_rotated_ptr dd ?
+    points_rotated_ptr	       dd ?
+    tex_points_ptr	       dd ?  ; bump_map  and texture coords
+				    ; each point word x, word y
     segments_add:
 	      rd BSEGMENTS*3
     segments_rotary:
 	      rd BSEGMENTS*3	; x ; angles (in degrees) rotary single Bezier segment
-  ;  cur_seg_max:       ; current edited (rotary) bezier segment min and max coordinate
-  ;            rd 3
+  ;  cur_seg_max:	; current edited (rotary) bezier segment min and max coordinate
+  ;	       rd 3
   ;  cur_seg_min:
-  ;            rd 3
-  ;            rd 1   ; 4 byte space
+  ;	       rd 3
+  ;	       rd 1   ; 4 byte space
     cur_seg_max_rot:
 	      rd 8
     cur_seg_center:
@@ -3103,24 +3641,17 @@ include  'b_rot_var_init.inc'
     tex_mov_begin_x:
 		     dw ? ;  \ dont change order
     tex_mov_begin_y  dw ? ;  /
- ;   sinx      dd ?
- ;   cosx      dd ?
- ;   siny      dd ?
- ;   cosy      dd ?
- ;   sinz      dd ?
- ;   cosz      dd ?
- ;   matrix    rb 36
-    file_ext_flag  db ?   ; 0 - 3ds, 1 - asc
-    fname     rb      260 ;MAXSIZE
-    fnametex  rb      260
+    file_ext_flag    db ?   ; 0 - 3ds, 1 - asc
+    fname     rb     260 ;MAXSIZE
+    fnametex  rb     260
     BytesRead dd ?
     hfile     dd ?
     hfiletex  dd ?
     FileSize  dd ?
     byteswritten  dd ?
-    hheap     dd ?
-    pmem      dd ?
-    pmemtex   dd ?
+    hheap	  dd ?
+    pmem	  dd ?
+    pmemtex	  dd ?
     first_p_index:
 		   dd ?
     second_p_index dd ?
@@ -3147,33 +3678,20 @@ align 16
     rand_seed dw ?
     hwnd      dd ?
     hdc       dd ?
-    bmi      BITMAPINFOHEADER
+    bmi       BITMAPINFOHEADER
+    Mbmi      BITMAPINFOHEADER
     align 16
     sse_repository:
        rd 512
   align 16
-    asc_file_buffer  rd 65536 * 8
-;    buffer    rd XRES * YRES
-;    Zbuffer   rd XRES * YRES
     bump_map  rb TEX_X * TEX_Y
     envmap    rd TEX_X * TEX_Y
     color_map rd TEX_X * TEX_Y
     texmap    rd TEX_X * TEX_Y
-    points_rotated rb 65536 * 12 ;1000000
-    tex_points	rb 65536 * 12	    ; bump_map  and texture coords
-				; each point word x, word y
+    menu_screen rd MXRES * MYRES
+
     hrt_points_r:
-       rb 1000000
-    points_r:
-       rb 65536 * 12 ;1000000
-    triangles:
-       rb 65536 * 12 ;1000000
-    triangles_normals:
-       rb 65536 * 12 ;1000000
-    points_normals:
-       rb 65536 * 12 ;1000000
-    points_normals_rotated:
-       rb 65536 * 12 ;1000000
+       rb 65536
 
 
 
@@ -3182,9 +3700,9 @@ align 16
     col2	   dd ?
     col3	   dd ?
     zz1:
-	dw ?
-    zz2 dw ?
-    zz3 dw ? ;-> don't change order
+		   dw ?
+    zz2 	   dw ?
+    zz3 	   dw ? ;-> don't change order
 
     vectors rb 24
     angles  rb 24

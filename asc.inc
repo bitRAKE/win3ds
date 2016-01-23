@@ -1,5 +1,68 @@
 ; Files *.asc routines by Maciej Guba
 ; Thanks to Reverend for integer/float/ascii conversion examples
+read_asc_tp_variables:
+    mov  eax,[File_ptr]
+ .find_vert:
+    cmp  dword[eax],'Vert'
+    je	 @f
+    inc  eax
+    jmp  .find_vert
+  @@:
+    add   eax,4
+    cmp   dword[eax],'ices'
+    jne   .find_vert
+    add   eax,3
+  @@:
+    inc   eax
+    cmp   byte[eax],'0' 	  ; search end of ascii number of vertices string
+    jb	  @b
+    cmp   byte[eax],'9'
+    ja	  @b
+;    eax - start ascii number
+  @@:
+    inc    eax
+    cmp    byte[eax],'0'
+    jb	  .convert1
+    cmp    byte[eax],'9'
+    ja	  .convert1
+    jmp   @b
+  .convert1:
+    dec   eax
+    mov   ebx,eax
+    push  eax
+    call  ascii_to_integer
+    mov   [points_count_var],dx
+    pop   eax
+
+  @@:
+    inc   eax
+    cmp   dword[eax],'Face'
+    jne   @b
+    add   eax,3
+  @@:
+    inc   eax
+    cmp   byte[eax],'0'
+    jb	  @b
+    cmp   byte[eax],'9'
+    ja	  @b
+   ;    eax - start ascii number
+  @@:
+    inc    eax
+    cmp    byte[eax],'0'
+    jb	  .convert2
+    cmp    byte[eax],'9'
+    ja	  .convert2
+    jmp   @b
+   ;  eax - end ascii number
+  .convert2:
+    dec   eax
+    mov   ebx,eax
+    push  eax
+    call  ascii_to_integer
+    mov   [triangles_count_var],dx
+    pop   eax
+ret
+
 read_asc:
     mov  eax,[File_ptr]
  .find_vert:
@@ -68,7 +131,7 @@ read_asc:
     jnz   @b
     inc   eax
 
-    mov   edi,points_r
+    mov   edi,[points_r_ptr]
     xor   ebx,ebx
    .decode_vertices:
     push   ebx
@@ -126,7 +189,7 @@ read_asc:
     cmp   dword[esi],'Face'
     jne   @b
     xor   edx,edx
-    mov   edi,triangles
+    mov   edi,[triangles_ptr]
     cld
  .decode_face:
 
@@ -449,13 +512,30 @@ end if
 ret
 end if
 
+
 write_asc:
-    .counter equ dword[ebp-4]
+
+    .counter	equ  dword[ebp-4]
+    .file_buff	equ  dword[ebp-8]
 	push  ebp
 	mov   ebp,esp
 	sub   esp,64
+     movzx   eax,[points_count_var]	 ;   -
+     shl     eax,6			 ;   Calc
+     movzx   ebx,[triangles_count_var]	 ;   aproximate
+     shl     ebx,5			 ;   size of
+     lea     ebx,[ebx*3]		 ;   asc file
+     add     eax,ebx			 ;   buffer.
+     add     eax,65536			 ;   -
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or      eax,eax
+     jnz     @f
+     int3
+    @@:
+     mov     .file_buff,eax
+
 	fninit
-	mov   edi,asc_file_buffer
+	mov   edi,eax  ;.file_buff;asc_file_buffer
 	mov   esi,asc_main_header
 	cld
       @@:
@@ -536,7 +616,7 @@ write_asc:
        push  esi
        lea   esi,[ecx*3]
        shl   esi,2
-       add   esi,points_rotated
+       add   esi,[points_rotated_ptr]
        add   esi,ebx
        call  ftoa
 
@@ -604,7 +684,9 @@ write_asc:
 	mov    ecx,.counter
 	lea    ecx,[ecx*3]
 	add    ecx,ecx
-	movzx  eax,word[triangles+ecx+ebx]
+	mov    eax,[triangles_ptr]
+	add    eax,ecx
+	movzx  eax,word[eax+ebx]
 	push   esi
 	mov    esi,edi
 	call   itoa
@@ -638,15 +720,24 @@ write_asc:
 	jnz    .again_face
 
 	; write file
-    sub  edi,asc_file_buffer
+    sub  edi,.file_buff
     mov  [FileSize],edi
 
     invoke  CreateFile,asc_file_name, GENERIC_WRITE, 0, 0,CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0
     mov  [hfile],eax
-    invoke  WriteFile,eax,asc_file_buffer,[FileSize], byteswritten, 0
+    invoke  WriteFile,eax,.file_buff,[FileSize], byteswritten, 0
     invoke  CloseHandle,[hfile]
+
+    invoke  VirtualFree, .file_buff , 0,  MEM_RELEASE
+    or	    eax,eax
+    jnz     @f
+    int3
+
+ @@:
+
 
     mov  esp,ebp
     pop  ebp
 ret
+
 

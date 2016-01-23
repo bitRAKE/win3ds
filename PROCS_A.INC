@@ -1,3 +1,39 @@
+xy_in_rect:
+ ; in:
+ ; eax - current y shl 16 + x
+ ; ecx - y1 shl 16 + x1
+ ; edx - y2 shl 16 + x2
+ ;out:
+ ; ebx = 0 no, ebx = 1 yes
+
+;  cmp	cx,dx	  ; x1 should be lower than x2
+;  jg	@f
+;  xchg cx,dx
+; @@:
+;  ror	ecx,16
+;  ror	edx,16
+;  cmp	cx,dx
+;  jg	@f
+;  xchg cx,dx
+; @@:
+;  ror	eax,16
+  cmp  ax,cx
+  jl   .end_no
+  cmp  ax,dx
+  jg   .end_no
+  ror  eax,16
+  ror  ecx,16
+  ror  edx,16
+  cmp  ax,cx
+  jl   .end_no
+  cmp  ax,dx
+  jg   .end_no
+  mov  ebx,0x00000001
+  ret
+.end_no:
+  xor  ebx,ebx
+ret
+
 move_texture:
  ;  eax - move x
  ;  ebx - move y
@@ -53,13 +89,7 @@ move_texture:
     mov   ecx,TEX_X
     sub   ecx,eax
     rep   movsd
-;  @@:
-;    push  dword[esi]
-;    pop   dword[edi]
-;    add   esi,4
-;    add   edi,4
-;    sub   ecx,1
-;    jnz   @b
+
     add   esi,edx
     add   edi,edx
     add   ebx,1
@@ -83,13 +113,6 @@ move_texture:
     mov   ecx,TEX_X
     sub   ecx,eax
     rep   movsd
- ; @@:
- ;   push  dword[esi]
- ;   pop   dword[edi]
- ;   sub   esi,4
- ;   sub   edi,4
- ;   sub   ecx,1
- ;   jnz   @b
     sub   esi,edx
     sub   edi,edx
     add   ebx,1
@@ -110,19 +133,17 @@ apply_displacement_from_tex:
 
 	xor   ecx,ecx
       .next_vert:
-	push   ecx			; ecx - vertwx counter
+	push   ecx			; ecx - vertex counter
 	mov    ebx,ecx
 	imul   ebx,[i12]
-	add    ebx,points_r
+	add    ebx,[points_r_ptr]
 	movups xmm0,[ebx]
 	mov    .vert1_ptr,ebx
 
 	mov    esi,ecx
 	mov    eax,ecx
-    ;    cdq
-    ;    idiv   [i3]
 	shl    eax,2
-	add    eax,tex_points
+	add    eax,[tex_points_ptr]
 	mov    ecx,eax
 	movzx  eax,word[eax+2] ; tex y
 	mov    edx,TEX_X
@@ -132,20 +153,21 @@ apply_displacement_from_tex:
 	shl    ecx,2
 	add    ecx,texmap
 	mov    eax,ecx
-	movzx  ecx,byte[ecx]   ; read R,G,B pixel
+	mov    ecx,[ecx]
+	and    ecx,0x00ffffff
+	cmp    ecx,0x00ffffff
+	je     @f  ; no change if transparent - white color
+	movzx  ecx,byte[eax]   ; read R,G,B pixel
 	movzx  ebx,byte[eax+1]
 	add    ecx,ebx
 	movzx  ebx,byte[eax+2]
 	add    ecx,ebx
 
-   ;     xor    ecx,ecx
-   ;     shr    ecx,8
-   ;     mov     ecx,760
 
 
 	mov    eax,esi
 	imul   eax,[i12]
-	add    eax,points_normals
+	add    eax,[points_normals_ptr]
 	movups xmm7,[eax]
 	cvtsi2ss xmm6,ecx
 	cvtsi2ss xmm5,[displac_div]
@@ -157,7 +179,7 @@ apply_displacement_from_tex:
 	movlps	[ebx],xmm0
 	movhlps xmm0,xmm0
 	movss	[ebx+8],xmm0
-
+      @@:
 
 	pop    ecx
 	inc    ecx
@@ -187,13 +209,18 @@ triangulize_all_faces:
    mov	 ebp,esp
    sub	 esp,128
 
-   cmp	 [points_count_var],6500
+   cmp	 [points_count_var],16000
+   jg	 .end
+   cmp	 [triangles_count_var],16000
    jg	 .end
 
+   ; mem area pointed by [points_r_ptr]
+   ; must have correct size
+
+
    movzx   eax,[points_count_var]
-  ; imul    eax,[i36]
    mul	   [i36]
-;   mov     .vertices_buf_size,eax
+   add	   eax,65536
    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or	   eax,eax
    jnz	   @f
@@ -201,10 +228,33 @@ triangulize_all_faces:
  @@:
    mov	   .new_vertices_ptr,eax
 
+  mov	 esi,[points_r_ptr]	   ; copy vertexes to new location
+  mov	 edi,eax
+  cld
+  movzx  ecx,[points_count_var]
+  lea	 ecx,[ecx*3]
+  rep	 movsd
+
+   mov	   ebx,[points_r_ptr]
+   invoke  VirtualFree, ebx , 0, MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+
+   movzx   eax,[points_count_var]	 ; realloc mem fr vertexes
+   mul	   [i36]
+   add	   eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   [points_r_ptr],eax
+
+
    movzx   eax,[triangles_count_var]
-;   imul    eax,[i24]
    mul	   [i24]
-;   mov     .triangles_buf_size,eax
    push    eax
    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or	   eax,eax
@@ -214,7 +264,7 @@ triangulize_all_faces:
    mov	   .new_triangles_ptr,eax
 
    pop	    eax
-;   mov     .edges_buf_size,eax
+
    invoke   VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or	    eax,eax
    jnz	    @f
@@ -224,10 +274,7 @@ triangulize_all_faces:
 
 
 
-
-
    movzx    eax,[points_count_var]
-;   inc      eax
    mov	    .last_vertex,eax
    mov	    .edges_counter,0
    xor	    ecx,ecx
@@ -237,7 +284,7 @@ triangulize_all_faces:
    push     ecx
    mov	    ebx,.counter_new_tri
    shr	    ebx,2
-   add	    ebx,triangles
+   add	    ebx,[triangles_ptr]
    mov	    ebx,[ebx]
    mov	    .current_edge,ebx  ; two indexes of edge
    mov	    edx,ebx  ; edx -> contains cur edge indexes
@@ -258,14 +305,16 @@ triangulize_all_faces:
    loop     @b
  .no_edge_check:
    mov	    eax,.last_vertex	 ; last vertex index
-   imul     eax,[i12]
-   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+
+   shl	    eax,2
+   lea	    eax,[eax*3]
+   add	    eax,.new_vertices_ptr  ;.new_vertices_ptr  ; eax - desination of cur mid vert
    movzx    ebx,dx   ; edx - cur edge
    shr	    edx,16
    imul     edx,[i12]
    imul     ebx,[i12]
-   add	    edx,points_r
-   add	    ebx,points_r
+   add	    edx,.new_vertices_ptr
+   add	    ebx,.new_vertices_ptr
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
@@ -292,7 +341,7 @@ triangulize_all_faces:
  .calc_2cond_ind:
    mov	    ebx,.counter_new_tri
    shr	    ebx,2
-   add	    ebx,triangles
+   add	    ebx,[triangles_ptr]
    mov	    ebx,[ebx+2]
    mov	    .current_edge,ebx  ; two indxes of second edge
 
@@ -311,15 +360,17 @@ triangulize_all_faces:
    je	    .index2_found
    loop     @b
    mov	    eax,.last_vertex	 ; last vertex index
-   imul     eax,[i12]
-   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+
+   shl	    eax,2
+   lea	    eax,[eax*3]
+   add	    eax,.new_vertices_ptr  ;.new_vertices_ptr  ; eax - desination of cur mid vert
    mov	    ebx,.current_edge	   ; two indexes of cur edge
    movzx    edx,bx
    shr	    ebx,16
    imul     edx,[i12]
    imul     ebx,[i12]
-   add	    edx,points_r
-   add	    ebx,points_r
+   add	    edx,.new_vertices_ptr
+   add	    ebx,.new_vertices_ptr
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
@@ -344,7 +395,7 @@ triangulize_all_faces:
    add	    .last_vertex,1
    add	    .edges_counter,1
    jmp	    .calc_3rd_ind
- ;  add      .edges_counter,1
+
  .index2_found:
    mov	    ax,word[ebx+4]
    mov	    .index_mid_vert2,ax
@@ -353,9 +404,7 @@ triangulize_all_faces:
 
    mov	    ebx,.counter_new_tri
    shr	    ebx,2
-   add	    ebx,triangles
- ;  movzx    ecx,word[ebx+4]
- ;  shl      ecx,16
+   add	    ebx,[triangles_ptr]
    mov	    ecx,[ebx+2]
    mov	    cx,[ebx]
    mov	    .current_edge,ecx  ; two indxes of 3rd edge
@@ -376,14 +425,14 @@ triangulize_all_faces:
    loop     @b
    mov	    eax,.last_vertex	 ; last vertex index
    imul     eax,[i12]
-   add	    eax,points_r  ;.new_vertices_ptr  ; eax - desination of cur mid vert
+   add	    eax,.new_vertices_ptr  ;.new_vertices_ptr  ; eax - desination of cur mid vert
    mov	    ebx,.current_edge	   ; two indexes of cur edge
    movzx    edx,bx
    shr	    ebx,16
    imul     edx,[i12]
    imul     ebx,[i12]
-   add	    edx,points_r
-   add	    ebx,points_r
+   add	    edx,.new_vertices_ptr
+   add	    ebx,.new_vertices_ptr
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
@@ -416,7 +465,7 @@ triangulize_all_faces:
    mov	 esi,ebx
    shr	 esi,2
    add	 ebx,.new_triangles_ptr
-   add	 esi,triangles
+   add	 esi,[triangles_ptr]
 
 
    push  word[esi]
@@ -449,24 +498,44 @@ triangulize_all_faces:
 
    add	 .counter_new_tri,24
    inc	 ecx
-;   movzx ebx,[triangles_count_var]
-;   inc   ebx
+
+
    cmp	 cx,[triangles_count_var]
-;   cmp   ecx,ebx
    jnz	 .next_triangle
+
+
    ; end main loop
 
+
+   mov	   ebx,[triangles_ptr]
+   invoke  VirtualFree, ebx , 0, MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3 	    ; realloc mem fo triangles
+ @@:
+
+
+   movzx    eax,[triangles_count_var]
+   imul     eax,[i24]
+   invoke   VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	    eax,eax
+   jnz	    @f
+   int3
+  @@:
+   mov	    [triangles_ptr],eax
+
    mov	 esi,.new_triangles_ptr
-   mov	 edi,triangles
+   mov	 edi,[triangles_ptr]
    cld
    movzx ecx,[triangles_count_var]
-;   inc   ecx
    imul  ecx,[i6]
    rep	 movsd
 
+
+
+
    movzx ecx,[triangles_count_var]
    shl	 ecx,2
-;   inc   ecx
    mov	 [triangles_count_var],cx
 
    mov	   eax,.last_vertex
@@ -474,7 +543,14 @@ triangulize_all_faces:
 
 ; release allocated temp mem
 
-;   mov     eax,.vertices_buf_size
+  mov	 esi,.new_vertices_ptr	      ; copy vertexes to new location
+  mov	 edi,[points_r_ptr]
+  cld
+  movzx  ecx,[points_count_var]
+  lea	 ecx,[ecx*3]
+  rep	 movsd
+
+
    mov	   ebx,.new_vertices_ptr
    invoke  VirtualFree, ebx , 0, MEM_RELEASE
    or	   eax,eax
@@ -482,7 +558,6 @@ triangulize_all_faces:
    int3
  @@:
 
-;   mov     eax,.triangles_buf_size
    mov	   ebx,.new_triangles_ptr
    invoke  VirtualFree, ebx , 0,  MEM_RELEASE
    or	   eax,eax
@@ -490,7 +565,6 @@ triangulize_all_faces:
    int3
  @@:
 
-;   mov     eax,.edges_buf_size
    mov	   ebx,.edges_list_ptr
    invoke  VirtualFree, ebx , 0,  MEM_RELEASE
    or	   eax,eax
@@ -499,16 +573,16 @@ triangulize_all_faces:
  @@:
 
   .end:
-   mov	esp,ebp
-   pop	ebp
-
+;  mov	 [tp_mem_alloc],1
+   mov	 esp,ebp
+   pop	 ebp
 ret
 
 
 load_tetrahedron:
 
     mov   esi,tetra_points_r
-    mov   edi,points_r
+    mov   edi,[points_r_ptr]
     cld
     fninit
     mov   ecx,tetra_points_count*3 + 1
@@ -522,14 +596,14 @@ load_tetrahedron:
 ;    movsd
 
     mov   esi,tetra_triangles
-    mov   edi,triangles
+    mov   edi,[triangles_ptr]
     mov   ecx,tetra_triangles_count*12 + 2
     rep   movsw
 
 
     mov   ecx,tetra_triangles_count * 12 + 1
     mov   esi,tetra_tex_points
-    mov   edi,tex_points
+    mov   edi,[tex_points_ptr]
     rep   movsd
 
     mov  [triangles_count_var],tetra_triangles_count
@@ -540,7 +614,7 @@ if 0
 load_box:
 
     mov   esi,box_points
-    mov   edi,points_r
+    mov   edi,[points_r_ptr]
     cld
     fninit
     mov   ecx,box_points_count*3
@@ -553,7 +627,7 @@ load_box:
     movsd
 
     mov   esi,box_triangles
-    mov   edi,triangles
+    mov   edi,[triangles_ptr]
     mov   ecx,box_triangles_count*3
     cld
     rep   movsw
@@ -563,7 +637,7 @@ load_box:
     mov   ecx,box_triangles_count
     inc   ecx
     mov   esi,box_tex_points
-    mov   edi,tex_points
+    mov   edi,[tex_points_ptr]
     rep   movsd
 
     mov  [triangles_count_var],box_triangles_count
@@ -591,7 +665,7 @@ blur_screen:
 	 imul	    ecx,ebx
 	 shr	    ecx,2
 	 movzx	    ebx,[xres_var]  ;SIZE_X
-  ;       mov        ecx,(SIZE_X*(SIZE_Y-4))*4/16
+  ;	  mov	     ecx,(SIZE_X*(SIZE_Y-4))*4/16
 	 mov	    esi,edi
 	 mov	    edx,ebx
 	 shl	    edx,2
@@ -634,7 +708,7 @@ if 0
 	 push	    ecx
 	 mov	    edi,buffer
 	 mov	    ecx,SIZE_X/4
-     ;    pxor       mm5,mm5
+     ;	  pxor	     mm5,mm5
 	 xor	    eax,eax
 	 rep	    stosd
 
@@ -675,7 +749,7 @@ normalize_object1:  ; procedure don't save registers !!
 	.points_count equ ebp+4
 	.points_r     equ ebp+8
 
-     ;  push  ebp
+     ;	push  ebp
        mov   ebp,esp
 
        xor    ebx,ebx
@@ -728,7 +802,7 @@ normalize_object1:  ; procedure don't save registers !!
        loop   @b
 
        mov    esp,ebp
-     ;  pop    ebp
+     ;	pop    ebp
 ret 8
 if 0
 generate_texture1:		    ; draw heart in texture buffer
@@ -745,7 +819,7 @@ generate_texture1:		    ; draw heart in texture buffer
        sub	 esp,128
 
        mov	 esi,hrt_points
-       mov	 edi,hrt_points_r
+       mov	 edi,hrt_[points_r_ptr]
        mov	 ecx,hrt_points_count
        lea	 ecx,[ecx*3]
        fninit
@@ -757,7 +831,7 @@ generate_texture1:		    ; draw heart in texture buffer
        loop	 @b
 
        pushad
-       push   dword hrt_points_r
+       push   dword hrt_[points_r_ptr]
        push   dword hrt_points_count
        call   normalize_object1
        popad
@@ -783,13 +857,13 @@ generate_texture1:		    ; draw heart in texture buffer
      movzx eax,word[esi]
      lea   eax,[eax*3]
      shl   eax,2
-     fld   dword[eax+hrt_points_r]
+     fld   dword[eax+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
      fiadd	[tex_x_div2]
    ;  fadd  dword[.hrt_scale]
      fistp dword[.x1]
 
-     fld   dword[eax+4+hrt_points_r]
+     fld   dword[eax+4+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
      fiadd	[tex_x_div2]
 ;     fadd  dword[.hrt_scale]
@@ -798,13 +872,13 @@ generate_texture1:		    ; draw heart in texture buffer
      movzx eax,word[esi+2]
      lea   eax,[eax*3]
      shl   eax,2
-     fld   dword[eax+hrt_points_r]
+     fld   dword[eax+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
      fiadd	[tex_x_div2]
 ;     fadd  dword[.hrt_scale]
      fistp dword[.x2]
 
-     fld   dword[eax+4+hrt_points_r]
+     fld   dword[eax+4+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
      fiadd	[tex_x_div2]
    ;  fadd  dword[.hrt_scale]
@@ -814,13 +888,13 @@ generate_texture1:		    ; draw heart in texture buffer
      movzx eax,word[esi+4]
      lea   eax,[eax*3]
      shl   eax,2
-     fld   dword[eax+hrt_points_r]
+     fld   dword[eax+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
     ; fadd  dword[.hrt_scale]
      fiadd	[tex_x_div2]
      fistp dword[.x3]
 
-     fld   dword[eax+4+hrt_points_r]
+     fld   dword[eax+4+hrt_[points_r_ptr]]
      fmul  dword[.hrt_scale]
      fiadd	[tex_x_div2]
 ;     fadd  dword[.hrt_scale]
@@ -899,7 +973,7 @@ generate_texture3:
        push ax
        shl  eax,8
        pop  ax
-;       or   eax,0x00f00000
+;	or   eax,0x00f00000
        ;mov  [edi],eax
        ;add  edi,4
        stosd
@@ -943,8 +1017,8 @@ calc_bumpmap_coords:	  ; map texture, bump
       fninit
       fldpi
       fadd	st,st
-      mov	esi,points_r
-      mov	edi,tex_points
+      mov	esi,[points_r_ptr]
+      mov	edi,[tex_points_ptr]
       movzx	ecx,[points_count_var]
       inc	ecx
 
@@ -965,8 +1039,8 @@ calc_bumpmap_coords:	  ; map texture, bump
       mov      ebx,8
       jmp      .do_planar
   @@:
-;      cmp      [map_flag],3
-;      jne      @f
+;      cmp	[map_flag],3
+;      jne	@f
       mov      eax,8
       mov      ebx,4
    .do_planar:
@@ -986,33 +1060,33 @@ calc_bumpmap_coords:	  ; map texture, bump
       loop     .do_planar
 
       jmp	.end
-;      cmp       [map_tex_flag],1
-;      jne       .cylindric
+;      cmp	 [map_tex_flag],1
+;      jne	 .cylindric
    .spherical:
 ;
-;      cmp      [map_flag],3
-;      jne      @f
-;      xor      eax,eax
-;      mov      ebx,4
-;      jmp      .do_sp
+;      cmp	[map_flag],3
+;      jne	@f
+;      xor	eax,eax
+;      mov	ebx,4
+;      jmp	.do_sp
 ;  @@:
-;      cmp      [map_flag],4
-;      jne      @f
-;      mov      eax,4
-;      mov      ebx,8
-;      jmp      .do_sp
+;      cmp	[map_flag],4
+;      jne	@f
+;      mov	eax,4
+;      mov	ebx,8
+;      jmp	.do_sp
 ;  @@:
-;;      cmp      [map_flag],3
-;;      jne      @f
-;      mov      eax,8
-;      mov      ebx,0
+;;	cmp	 [map_flag],3
+;;	jne	 @f
+;      mov	eax,8
+;      mov	ebx,0
 ;      ; spherical mapping around y axle
 ;   .do_sp
    @@:
       fld	dword[esi]     ; x coord
       fld	dword[esi+8]   ; z coord
       fpatan		       ; arctg(st1/st)
-;      fdiv      .Pi2
+;      fdiv	 .Pi2
       fdiv	st0,st1
       fimul	[tex_x_div2]
       fiadd	[tex_x_div2]
@@ -1069,19 +1143,19 @@ calc_bumpmap:		 ; calculate random bumpmap
 	 loop	 @b
 	 jmp	 .blur_map
 
-;         push    ecx
-;         mov     eax,0x88888888
-;         mov     ecx,16/4
-;         rep     stosd
-;         mov     eax,0xffffffff
-;         mov     ecx,16/4
-;         rep     stosd
-;         pop     ecx
-;         loop    @b
+;	  push	  ecx
+;	  mov	  eax,0x88888888
+;	  mov	  ecx,16/4
+;	  rep	  stosd
+;	  mov	  eax,0xffffffff
+;	  mov	  ecx,16/4
+;	  rep	  stosd
+;	  pop	  ecx
+;	  loop	  @b
   .random_bump_map:
 
-  ;       RDTSC
-  ;       mov    [rand_seed],ax
+  ;	  RDTSC
+  ;	  mov	 [rand_seed],ax
       @@:
 	 push	 ecx
 	 xor	 ecx,ecx
@@ -1096,7 +1170,7 @@ calc_bumpmap:		 ; calculate random bumpmap
       ;   movzx  ecx,[bumps_deep_flag]
 	 mov	edi, bump_map
 	 mov	ecx,4
-      ;   inc    cx
+      ;   inc	 cx
       .blur:
 	 xor	esi,esi
 	 mov	edx,TEXTURE_SIZE
@@ -1222,7 +1296,7 @@ ret
 
 random:
 ;  in  - ecx - min
-;        edx - max
+;	 edx - max
 ;  out - eax - random number
 	 mov	bx,[rand_seed]
 	 add	bx,0x9248
@@ -1238,7 +1312,7 @@ random:
 ret
 
 do_color_buffer:	 ; do color buffer for Gouraud, flat shading
-;env_map 512 x 512 x 3 bytes    ; many lights using
+;env_map 512 x 512 x 3 bytes	; many lights using
 .temp  equ word   [ebp-2]
 .nz    equ dword  [ebp-6]  ; dword
 .ny    equ dword  [ebp-10]
@@ -1253,9 +1327,9 @@ do_color_buffer:	 ; do color buffer for Gouraud, flat shading
 	 mov	  edi,color_map
 	 fninit
 
-	 mov	  dx,- TEX_Y / 2 ;-256   ; dx - vertical coordinate = y
+	 mov	  dx,- TEX_Y / 2 ;-256	 ; dx - vertical coordinate = y
     .ie_ver:
-	 mov	  cx,- TEX_X / 2 ;256   ; cx - horizontal coord = x
+	 mov	  cx,- TEX_X / 2 ;256	; cx - horizontal coord = x
     .ie_hor:
 	 mov	  .temp,cx
 	 fild	  .temp
@@ -1310,8 +1384,8 @@ do_color_buffer:	 ; do color buffer for Gouraud, flat shading
 	 push	  word[esi+22]	 ; g
 	 push	  word[esi+24]	 ; r
 	 push	  eax	      ; earlier - dot pr
-      ;  fstp     .dot_product
-      ;  push     .dot_product
+      ;  fstp	  .dot_product
+      ;  push	  .dot_product
 	 call	  calc_one_col
 	 pop	  ebp
 	 ; eax-0x00rrggbb
@@ -1367,9 +1441,9 @@ init_envmap2:	      ; do env_map
 	 mov	  edi,envmap
 	 fninit
 
-	 mov	  dx,- TEX_Y / 2 ;256   ; dx - vertical coordinate = y
+	 mov	  dx,- TEX_Y / 2 ;256	; dx - vertical coordinate = y
     .ie_ver:
-	 mov	  cx,- TEX_X / 2 ;256   ; cx - horizontal coord = x
+	 mov	  cx,- TEX_X / 2 ;256	; cx - horizontal coord = x
     .ie_hor:
 	 xor	  ebx,ebx
 	 mov	  dword .col_b, 0
@@ -1431,8 +1505,8 @@ init_envmap2:	      ; do env_map
 	 push	  word[esi+22]	 ; g
 	 push	  word[esi+24]	 ; r
 	 push	  eax		 ;    earlier - dot pr
-      ;  fstp     .dot_product
-      ;  push     .dot_product
+      ;  fstp	  .dot_product
+      ;  push	  .dot_product
 	 call	  calc_one_col
 	 pop	  ebp
 	 ; eax-0x00rrggbb
@@ -1457,7 +1531,7 @@ init_envmap2:	      ; do env_map
 	 mov	  eax,dword .col_b
 	 or	   eax,0xff000000
 	 stosd
-     ;    dec      edi
+     ;	  dec	   edi
 
 	 inc	  cx
 	 cmp	  cx,TEX_X / 2 ;256
@@ -1474,8 +1548,8 @@ ret
 
   calc_one_col:
 ; procedure don't save registers !!!
-; in -   st - dot_product
-;        stack - other parameters
+; in -	 st - dot_product
+;	 stack - other parameters
 ; out - eax - 0x00rrggbb
 .dot_prd   equ dword[ebp+4]	      ; dot product   - cos x  - not now
 .min_col_r equ word[ebp+8]	      ; minimum color - ambient
@@ -1515,11 +1589,11 @@ ret
 	 mov	  .color_sum_b,eax
 
 
-;         fld     .dot_prd
-       ;  fild    .n
-       ;  fxch    st1
+;	  fld	  .dot_prd
+       ;  fild	  .n
+       ;  fxch	  st1
        ;  fabs
-       ;  fyl2x                     ;
+       ;  fyl2x 		    ;
        ;  f2xm1
        ;  fld1
        ;  faddp        ; st =  dot_product ^ n
@@ -1568,7 +1642,7 @@ ret
 	 fidiv	 .color_sum_r
 	 fistp	 .temp
 	 mov	 ax,.temp	   ;eax -  0xbbgg00rr
-     ;   mov     ah,al
+     ;	 mov	 ah,al
 	 ror	 eax,16
 	 xchg	 al,ah		   ; eax - 0x00rrggbb
 	 mov	 esp,ebp

@@ -35,13 +35,13 @@ smooth_line:
 .cb		equ ebp-42
 .cz		equ ebp-46
 
-;.line_lenght    equ ebp-48
+;.line_lenght	 equ ebp-48
 .screen 	equ ebp-52
 .zbuffer	equ ebp-56
 .ccoord 	equ ebp-60  ;current coordinate
 .czbuf		equ ebp-64
 .cscr		equ ebp-68
-;.lasty          equ ebp-72
+;.lasty 	 equ ebp-72
 macro .update_cur_var
 {
 if Ext=NON
@@ -61,9 +61,9 @@ elseif Ext=MMX
      movq	 [.cz],mm0
      movq	 [.cg],mm1
 elseif Ext >= SSE2
-;     movups      xmm1,[.cz]
+;     movups	  xmm1,[.cz]
      paddd	 xmm1,xmm0
-;     movups      [.cz],xmm1
+;     movups	  [.cz],xmm1
 end if
 }
 macro .draw_pixel
@@ -82,19 +82,19 @@ else
     mov 	eax,[.cb]
     sar 	eax,ROUND
     mov 	[edi],al
-;    and         eax,0x000000ff         ; clean unused bits
+;    and	 eax,0x000000ff 	; clean unused bits
     mov 	ebx,[.cg]
     sar 	ebx,ROUND
     mov 	[edi+1],bl
-;    mov         ah,bl
+;    mov	 ah,bl
     mov 	edx,[.cr]
     sar 	edx,ROUND
     mov 	[edi+2],dl
     mov 	[edi+3],0xff
 end if
-;    shl         ebx,16
-;    or          eax,ebx
-;    mov         [edi],eax
+;    shl	 ebx,16
+;    or 	 eax,ebx
+;    mov	 [edi],eax
 }
 macro .sort
 {
@@ -128,11 +128,13 @@ end if
     test	eax,80008000h
     jne 	.end_line
     mov 	ax,[xres_var]
+    dec 	ax
     cmp 	word[.x1],ax
     jg		.end_line
     cmp 	word[.x2],ax
     jg		.end_line
     mov 	ax,[yres_var]
+    dec 	ax
     cmp 	word[.y1],ax
     jg		.end_line
     cmp 	word[.y2],ax
@@ -187,14 +189,14 @@ end if
     movzx	eax,[xres_var]
     movsx	ebx,word[.y1]
     mul 	ebx
- ;   add         esi,eax
- ;   lea         eax,[eax*3]
+ ;   add	 esi,eax
+ ;   lea	 eax,[eax*3]
     shl 	eax,2
     add 	esi,eax
     add 	edi,eax
     movsx	eax,word[.x1]
-  ;  add         esi,eax
-   ; lea         eax,[eax*3]
+  ;  add	 esi,eax
+   ; lea	 eax,[eax*3]
     shl 	eax,2
     add 	edi,eax
     add 	esi,eax
@@ -255,14 +257,14 @@ end if
     movzx	eax,[xres_var]
     movsx	ebx,word[.y1]
     mul 	ebx
- ;   add         esi,eax
- ;   lea         eax,[eax*3]
+ ;   add	 esi,eax
+ ;   lea	 eax,[eax*3]
     shl 	eax,2
     add 	edi,eax
     add 	esi,eax
     movsx	eax,word[.x1]
-;    add         esi,eax
-;    lea         eax,[eax*3]
+;    add	 esi,eax
+;    lea	 eax,[eax*3]
     shl 	eax,2
     add 	esi,eax
     add 	edi,eax
@@ -330,14 +332,14 @@ end if
     movzx	eax,[xres_var] ;SIZE_X
     movsx	ebx,word[.y1] ;calc begin values in screen and Z buffers
     mul 	ebx
-;    lea         ebx,[3*eax]
-;    add         edi,ebx
+;    lea	 ebx,[3*eax]
+;    add	 edi,ebx
     shl 	eax,2
     add 	edi,eax
     add 	esi,eax
     movsx	eax,word[.x1]
-;    lea         ebx,[eax*3]
-;    add         edi,ebx
+;    lea	 ebx,[eax*3]
+;    add	 edi,ebx
     shl 	eax,2
     add 	edi,eax
     add 	esi,eax
@@ -371,7 +373,7 @@ end if
     movzx	eax,[xres_var]
     cmp 	dword[.delta_y],0
     jl		@f
-;    movzx       eax,[xres_var]
+;    movzx	 eax,[xres_var]
     lea 	eax,[eax*4+4]
     add 	edi,eax  ;SIZE_X*4+4
     add 	esi,eax  ;SIZE_X*4+4
@@ -413,8 +415,8 @@ end if
     movzx	eax,[xres_var]	;SIZE_X
     movsx	ebx,word[.y1] ;calc begin values in screen and Z buffers
     mul 	ebx
-  ;  lea         ebx,[3*eax]
-  ;  add         esi,ebx
+  ;  lea	 ebx,[3*eax]
+  ;  add	 esi,ebx
     shl 	eax,2
     add 	esi,eax
     add 	edi,eax
@@ -446,10 +448,10 @@ end if
     mov 	esi,[.czbuf]
     mov 	eax,[.ccoord]
     sar 	eax,ROUND
- ;   lea         ebx,[eax*3]
+ ;   lea	 ebx,[eax*3]
     shl 	eax,2
     add 	edi,eax
-;    add         esi,ebx
+;    add	 esi,ebx
     add 	esi,eax
 if Ext >= SSE2
     movd	ebx,xmm1
@@ -504,8 +506,8 @@ end if
  ;calc begin values in screen and Z buffers
     movsx	ebx,word[.x1]
     mov 	eax,ebx
-  ;  add         esi,ebx
-  ;  lea         ebx,[3*ebx]
+  ;  add	 esi,ebx
+  ;  lea	 ebx,[3*ebx]
     shl 	ebx,2
     add 	esi,ebx
     add 	edi,ebx
@@ -540,8 +542,8 @@ end if
     sar 	eax,ROUND
     movzx	ebx,[xres_var]	;SIZE_X
     mul 	ebx
- ;   add         esi,eax
- ;   lea         eax,[eax*3]
+ ;   add	 esi,eax
+ ;   lea	 eax,[eax*3]
     shl 	eax,2
     add 	esi,eax
     add 	edi,eax

@@ -28,22 +28,22 @@ flat_triangle_z_float:
 .y3	equ word[ebp-16]
 
 .dx12	equ dword[ebp-20]
-;.dz12   equ dword[ebp-24]
+;.dz12	 equ dword[ebp-24]
 .dx13	equ dword[ebp-24]
 .dz13	equ dword[ebp-28]
 .dz12	equ dword[ebp-32]
-;.dz13   equ dword[ebp-32]
+;.dz13	 equ dword[ebp-32]
 .dx23	equ dword[ebp-36]
-;.dz13M  equ      [ebp-40]
+;.dz13M  equ	  [ebp-40]
 .dz23	equ dword[ebp-44]
 .zz1	equ dword[ebp-48]
 .zz2	equ dword[ebp-52]
 .temp	equ [ebp-56]
-;.zz2M   equ qword[ebp-52]
+;.zz2M	 equ qword[ebp-52]
 ;.dz12M  equ qword[ebp-32]
 ;.dz23M  equ qword[ebp-44]
 ;if Ext>=MMX
-;        emms
+;	 emms
 ;end if
 	mov	ebp,esp
 	fninit
@@ -74,22 +74,22 @@ flat_triangle_z_float:
 	 and	  edx,eax
 	 test	  edx,80008000h  ; Check both X&Y at once
 	 jne	  .ft_loop2_end
-       ;  cmp      ax,SIZE_Y
-       ;  jle      @f
-       ;  cmp      bx,SIZE_Y
-       ;  jle      @f
-       ;  cmp      cx,SIZE_Y
-       ;  jge      @f
-       ;  ror      eax,16
-       ;  ror      ebx,16
-       ;  ror      ecx,16
-       ;  cmp      ax,SIZE_X
-       ;  jle      @f
-       ;  cmp      bx,SIZE_X
-       ;  jle      @f
-       ;  cmp      cx,SIZE_X
-       ;  jle      @f
-       ;  jmp      .ft_loop2_end
+       ;  cmp	   ax,SIZE_Y
+       ;  jle	   @f
+       ;  cmp	   bx,SIZE_Y
+       ;  jle	   @f
+       ;  cmp	   cx,SIZE_Y
+       ;  jge	   @f
+       ;  ror	   eax,16
+       ;  ror	   ebx,16
+       ;  ror	   ecx,16
+       ;  cmp	   ax,SIZE_X
+       ;  jle	   @f
+       ;  cmp	   bx,SIZE_X
+       ;  jle	   @f
+       ;  cmp	   cx,SIZE_X
+       ;  jle	   @f
+       ;  jmp	   .ft_loop2_end
        ;@@:
 	sub	esp,128 ;52-12-4
 
@@ -109,13 +109,13 @@ flat_triangle_z_float:
 	idiv	ebx
 	mov	.dx12,eax
 
-;        mov     ax,.z2
-;        sub     ax,.z1
-;        cwde
-;        shl     eax,CATMULL_SHIFT
-;        cdq
-;        idiv    ebx
-;        mov     .dz12,eax
+;	 mov	 ax,.z2
+;	 sub	 ax,.z1
+;	 cwde
+;	 shl	 eax,CATMULL_SHIFT
+;	 cdq
+;	 idiv	 ebx
+;	 mov	 .dz12,eax
 	 fninit
 	 fld	 .z2
 	 fsub	 .z1
@@ -128,7 +128,7 @@ flat_triangle_z_float:
 	jnz	.ft_dx13_make
 	mov	.dx13,0
 	mov	.dz13,0.0
-   ;     mov     dword .dz13M,0
+   ;	 mov	 dword .dz13M,0
 	jmp	.ft_dx13_done
    .ft_dx13_make:
 	mov	ax,.x3
@@ -140,14 +140,14 @@ flat_triangle_z_float:
 	idiv	ebx
 	mov	.dx13,eax
 
-;        mov     ax,.z3
-;        sub     ax,.z1
-;        cwde
-;        shl     eax,CATMULL_SHIFT
-;        cdq
-;        idiv    ebx
-;        mov     .dz13,eax
-;        mov     dword .dz13M,eax
+;	 mov	 ax,.z3
+;	 sub	 ax,.z1
+;	 cwde
+;	 shl	 eax,CATMULL_SHIFT
+;	 cdq
+;	 idiv	 ebx
+;	 mov	 .dz13,eax
+;	 mov	 dword .dz13M,eax
 	 fld	 .z3
 	 fsub	 .z1
 	 mov	 .temp,ebx
@@ -171,13 +171,13 @@ flat_triangle_z_float:
 	idiv	ebx
 	mov	.dx23,eax
 
-;        mov     ax,.z3
-;        sub     ax,.z2
-;        cwde
-;        shl     eax,CATMULL_SHIFT
-;        cdq
-;        idiv    ebx
-;        mov     .dz23,eax
+;	 mov	 ax,.z3
+;	 sub	 ax,.z2
+;	 cwde
+;	 shl	 eax,CATMULL_SHIFT
+;	 cdq
+;	 idiv	 ebx
+;	 mov	 .dz23,eax
 	 fld	 .z3
 	 fsub	 .z2
 	 mov	 .temp,ebx
@@ -187,14 +187,14 @@ flat_triangle_z_float:
     .gt_dx23_done:
 
 	mov	edx,.z1
-;        shl     edx,CATMULL_SHIFT
+;	 shl	 edx,CATMULL_SHIFT
 	mov	.zz1,edx
 	mov	.zz2,edx
 	movsx	eax,.x1
 	shl	eax,ROUND    ; eax - x1
 	mov	ebx,eax      ; ebx - x2
 ;if Ext>=MMX
-;        movq    mm0,.zz2M
+;	 movq	 mm0,.zz2M
 ;end if
 	mov	cx,.y1
 	cmp	cx,.y2
@@ -210,8 +210,8 @@ flat_triangle_z_float:
 	sar	eax,ROUND
 	push	ax	    ; x1
 ;if Ext>=MMX
-;        sub     esp,8
-;        movq    [esp],mm0       ;
+;	 sub	 esp,8
+;	 movq	 [esp],mm0	 ;
 ;else
 	push	.zz2	    ; z2 shl CATMULL_SHIFT
 	push	.zz1	    ; z1 shl CATMULL_SHIFT
@@ -223,13 +223,13 @@ flat_triangle_z_float:
 	add	eax,.dx13
 	add	ebx,.dx12
 ;if  Ext>=MMX
-;        paddd   mm0,.dz12M
+;	 paddd	 mm0,.dz12M
 ;else
 
-;        mov     edx,.dz13
-;        add     .zz1,edx
-;        mov     edx,.dz12
-;        add     .zz2,edx
+;	 mov	 edx,.dz13
+;	 add	 .zz1,edx
+;	 mov	 edx,.dz12
+;	 add	 .zz2,edx
 	fninit
 	fld	.zz1
 	fadd	.dz13
@@ -243,18 +243,18 @@ flat_triangle_z_float:
 	jl	.ft_loop1
     .ft_loop1_end:
 
-;        movsx   edx,.z2
-;        shl     edx,CATMULL_SHIFT
+;	 movsx	 edx,.z2
+;	 shl	 edx,CATMULL_SHIFT
 	mov	edx,.z2
 	mov	.zz2,edx
 	movsx	ebx,.x2
 	shl	ebx,ROUND
 ;if Ext>=MMX
-;        movq    mm0,.zz2M
-;;        push    .dz13    ; exchange
-;;        pop     .dz12
-;;        push    .dz23    ; exchange
-;;        pop     .dz13
+;	 movq	 mm0,.zz2M
+;;	  push	  .dz13    ; exchange
+;;	  pop	  .dz12
+;;	  push	  .dz23    ; exchange
+;;	  pop	  .dz13
 ;end if
 	mov	cx,.y2
 	cmp	cx,.y3
@@ -269,8 +269,8 @@ flat_triangle_z_float:
 	sar	eax,ROUND
 	push	ax	    ; x1
 ;if Ext>=MMX
-;        sub     esp,8
-;        movq    [esp],mm0
+;	 sub	 esp,8
+;	 movq	 [esp],mm0
 ;else
 	push	.zz2	    ; z2 shl CATMULL_SHIFT
 	push	.zz1	    ; z1 shl CATMULL_SHIFT
@@ -282,12 +282,12 @@ flat_triangle_z_float:
 	add	eax,.dx13
 	add	ebx,.dx23
 ;if  Ext>=MMX
-;        paddd   mm0,.dz23M
+;	 paddd	 mm0,.dz23M
 ;else
-;        mov     edx,.dz13
-;        add     .zz1,edx
-;        mov     edx,.dz23
-;        add     .zz2,edx
+;	 mov	 edx,.dz13
+;	 add	 .zz1,edx
+;	 mov	 edx,.dz23
+;	 add	 .zz2,edx
 	fninit
 	fld	.zz1
 	fadd	.dz13
@@ -296,10 +296,10 @@ flat_triangle_z_float:
 	fadd	.dz23
 	fstp	.zz2
 
-;        mov     edx,.dz13
-;        add     .zz1,edx
-;        mov     edx,.dz12
-;        add     .zz2,edx
+;	 mov	 edx,.dz13
+;	 add	 .zz1,edx
+;	 mov	 edx,.dz12
+;	 add	 .zz2,edx
 ;end if
 	inc	cx
 	cmp	cx,.y3
@@ -340,6 +340,7 @@ flat_line_z_float:
      or 	ax,ax
      jl 	.fl_quit
 
+     inc	ax
      cmp	ax,[yres_var] ;SIZE_Y-1
      jg 	.fl_quit
 
@@ -357,18 +358,18 @@ flat_line_z_float:
    .fl_ok:
      mov	 ax,[xres_var]
      cmp	.x1,ax
-;l     cmp        .x1,SIZE_X-1
+;l     cmp	  .x1,SIZE_X-1
      jg 	.fl_quit
      cmp	.x2,0
      jle	.fl_quit
 
-;     mov        eax,.z2
-;     sub        eax,.z1
+;     mov	 eax,.z2
+;     sub	 eax,.z1
 ;     cdq
-;     mov        bx,.x2
-;     sub        bx,.x1
-;     movsx      ebx,bx
-;     idiv       ebx
+;     mov	 bx,.x2
+;     sub	 bx,.x1
+;     movsx	 ebx,bx
+;     idiv	 ebx
 
      fld       .z2
      fsub      .z1
@@ -378,8 +379,8 @@ flat_line_z_float:
      mov       [.temp],ebx
      fidiv     dword [.temp]
      fstp      .dz
-;;     mov        .dz,eax                ; calculated delta - shifted .dz
-;     push       eax
+;;     mov	  .dz,eax		 ; calculated delta - shifted .dz
+;     push	 eax
 
 
 
@@ -392,13 +393,13 @@ flat_line_z_float:
      fimul	dword [.temp]
      fadd	.z1
      fstp	.z1
-;     imul       ebx
-;     add        .z1,eax
+;     imul	 ebx
+;     add	 .z1,eax
      mov	.x1,0
     @@:
      mov	 ax,[xres_var]
      cmp	.x2,ax
-  ;   cmp        .x2,SIZE_X
+  ;   cmp	 .x2,SIZE_X
      jl 	@f
      mov	.x2,ax	 ;SIZE_X
     @@:
@@ -417,9 +418,9 @@ flat_line_z_float:
      movzx	ecx,cx
 
      mov	eax,.col
-    ; mov        ebx,.z1  ; ebx : curr. z
-   ;  mov        edx,.dz
-   ;  dec        ecx
+    ; mov	 ebx,.z1  ; ebx : curr. z
+   ;  mov	 edx,.dz
+   ;  dec	 ecx
      movss	xmm2,.z1
      shufps	xmm2,xmm2,0
      movss	xmm3,.dz
@@ -450,7 +451,7 @@ flat_line_z_float:
    .ddraw:
      movups	xmm0,[esi]  ; esi -> pointer to z buffer
 
-     cmpnleps	xmm0,xmm2;xmm5   ; packed compare Z buffer
+     cmpnleps	xmm0,xmm2;xmm5	 ; packed compare Z buffer
      pmovmskb	eax,xmm0	  ; check cause if all bits are zeroed
      or 	eax,eax 	  ; xmm0 -> mask
      jz 	@f
@@ -478,15 +479,15 @@ end if
    .draw_last:
      movzx	ecx,word[.rest]
      jecxz	.fl_quit
-;     psrldq     xmm2,12
-;     addss      xmm2,.dz
+;     psrldq	 xmm2,12
+;     addss	 xmm2,.dz
      mov	eax,.col
      or 	eax,0xff000000
 
-  ;   xor        ebx,ebx
+  ;   xor	 ebx,ebx
    .ddraw_last:
      movaps	xmm0,xmm2
-;     movups     xmm1,[esi]
+;     movups	 xmm1,[esi]
      cmpnless	xmm0,[esi]	  ; compare Z buffer
      pmovmskb	ebx,xmm0	  ; check cause if all bits are zeroed
      test	ebx,0x00000001
@@ -495,7 +496,7 @@ end if
      movss	dword[esi],xmm2
    @@:
 
-  ;   addss      xmm2,.dz
+  ;   addss	 xmm2,.dz
      psrldq	xmm2,4
      add	esi,4
      add	edi,4
