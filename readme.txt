@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds11 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds12 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves,
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -10,7 +10,7 @@
 ;; This application don't uses any 3d graphic library
 ;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
 ;; to all, who was helping me to do it.
-;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
+;; Program needs SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's my own mess.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -20,7 +20,8 @@
 ;;	       texture, bump, smooth + texture, two texture and bump
 ;;	       + texture mapping pararell, edges only (smooth shaded,
 ;;	       textured lines), flat with float single precision Z
-;;	       coordinate;
+;;	       coordinate, spot light with shadow light position
+;;	       dependent;
 ;;	    TAB / ran. light - generate three unlinear directional
 ;;	       lights (Phongs illumination);
 ;;	    F1 / mot. blur - motion blur on/off;
@@ -64,6 +65,8 @@
 ;;	    T  / do triang. - triangulize all objects faces - it's mean
 ;;	       divide each face to four smaller faces;
 ;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;	    U  / rand. shd. button - random point (spot) light position
+;;	       and obliquity of plane on wihch shadow falls.
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in

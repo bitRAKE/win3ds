@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds11 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds12 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves,
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -10,7 +10,7 @@
 ;; This application don't uses any 3d graphic library
 ;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
 ;; to all, who was helping me to do it.
-;; Program needs SSE2, SSE3, SSE4.1 or AVX extension.
+;; Program needs SSE3, SSE4.1 or AVX extension.
 ;; Coding style is rather not perfect. Other words it's my own mess.
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -20,7 +20,8 @@
 ;;	       texture, bump, smooth + texture, two texture and bump
 ;;	       + texture mapping pararell, edges only (smooth shaded,
 ;;	       textured lines), flat with float single precision Z
-;;	       coordinate;
+;;	       coordinate, spot light with shadow light position
+;;	       dependent;
 ;;	    TAB / ran. light - generate three unlinear directional
 ;;	       lights (Phongs illumination);
 ;;	    F1 / mot. blur - motion blur on/off;
@@ -64,6 +65,8 @@
 ;;	    T  / do triang. - triangulize all objects faces - it's mean
 ;;	       divide each face to four smaller faces;
 ;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;	    U  / rand. shd. button - random point (spot) light position
+;;	       and obliquity of plane on wihch shadow falls.
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in
@@ -120,7 +123,7 @@ SSE3 = 4
 SSE4.1 = 5
 AVX = 6
 AVX2 = 7
-Ext  =	SSE2
+Ext  =	SSE3
 HEAP_MAX_SIZE = 1024 * 1024 * 20 ;1024	; = 1GB address space.
 
 
@@ -179,6 +182,9 @@ start:
 
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [Zbuffer_ptr],eax
+    shr     ebx,2
+    invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+    mov     [shd_buffer_ptr],eax
 
     mov   [bmi.biSize],sizeof.BITMAPINFOHEADER
     movzx eax,[xres_var]
@@ -288,7 +294,7 @@ start:
 ;    rep    stosd
 
 
-
+    call   normalize_plane_equation
 
     call   Binit_derives
 
@@ -308,6 +314,11 @@ start:
 
     call   prepare_object
     call   normalize_all_light_vectors
+  ;  call   calc_p_light_coords
+  ;  mov    ebx,shadow_matrix
+  ;  mov    esi,point_light_coords
+  ;  call   calc_shadow        ; calculate 4x4 shadow matrix
+
     call   init_envmap2
     call   do_color_buffer
     mov    edi,bump_map
@@ -767,6 +778,7 @@ end if
     jne   @f
     call  make_random_lights
     call  normalize_all_light_vectors
+ ;   call  calc_p_light_coords
     call  do_color_buffer
     call  init_envmap2
     jmp   .end
@@ -927,8 +939,12 @@ end if
     jmp   .end
   .active_obj_end:
 
-
-
+    cmp   [menu_button_number],16  ; random point light position
+    jne   @f			   ; and plane equation
+    call   random_point_light_position
+    call   normalize_plane_equation
+    jmp   .end
+  @@:
 
 
   .end:
@@ -1112,7 +1128,9 @@ proc g_draw ;uses ebx esi edi
 local .temp dw ?, .rot_flag dw ?
 ;local .first_p_index dd ?, .second_p_index dd ?, .third_p_index dd ?
 ;local .zz1 dw ?, .zz2 dw ?, .zz3 dw ? ;-> don't change order
-local .zz1f dd ?, .zz2f dd ?, .zz3f dd ?
+local .zz1f dd ?, .zz2f dd ?,.zz3f dd ?
+local .xx1f dd ?,.xx2f dd ?,.xx3f dd ?
+local .yy1f dd ?,.yy2f dd ?,.yy3f dd ?
 local .xx1 dw ?, .xx2 dw ?, .xx3 dw ?
 local .yy1 dw ?, .yy2 dw ?, .yy3 dw ?
 local .xy1 dd ?, .xy2 dd ?, .xy3 dd ?
@@ -1123,6 +1141,12 @@ local .sinx dd ?, .cosx dd ?
 local .siny dd ?, .cosy dd ?
 local .sinz dd ?, .cosz dd ?
 local .matrix rb 36
+local .shadow_matrix rb 64
+local .dot_pr_light   dd ?
+;local .p_light_vec rd 4
+local .shd_vertices rd	12
+;local .shd_counter dd ?
+; local .temp_vect dqword ?
     pushad
     cmp   [blur_flag],1
     jne   @f
@@ -1211,14 +1235,187 @@ if 1
    pop	  ebp
 
 end if
+    cmp    [draw_flag],14
+    jne    .no_shadow
+  ;  int3
+    ;  draw background image
+	pushad
+	push	word 5500
+	push	word 5500
+	push	word 5500
+	push	dword 1 * 65536 + 511
+	push	dword 511 * 65536 + 1
+	push	dword 1 * 65536 + 1
+
+	mov    eax, 1 * 65536 + 1
+	mov    bx, [xres_var]
+	shl    ebx,16
+	mov    bx, 1
+	mov    ecx, 1 * 65536
+	mov    cx,[yres_var]
+
+	mov	edi,[screen_ptr]   ; screen buffer
+	mov	esi,texmap
+	mov	edx,[Zbuffer_ptr]
+	call	tex_triangle_z
 
 
-    ; scale and set in center of window
-    ; add  to cur rotated segment solid offset
+	push	word 5500
+	push	word 5500
+	push	word 5500
+	push	dword 1 * 65536 + 511
+	push	dword 511 * 65536 + 511
+	push	dword 511*65536 + 1
+
+	mov    ax,[xres_var]
+	shl    eax,16
+	mov    ax,1
+	mov    bx, [xres_var]
+	shl    ebx,16
+	mov    bx, [yres_var]
+	mov    ecx, 1 * 65536
+	mov    cx,[yres_var]
+
+	mov	edi,[screen_ptr]   ; screen buffer
+	mov	esi,texmap
+	mov	edx,[Zbuffer_ptr]
+	call	tex_triangle_z
+	popad
+
+
+	;make background in shd buff
+	movzx eax,[xres_var]
+	movzx ecx,[yres_var]
+	mul   ecx
+	mov   ecx,eax
+	shr   ecx,2
+	xor   eax,eax
+	mov   edi,[shd_buffer_ptr]
+	cld
+	rep   stosd
+
+
+	movzx ecx,[triangles_count_var]
+	mov   esi,[triangles_ptr]
+   .again_shd_tri:
+ ;  int3
+	push   esi
+	push   ecx
+	mov    [shd_counter],0
+      .next_shd_vert:
+	mov	eax,[shd_counter]
+	movzx	edx,word[eax*2+esi]
+	imul	edx,[i12]
+	add	edx,[points_rotated_ptr]  ; [edx] - cur vertex
+	movups	xmm0,[edx]
+	andps	xmm0,[zero_hgst_dd]
+	subps	xmm0,[point_light_coords]
+	movaps	xmm1,xmm0
+	mulps	xmm1,xmm1
+	haddps	xmm1,xmm1
+	haddps	xmm1,xmm1
+    ;	 shufps  xmm1,xmm1,0
+	andps	xmm1,[zero_hgst_dd]
+	rsqrtps xmm1,xmm1
+	mulps	xmm0,xmm1    ; xmm0 - normalized light vector
+	andps	xmm0,[zero_hgst_dd]
+	movups	[p_light_vec],xmm0  ;+eax
+
+	pushad
+	lea    ebx,[.shadow_matrix]
+	lea    esi,[p_light_vec]   ; +eax
+	call   calc_shadow	  ; calculate 4x4 shadow matrix
+	popad
+	pushad
+    ;	 push	ebp
+	mov    esi,edx
+	mov    ecx,1
+	mov    eax,[shd_counter]
+	shl    eax,4
+	lea    ebx,[.shadow_matrix]
+	lea    edi,[.shd_vertices]
+	add    edi,eax
+	call   mul_matrix4x4
+     ;	 pop	ebp
+	popad
+	add    [shd_counter],1
+	cmp    [shd_counter],3
+	jnz    .next_shd_vert
 
 
 
- ;   movss    xmm2,[scale]
+      ;  int3
+	lea	 ebx,[.shd_vertices]
+	movups	 xmm0,[ebx]
+	movdqu	 xmm3,[xxadd]
+	movups	 xmm1,[ebx+16]
+	movups	 xmm2,[ebx+32]
+
+	cvtps2dq xmm0,xmm0
+	cvtps2dq xmm1,xmm1
+	cvtps2dq xmm2,xmm2
+	paddd	 xmm0,xmm3
+	paddd	 xmm1,xmm3
+	paddd	 xmm2,xmm3
+
+	packssdw xmm0,xmm0
+	packssdw xmm1,xmm1
+	packssdw xmm2,xmm2
+	movd	 eax,xmm0
+	movd	 ebx,xmm1
+	movd	 ecx,xmm2
+	ror	 eax,16
+	ror	 ebx,16
+	ror	 ecx,16
+	mov	 edx,0xffafafaf
+	mov	 edi,[screen_ptr]
+	mov	 esi,[shd_buffer_ptr]
+    ; int3
+	pushad
+    ;	 push	 ebp
+	call	triangle_shd
+   if 0
+	pushad
+	push	word 500
+	push	word 500
+	push	word 500
+	push	dword 1 * 65536 + 1
+	push	dword 1 * 65536 + 1
+	push	dword 1 * 65536 + 1
+
+	mov	edi,[screen_ptr]   ; screen buffer
+	mov	esi,texmap
+	mov	edx,[Zbuffer_ptr]
+	call	tex_triangle_z
+	popad
+    end if
+    if 0
+	push  word 500
+	push  dword 10 shl 16 + 10
+	push  word 10
+	push  word 500
+	push  dword 10 shl 16 + 10
+	push  word 10
+	push  word 500
+	push  dword 10 shl 16 + 10
+	push  word 10
+	mov   esi,[Zbuffer_ptr]
+	mov   edi,[screen_ptr]
+	call  gouraud_triangle_z
+     end if
+
+      ;  pop	 ebp
+	popad
+	pop	ecx
+	pop	esi
+	add	esi,6
+	dec	ecx
+	jnz    .again_shd_tri
+
+
+.no_shadow:
+    ; set in center of window
+  ;   movss    xmm2,[scale]
  ;   shufps   xmm2,xmm2,0
     movdqu   xmm3,[xxadd]
     cvtdq2ps xmm3,xmm3
@@ -1235,28 +1432,7 @@ end if
     sub      ecx,1
     jnz      @b
 
-if 0
-    mov   ebx,BSTEPS*BSTEPS*12
-    movzx eax,[current_seg]
-    mul   ebx
-    mov   esi,eax
-    add   esi,[points_rotated_ptr]
-    mov   ecx,BSTEPS*BSTEPS
 
-    movups   xmm0,[current_seg_add] ; x,y,z
-    cvtdq2ps xmm0,xmm0
-
-  @@:
-    movups   xmm1,[esi]
-    addps    xmm1,xmm0
-
-    movlps   [esi],xmm1
-    movhlps  xmm1,xmm1
-    movss    [esi+8],xmm1
-    add      esi,12
-    sub      ecx,1
-    jnz      @b
-end if
 
  .draw:
     mov   esi,[triangles_ptr]		 ; draw triangles
@@ -1272,12 +1448,14 @@ end if
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
+    fst   [.xx1f]
     fistp [.xx1]
     movzx eax,[.xx1]
     shl   eax,16
     fld   dword[edx+4]
 ;    fmul  [scale]
 ;    fiadd [yyadd]
+    fst   [.yy1f]
     fistp [.yy1]
     mov   ax,[.yy1]
     fld   dword[edx+8]
@@ -1294,12 +1472,14 @@ end if
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
+    fst   [.xx2f]
     fistp [.xx2]
     movzx ebx,[.xx2]
     shl   ebx,16
     fld   dword[edx+4]
 ;    fmul  [scale]
 ;    fiadd [yyadd]
+    fst   [.yy2f]
     fistp [.yy2]
     mov   bx,[.yy2]
     fld   dword[edx+8]
@@ -1316,12 +1496,14 @@ end if
     fld   dword[edx]
 ;    fmul  [scale]
 ;    fiadd word[xxadd]
+    fst   [.xx3f]
     fistp [.xx3]
     movzx ecx,[.xx3]
     shl   ecx,16
     fld   dword[edx+4]
 ;    fmul  [scale]
 ;    fiadd [yyadd]
+    fst   [.yy3f]
     fistp [.yy3]
     mov   cx,[.yy3]
     fld   dword[edx+8]
@@ -1366,7 +1548,8 @@ end if
     je	  .tex_line
     cmp   [draw_flag],13
     je	  .flat_line
-
+    cmp   [draw_flag],14
+    je	  .point_light
 
      .grd_draw: 	       ;****Gouraud shading****
 	fninit
@@ -1478,6 +1661,89 @@ end if
     mov   edi,[screen_ptr]
     call  gouraud_triangle_z
     jmp   .end_draw
+
+  .point_light:
+
+    movups   xmm5,[point_light_coords]
+    xor      eax,eax
+  .next_vertex:
+    movaps   xmm1,xmm5
+    mov      ebx,[first_p_index+2*eax]
+
+    mov      edx,ebx
+    add      ebx,[points_rotated_ptr]
+    movups   xmm2,[ebx]
+    andps    xmm2,[zero_hgst_dd]
+    subps    xmm1,xmm2
+    sub      esp,16
+    movups   [esp],xmm1
+    mov      edi,esp
+    call     normalize_vector  ; uses xmm6,xmm7
+    movups   xmm1,[edi]
+    add      esp,16
+    add      edx,[points_normals_rotated_ptr]
+    movups   xmm3,[edx]
+    andps    xmm3,[zero_hgst_dd]
+    mulps    xmm3,xmm1
+    haddps   xmm3,xmm3	   ; sse3 required
+    haddps   xmm3,xmm3	   ; xmm3 - dot product
+    xorps    xmm4,xmm4
+    maxps    xmm3,xmm4
+    shufps   xmm3,xmm3,11000000b
+    movaps   xmm4,xmm3
+    mov      ecx,5
+  @@:
+    mulps    xmm4,xmm4
+    loop     @b
+
+;    imul     eax,[i38]     ; 38 - one light parameter size
+    movq      xmm0,[p_light_max]    ;+eax
+    pxor      xmm1,xmm1
+    punpcklwd xmm0,xmm1
+    cvtdq2ps  xmm2,xmm0
+    mulps     xmm4,xmm2     ; xmm4 reflection(emmisive?) component of light
+
+    movq      xmm0,[p_light_o] ;+ eax
+    punpcklwd xmm0,xmm1
+    cvtdq2ps  xmm2,xmm0
+    addps     xmm4,xmm2
+
+    movq      xmm0,[p_light_min] ; + eax
+    punpcklwd xmm0,xmm1
+    cvtdq2ps  xmm2,xmm0
+
+    mulps     xmm2,xmm3
+    addps     xmm4,xmm2
+    minps     xmm4,[mask_255f]
+
+    cvtps2dq  xmm4,xmm4
+    packssdw  xmm4,xmm4
+
+    movd      edx,xmm4
+    push      word[zz1+eax]
+    push      edx
+    psrldq    xmm4,4
+    movd      edx,xmm4
+    push      dx
+
+    add       eax,2
+    cmp       eax,6
+    jnz       .next_vertex
+
+    mov     eax,[.xy3]
+    mov     ebx,[.xy2]
+    mov     ecx,[.xy1]
+
+    mov   esi,[Zbuffer_ptr]
+    mov   edi,[screen_ptr]
+    call  gouraud_triangle_z
+
+
+    jmp   .end_draw
+
+
+
+
 
   .draw_dots:
 	mov	edi,[screen_ptr]
@@ -2491,6 +2757,7 @@ read_hrt:
 	fild   word[esi]
 	fstp   dword[edi]
 	fild   word[esi+2]
+ ;	 fchs
 	fstp   dword[edi+4]
 	fild   word[esi+4]
 	fstp   dword[edi+8]
@@ -2517,6 +2784,18 @@ alloc_mem_for_tp:
      int3
    @@:
      mov     [points_r_ptr],eax
+
+     movzx   eax,[points_count_var]
+     imul    eax,[i12]
+     add     eax,20
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     int3
+   @@:
+     mov     [shadow_vertices_ptr],eax
+
+
 
      movzx   eax,[triangles_count_var]
      imul    eax,[i6]
@@ -2583,6 +2862,18 @@ free_mem_for_tp:
    jnz	   @f
 ;   int3
  @@:
+
+ ;    movzx   edx,[points_count_var]
+ ;    imul    edx,[i12]
+ ;    add     edx,20
+     mov     ebx,[shadow_vertices_ptr]
+     invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+     or  eax,eax
+     jnz @f
+  ;   int3
+   @@:
+
+
 
    mov	   ebx,[triangles_ptr]
    invoke  VirtualFree, ebx , 0,  MEM_RELEASE
@@ -3021,6 +3312,42 @@ draw_menu:
     invoke StretchDIBits,[hdc],eax,0,MXRES,MYRES,0,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
 ret
 
+random_point_light_position:
+if 1
+  rdtsc
+  mov	   [rand_seed],ax
+  xor	   ebx,ebx
+ @@:
+  push	   ebx
+  mov	   ecx, -1000
+  mov	   edx, 1000
+  call	   random
+  cvtsi2ss xmm0,eax
+  pop	   ebx
+  movss    [point_light_coords+ebx],xmm0
+  add	   ebx,4
+  cmp	   ebx,8
+  jnz	   @b
+end if
+if 1
+  xor	   ebx,ebx
+  mov	   eax,255
+  cvtsi2ss xmm1,[i255d]  ;eax
+ @@:
+  push	   ebx
+  mov	   ecx, 0
+  mov	   edx, 255
+  call	   random
+  cvtsi2ss xmm0,eax
+  divss    xmm0,xmm1
+  pop	   ebx
+  movss    [plane_equation+ebx],xmm0
+  add	   ebx,4
+  cmp	   ebx,8
+  jnz	   @b
+end if
+ret
+
 
 
 include 'grd_cat.inc'
@@ -3040,6 +3367,7 @@ include 'grd_tex.inc'
 include 'grd_line.inc'
 include 'tex_line.inc'
 include 'line.inc'
+include  'shd3.inc'
 
 include 'b_curve.inc'
 ;include 'Bline.inc'
@@ -3083,7 +3411,7 @@ section '.data' data readable writeable
 	.txl   TCHAR	 'Textured Line - Env. Mapping        '
 	.tx12  TCHAR	 'Textured Line                       '
 	.line  TCHAR	 'Simple line without z coord. interp.'
-
+	.shad  TCHAR	 'Shadow + spot light                 '
   ;  menu_text	db	  '@ABCDEFGHIJKLMNO',0
   ;  mt2	db	  'PQRSTUVWXYZ[/]^_',0
   ;  mt3	db	  'menu programu win3ds! 0123',0
@@ -3120,18 +3448,25 @@ section '.data' data readable writeable
     i2		dd  2
     i5		dd  5
     i6		dd  6
+    i9		dd  9
     i12 	dd  12
     i24 	dd  24
     i36 	dd  36
+    i38 	dd  38
     i180	dw  180
     i256	dw  256
     i255d	dd  255
+    f1		dd  1.0
     env_const	dd  1.05
     dot_max	dd  1.0
     dot_min	dd  0.0
     correct_tex dw  255
     displac_div dd  5800 ;* 3 ; displacement divisior
-
+    plane_equation:
+     .A dd 0.5
+     .B dd 0.5
+     .C dd 1.0
+     .D dd 0.0
 
     scale	dd 200.0
     scale_plus	dd 1.2
@@ -3140,7 +3475,8 @@ section '.data' data readable writeable
     xxadd:
 		dd   ?	;XRES/2
     yyadd	dd   ?	;YRES/2
-    zzadd	dd 1000
+    zzadd	dd 0
+		dd 0
     seg_rot_flag_button_down db 0
     tex_button_pres	     db 0
     tp_mem_alloc	     db 0
@@ -3161,26 +3497,53 @@ section '.data' data readable writeable
 	       dd 0
 	       dd 0
     all_lights_size dw lightsend-lights
+if 0
+;   color of point light is color of first directional light
+  point_light:
+  ;  .vec	 dd -0.5, 0.4, -1.0
+    p_light_max:
+		dw 210,220,255,0
+    p_light_o:
+		dw 30,15,8,0
+    p_light_min:
+		dw 137,88,120,0
+end if
+    align 16
+    point_light_coords:
+	      dd -500.0
+	      dd -500.0
+	      dd -900.0
+	      dd 0.0
+
+
+
 
   lights:
-    light_vect	dd   0.0,0.0,-1.0
-    light_c_o:			   ;   +12
-       dw   1,1,1,0
-    light_c_min:		   ;   +20
-       dw   1,1,1,0
-    light_c_max:		   ;   +28
-       dw   255,255,5,0
+
+    light_vect	    dd	 0.0,0.0,-1.0
+    light_c_o:			     ; +12
+    p_light_o:
+		    dw	 51,71,11,0
+    light_c_min:		     ; +20
+    p_light_min:
+		    dw	 15,99,17,0
+    light_c_max:
+    p_light_max:
+		    dw	 255,255,5,0 ; +28
     shiness:
-       dw   5			   ;   +36
+		    dw	 5	     ; +36
     LIGHT_SIZE = ($-lights)
-       dd   -0.5,-0.5,-1.0
-			 ;   +12
-       dw   1,255,1,0
-			 ;   +20
-       dw   1,1,1,0
-			 ;   +28
-       dw   255,255,255,0
-       dw   5		 ;   +36
+
+	dd   -0.5,-0.5,-1.0
+				    ;	+12
+	dw   1,255,1,0
+				    ;	+20
+	dw   1,1,1,0
+				    ;	+28
+	dw   255,255,255,0
+	dw   5			    ;	+36
+
+
 
        dd   0.5,0.5,-1.0
 				   ;   +12
@@ -3222,10 +3585,16 @@ align 16
        dd 5.0
        dd 6.0
        dd 7.0
+mask_255f:
+       dd 255.0, 255.0, 255.0, 255.0
 align 16
 mask_line:
 	   dq 0xffffffff00ffffff
 	   dq 0xffffffffffffffff
+zero_hgst_dd:
+	   dd 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000
+one_hgst_dd:
+	   dd 0.0, 0.0, 0.0, 1.0
 
 filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
 		   'asc objects (*.asc)',0,'*.asc',0,\
@@ -3435,8 +3804,8 @@ menu_data:
 	       dw 85		   ; x2
 	       dw 140
 	       db 'dr. model ',0
-	       db 14
-     draw_flag db 1
+	       db 15
+     draw_flag db 14
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -3559,7 +3928,21 @@ menu_data:
 	       dw VK_F2
 	       dw 0
 
+if 1
+	       dw 0		   ; mark if button chosen
+	       dw 130		   ; x1
+	       dw 62		   ; y1
+	       dw 212		   ; x2
+	       dw 80		   ; y2
+	       db 'rand. shd.',0   ; label
+	       db 255		   ; max flag  + 1 , if = 255, no flag
+    xchg_flag  db 0		   ; flag
+	       dd -1		   ; offset to flags description
+	       dw 16		   ; button number
+	       dw 0x55		   ; key 1
+	       dw 0		   ; key 2 if '0' - none
 
+end if
 	       dw -1  ; <- end flag
 
 end if
@@ -3594,7 +3977,15 @@ tex_f:
 run_st_f:
     db	'stop',0
     db	'run ',0
-
+ ;   surface_equation:
+ ;   .A  dd 0.0
+ ;   .B  dd 0.0
+ ;   .C  dd 1.0
+ ;   .D  dd 5500.0
+ ;   light:
+ ;   .lx dd -200
+ ;   .ly dd -200
+ ;   .lz dd -200
     msg     MSG
     rect    RECT
     ofn     OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
@@ -3616,12 +4007,19 @@ run_st_f:
     lbuffer_ptr     dd ?
     points_r_ptr    dd ?
     triangles_ptr   dd ?
+    shd_buffer_ptr  dd ?
     triangles_normals_ptr      dd ?
     points_normals_ptr	       dd ?
     points_normals_rotated_ptr dd ?
     points_rotated_ptr	       dd ?
     tex_points_ptr	       dd ?  ; bump_map  and texture coords
 				    ; each point word x, word y
+    shadow_vertices_ptr        dd ?
+    p_light_vec:
+	      rd 12
+    shd_counter dd ?
+ ;   point_light_coords:
+ ;	       rd 4
     segments_add:
 	      rd BSEGMENTS*3
     segments_rotary:
@@ -3638,6 +4036,8 @@ run_st_f:
     center_scale:
 	      rd 4
     max_scale dd ?
+;    temp_vect:
+;	       rd 4
     tex_mov_begin_x:
 		     dw ? ;  \ dont change order
     tex_mov_begin_y  dw ? ;  /

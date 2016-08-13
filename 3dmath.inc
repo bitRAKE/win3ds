@@ -59,6 +59,7 @@ ret
 ;---------------------------- edi - pointer to vector -----
 ;----------------------- out : none
 normalize_vector:
+if Ext < SSE3
 	fninit
 	fld	dword [edi+vec_x]
 	fmul	st, st
@@ -88,6 +89,23 @@ normalize_vector:
 	fstp  dword [edi+vec_y]
 	fdivr dword [edi+vec_z]
 	fstp  dword [edi+vec_z]
+else
+  movss   xmm0,[edi+8]
+  movlhps xmm0,xmm0
+  movlps  xmm0,[edi]
+  movaps  xmm1,xmm0
+  mulps   xmm0,xmm0
+  haddps  xmm0,xmm0
+  haddps  xmm0,xmm0
+  shufps  xmm0,xmm0,0
+  rsqrtps xmm0,xmm0
+  mulps   xmm1,xmm0
+  movlps  [edi],xmm1
+  movhlps xmm1,xmm1
+  movss   [edi+8],xmm1
+
+end if
+
 ret
 ;------------------in: -------------------------
 ;------------------ esi - pointer to 1st vector
@@ -95,6 +113,7 @@ ret
 ;------------------out: ------------------------
 ;------------------ st0 - dot-product
 dot_product:
+   if	Ext < SSE3
 	fninit
 	fld	dword [esi+vec_x]
 	fmul	dword [edi+vec_x]
@@ -104,6 +123,18 @@ dot_product:
 	fmul	dword [edi+vec_z]
 	faddp
 	faddp
+   else
+	fninit
+	movss	xmm0,[esi+8]
+	movlhps xmm0,xmm0
+	movlps	xmm0,[esi]
+	movups	xmm1,[edi]
+	mulps	xmm0,xmm1
+	haddps	xmm0,xmm0
+	haddps	xmm0,xmm0
+	movss	[esp-4],xmm0
+	fld	dword[esp-4]
+   end if
 ret
 
 
@@ -287,6 +318,61 @@ else
 ;    mov      [edi],dword -1
 end if
 ret
+
+
+
+
+
+
+
+mul_matrix4x4:
+;  in:  esi - ptr to points
+;       edi - ptr to multiplied points
+;       ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
+;       ecx - number of points (vertices)
+;align 32
+    movups   xmm4,[ebx]
+    movups   xmm5,[ebx+16]
+    movups   xmm6,[ebx+32]
+    movups   xmm7,[ebx+48]
+;align 32
+  .aagain1:
+    movss    xmm0,dword[esi]
+    shufps   xmm0,xmm0,0
+    mulps    xmm0,xmm4
+
+    movss    xmm1,dword[esi+4]
+    shufps   xmm1,xmm1,0
+    mulps    xmm1,xmm5
+
+    movss    xmm2,dword[esi+8]
+    shufps   xmm2,xmm2,0
+    mulps    xmm2,xmm6
+
+    addps    xmm0,xmm1
+    addps    xmm0,xmm2
+    addps    xmm0,xmm7
+
+    movlps   [edi],xmm0
+    movhlps  xmm0,xmm0
+    movss    [edi+8],xmm0
+
+    add      esi,12
+    add      edi,12
+    dec      ecx
+    jne      .aagain1
+
+
+
+
+ret
+
+
+
+
+
+
+
 
 ;----------------------------------------------
 ;  esi - pointer to 3x3 matrix

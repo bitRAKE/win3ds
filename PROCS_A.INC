@@ -1,3 +1,118 @@
+normalize_plane_equation:
+ movups xmm0,[plane_equation]	 ;normalize
+ movaps xmm1,xmm0
+; andps  xmm0,[zero_hgst_dd]
+ mulps	xmm0,xmm0
+ haddps xmm0,xmm0
+ haddps xmm0,xmm0
+; shufps xmm0,xmm0,00000000b
+ rsqrtps xmm0,xmm0
+ mulps	xmm1,xmm0     ; xmm1 - normalized plane equat.
+ movups [plane_equation],xmm1
+ret
+
+calc_shadow:  ; calc shadow 4X4 matrix
+ ; in esi -> light vector - ptr to 3 dwords float
+ ;    ebx -> ptr to 4x4 shadow matrix 16 dwords, 64 bytes
+ movups xmm1,[plane_equation]
+ movups xmm0,[esi]
+ andps	xmm0,[zero_hgst_dd]
+ orps	xmm0,[one_hgst_dd]
+ movaps xmm2,xmm0  ; xmm2 light vector
+ mulps	xmm0,xmm1
+ haddps xmm0,xmm0
+ haddps xmm0,xmm0
+ movaps xmm4,xmm0  ; xmm4 - dot product
+
+ ; do 4x4 shadow matrix
+if 1
+ movss	xmm3,[plane_equation]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx],xmm3
+ addss	xmm3,xmm4
+ movss	[ebx],xmm3
+
+ movss	xmm3,[plane_equation+4]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx+16],xmm3
+ shufps xmm3,xmm3,11100001b
+ addss	xmm3,xmm4
+ movss	[ebx+20],xmm3
+
+ movss	xmm3,[plane_equation+8]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx+32],xmm3
+ shufps xmm3,xmm3,11000110b
+ addss	xmm3,xmm4
+ movss	[ebx+40],xmm3
+
+ movss	xmm3,[plane_equation+12]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx+48],xmm3
+ shufps xmm3,xmm3,00100111b
+ addss	xmm3,xmm4
+ movss	[ebx+60],xmm3	   ; finaly matrix done
+end if
+if 0
+ movss	xmm3,[esi]  ;plane_equation]
+; andps  xmm3,[zero_hgst_dd]
+; orps	 xmm3,[one_hgst_dd]
+ movups  xmm2,[plane_equation]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx],xmm3
+ addss	xmm3,xmm4
+ movss	[ebx],xmm3
+
+ movss	xmm3,[esi+4] ;[plane_equation+4]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx+16],xmm3
+ shufps xmm3,xmm3,11100001b
+ addss	xmm3,xmm4
+ movss	[ebx+20],xmm3
+
+ movss	xmm3,[esi+8] ;[plane_equation+8]
+ shufps xmm3,xmm3,0
+ mulps	xmm3,xmm2
+ movups [ebx+32],xmm3
+ shufps xmm3,xmm3,11000110b
+ addss	xmm3,xmm4
+ movss	[ebx+40],xmm3
+
+ ;movss  xmm3,[f1]  ;;ation+12]
+ ;shufps xmm3,xmm3,0
+ ;mulps  xmm3,xmm2
+ movups [ebx+48],xmm2
+ shufps xmm2,xmm2,00100111b
+ addss	xmm2,xmm4
+ movss	[ebx+60],xmm2	   ; finaly matrix done
+end if
+
+
+ret
+if 0
+calc_p_light_coords:
+; in   - none
+; out  - xmm1 -> light position
+; uses - edx, xmm0, xmm1, xmm3
+    movups   xmm0,[point_light]   ;	calculate light coords.
+    movzx    edx,[xres_var]
+    cvtsi2ss xmm1,edx
+    shufps   xmm1,xmm1,11000000b
+    mulps    xmm1,xmm0
+
+    movdqu   xmm3,[xxadd]
+    cvtdq2ps xmm3,xmm3
+    subps    xmm1,xmm3
+  ;  addps    xmm1,xmm1      ; xmm1 - first point light position
+    movups   [point_light_coords],xmm1
+ret
+end if
 xy_in_rect:
  ; in:
  ; eax - current y shl 16 + x
@@ -276,7 +391,7 @@ triangulize_all_faces:
 
    movzx    eax,[points_count_var]
    mov	    .last_vertex,eax
-   mov	    .edges_counter,0
+   mov	    .edges_counter,1
    xor	    ecx,ecx
    mov	    .counter_new_tri,0
 
@@ -289,8 +404,8 @@ triangulize_all_faces:
    mov	    .current_edge,ebx  ; two indexes of edge
    mov	    edx,ebx  ; edx -> contains cur edge indexes
    mov	    ecx,.edges_counter	     ; check cur edge in edge list
-   or	    ecx,ecx
-   jz	    .no_edge_check
+;   or	     ecx,ecx
+;   jz	     .no_edge_check
  @@:
    mov	    ebx,ecx
    imul     ebx,[i6]
@@ -788,6 +903,13 @@ normalize_object1:  ; procedure don't save registers !!
        jne    .find_again_min_max
 
        movss  [max_scale],xmm7
+    ;	fninit
+    ;	fld    [max_scale]
+    ;	fchs
+    ;	fstp   [max_scale]
+
+
+    ;	movss  xmm7,[max_scale]
        mov    edi,[.points_r]
        mov    ecx,[.points_count]
        rcpss  xmm7,xmm7
