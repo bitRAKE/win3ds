@@ -27,6 +27,142 @@ make_vector_r:
 	fstp	dword[ebx+vec_z]
 
 ret
+
+reverse_mx_3x3:
+; esi - source matrix
+; edi - desired reversed matrix
+
+  push	ebp
+  mov	ebp,esp
+  sub	esp,4
+  .det	equ  ebp-4
+
+  fninit
+  fld  dword[esi]
+  fmul dword[esi+16]
+  fmul dword[esi+32]
+  fld  dword[esi+12]
+  fmul dword[esi+28]
+  fmul dword[esi+8]
+  faddp
+  fld  dword[esi+24]
+  fmul dword[esi+4]
+  fmul dword[esi+20]
+  faddp
+  fld  dword[esi]
+  fmul dword[esi+28]
+  fmul dword[esi+20]
+  fchs
+  faddp
+  fld  dword[esi+24]
+  fmul dword[esi+16]
+  fmul dword[esi+8]
+  fchs
+  faddp
+  fld  dword[esi+12]
+  fmul dword[esi+4]
+  fmul dword[esi+32]
+  fchs
+  faddp
+  fstp dword[.det]
+  cmp  dword[.det],0
+  jne  @f
+  int3
+ @@:
+ ; fld1
+ ; fdiv dword[.det]
+ ; fstp dword[.det]
+
+  fld  dword[esi+16]
+  fmul dword[esi+32]
+  fld  dword[esi+20]
+  fmul dword[esi+28]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi]
+
+  fld  dword[esi+8]
+  fmul dword[esi+28]
+  fld  dword[esi+4]
+  fmul dword[esi+32]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+4]
+
+  fld  dword[esi+4]
+  fmul dword[esi+20]
+  fld  dword[esi+8]
+  fmul dword[esi+16]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+8]
+
+  fld  dword[esi+20]
+  fmul dword[esi+24]
+  fld  dword[esi+12]
+  fmul dword[esi+32]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+12]
+
+  fld  dword[esi]
+  fmul dword[esi+32]
+  fld  dword[esi+8]
+  fmul dword[esi+24]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+16]
+
+  fld  dword[esi+8]
+  fmul dword[esi+12]
+  fld  dword[esi]
+  fmul dword[esi+20]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+20]
+
+  fld  dword[esi+12]
+  fmul dword[esi+28]
+  fld  dword[esi+16]
+  fmul dword[esi+24]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+24]
+
+  fld  dword[esi+4]
+  fmul dword[esi+24]
+  fld  dword[esi]
+  fmul dword[esi+28]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+28]
+
+  fld  dword[esi]
+  fmul dword[esi+16]
+  fld  dword[esi+4]
+  fmul dword[esi+12]
+  fchs
+  faddp
+  fdiv dword[.det]
+  fstp dword[edi+32]
+
+
+  mov  esp,ebp
+  pop  ebp
+ret
+
+
+
+
+
 ;---------------------- in: -------------------------------
 ;--------------------------- esi - pointer to 1st vector --
 ;--------------------------- edi - pointer to 2nd vector --

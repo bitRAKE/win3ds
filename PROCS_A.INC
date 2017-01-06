@@ -11,6 +11,8 @@ normalize_plane_equation:
  movups [plane_equation],xmm1
 ret
 
+
+
 calc_shadow:  ; calc shadow 4X4 matrix
  ; in esi -> light vector - ptr to 3 dwords float
  ;    ebx -> ptr to 4x4 shadow matrix 16 dwords, 64 bytes
@@ -121,17 +123,7 @@ xy_in_rect:
  ;out:
  ; ebx = 0 no, ebx = 1 yes
 
-;  cmp	cx,dx	  ; x1 should be lower than x2
-;  jg	@f
-;  xchg cx,dx
-; @@:
-;  ror	ecx,16
-;  ror	edx,16
-;  cmp	cx,dx
-;  jg	@f
-;  xchg cx,dx
-; @@:
-;  ror	eax,16
+
   cmp  ax,cx
   jl   .end_no
   cmp  ax,dx
@@ -306,7 +298,315 @@ apply_displacement_from_tex:
 
 ret
 
+if 0
+;triangulize_faces_from_tri_area:
 triangulize_all_faces:
+; make from triangle in triangulize area 4 triangles
+   .new_triangles_ptr  equ dword[ebp-4]
+   .new_vertices_ptr   equ dword[ebp-8]
+;   .tri_list_counter	equ dword[ebp-12]
+   .vert_list_counter  equ dword[ebp-16]
+   .index_mid_vert1    equ word[ebp-20]  ; middle edge vertex indexes
+   .index_mid_vert2    equ word[ebp-24]
+   .index_mid_vert3    equ word[ebp-28]
+   .cur_edges_count    equ dword[ebp-32]
+   .last_vertex        equ dword[ebp-36]
+   .counter_new_tri    equ dword[ebp-40]
+   .edges_list_ptr     equ dword[ebp-44]
+   .edge123	       equ dword[ebp-48]
+   .mx		       equ ebp-84
+
+   push  ebp
+   mov	 ebp,esp
+   sub	 esp,128
+
+   cmp	 [points_count_var],16000
+   jg	 .end
+   cmp	 [triangles_count_var],16000
+   jg	 .end
+
+   ; mem area pointed by [points_r_ptr]
+   ; must have correct size
+
+
+   movzx   eax,[points_count_var]
+   mul	   [i36]
+   add	   eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   .new_vertices_ptr,eax
+
+
+   mov	  esi,[points_r_ptr]  ; copy vertices to new location
+   mov	  edi,eax
+   cld
+   movzx  ecx,[points_count_var]
+   lea	  ecx,[ecx*3]
+   rep	  movsd
+
+   mov	   ebx,[points_r_ptr]
+   invoke  VirtualFree, ebx , 0, MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+
+
+
+   movzx   eax,[triangles_count_var]
+   mul	   [i24]
+   push    eax
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   .new_triangles_ptr,eax
+
+   pop	    eax
+   invoke   VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	    eax,eax
+   jnz	    @f
+   int3
+  @@:
+   mov	    .edges_list_ptr,eax
+
+
+
+
+
+
+
+
+   movzx     eax,[points_count_var]
+   mov	     .vert_list_counter,eax
+   mov	     .tri_list_counter,0
+   mov	     .cur_edges_count,0
+ ;  movzx    ecx,[triangles_count_var]
+
+   xor	     ecx,ecx
+   mov	     edi,[triangles_ptr]
+ .next_triangle:
+   push      ecx
+   push      edi
+
+   movzx     edx,word[edi]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx,[points_rotated_ptr]
+   movups    xmm0,[edx]
+   movaps    xmm1,xmm0
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   ; tri_area coords -> float dwords
+   pmovmskb  eax,xmm0
+   xor	     al,ah
+   cmp	     al,0
+   jne	     .do_triang
+
+   movzx     edx,word[edi+2]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx,[points_rotated_ptr]
+   movups    xmm0,[edx]
+   movaps    xmm2,xmm0
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   pmovmskb  eax,xmm0
+   xor	     al,ah
+   cmp	     al,0
+   jne	     .do_triang
+
+   movzx     edx,word[edi+4]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx,[points_rotated_ptr]
+   movups    xmm0,[edx]
+   movaps    xmm3,xmm0
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   pmovmskb  eax,xmm0
+   xor	     al,ah
+   cmp	     al,0
+   jne	     .do_triang
+
+   jmp	     .skip_particing
+
+
+  .do_triang:
+   mov	    .edge123,0
+  .next_edge:
+   mov	    esi,.edges_list_ptr
+  ; mov      edx,.cur_edges_count
+   xor	    edx,edx
+   mov	    eax,dword[edi]  ; first edge
+ @@:
+   cmp	    [esi],eax
+   je	    .edge_found
+   ror	    eax,16
+   cmp	    [esi],eax
+   je	    .edge_found
+   add	    esi,6
+   inc	    edx
+   cmp	    edx,.cur_edges_count
+   jng	    @b
+
+  ; calc  mid vertices
+   cmp	    .edge123,0
+   jne	    @f
+   movaps   xmm4,xmm2
+   addps    xmm4,xmm1
+   jmp	    .next
+ @@:
+   cmp	    .edge123,1
+   jne	    @f
+   movaps   xmm4,xmm3
+   addps    xmm4,xmm2
+   jmp	    .next
+ @@:
+   movaps  xmm4,xmm1
+   addps   xmm4,xmm3
+
+ .next:
+   cvtsi2ss xmm5,[i2]
+   shufps   xmm5,xmm5,0
+   divps    xmm4,xmm5
+   mov	    eax,.vert_list_counter
+   imul     eax,[i12]
+   add	    eax,.new_vertices_ptr
+   movups   [eax],xmm4
+   add	    .vert_list_counter,1
+
+
+   ; fill triangles and edges lists
+   mov	    eax,.tri_list_counter
+   imul     eax,[i6]
+   add	    eax,.new_triangles_ptr
+   mov	    edx,.vert_list_counter
+   push     dword[edi]
+   pop	    dword[eax]
+   mov	    word[eax+4],dx
+   inc	   .tri_list_counter
+
+   mov	    ebx,.cur_edges_count
+   imul     ebx,[i6]
+   add	    ebx,.edges_list_ptr
+   push     dword[edi]
+   pop	    dword[ebx]
+   mov	    word[ebx+4],dx
+   inc	    .cur_edges_count
+
+  .edge_found:
+   mov	    eax,.tri_list_counter
+   imul     eax,[i6]
+   add	    eax,.new_triangles_ptr
+   push     dword[edi]
+   pop	    dword[eax]
+   push     word[esi+4]
+   pop	    word[eax+4]
+   inc	   .tri_list_counter
+
+   inc	   .edge123
+   cmp	   .edge123,3
+   jne	   .next_edge
+   jmp	   .end_calc_tri
+
+ .skip_particing:
+   push    dword[edi]
+   mov	   eax,.tri_list_counter
+   imul    eax,[i6]
+   add	   eax,.new_triangles_ptr	      ;vertices_ptr
+   pop	   dword[eax]
+   push    word[edi+4]
+   pop	   word[eax+4]
+   add	   .tri_list_counter,1
+ .end_calc_tri:
+   pop	  edi
+   add	  edi,6
+   pop	  ecx
+   inc	  ecx
+   cmp	  cx,[triangles_count_var]
+   jne	  .next_triangle
+
+
+
+
+   invoke  VirtualFree, [triangles_ptr] , 0, MEM_RELEASE
+   or	   eax,eax
+   jnz	   @f
+   int3 	    ; realloc mem fo triangles
+ @@:
+   mov	    eax,.tri_list_counter
+   imul     eax,[i6]
+   add	    eax,1024
+   invoke   VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	    eax,eax
+   jnz	    @f
+   int3
+  @@:
+   mov	    [triangles_ptr],eax
+
+   mov	   eax,.vert_list_counter
+   mul	   [i24]
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   [points_r_ptr],eax
+
+
+   ; reverse matrix and transform
+   ; to point list and triangles list :D
+       mov   esi,matrix
+       lea   edi,[.mx]
+       call  reverse_mx_3x3
+
+       mov   esi,.new_vertices_ptr
+       mov   edi,[points_r_ptr]
+       lea   ebx,[.mx]
+       mov   ecx,.vert_list_counter
+       call  rotary
+
+
+   mov	 eax,.vert_list_counter
+   mov	 [points_count_var],ax
+
+   mov	 esi,.new_triangles_ptr
+   mov	 edi,[triangles_ptr]
+   mov	 ecx,.tri_list_counter
+   lea	 ecx,[ecx*3]
+   shr	 ecx,1
+   inc	 ecx
+   rep	 movsd
+   mov	 eax,.tri_list_counter
+   mov	 [triangles_count_var],ax
+
+   invoke  VirtualFree ,.new_vertices_ptr ,0 , MEM_RELEASE
+   invoke  VirtualFree ,.new_triangles_ptr ,0 , MEM_RELEASE
+   invoke  VirtualFree ,.edges_list_ptr ,0 , MEM_RELEASE
+   invoke  VirtualFree ,[points_rotated_ptr] ,0 , MEM_RELEASE
+   mov	   eax,.vert_list_counter
+   mul	   [i24]
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	   [points_rotated_ptr],eax
+
+ .end:
+   mov	 esp,ebp
+   pop	 ebp
+ret
+
+end if
+
+if 1
+triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 ; make from each triangle 4 triangles
    .new_triangles_ptr  equ dword[ebp-4]
    .new_vertices_ptr   equ dword[ebp-8]
@@ -318,6 +618,8 @@ triangulize_all_faces:
    .current_edge       equ	[ebp-32]
    .last_vertex        equ dword[ebp-36]
    .counter_new_tri    equ dword[ebp-40]
+   .counter_old_tri    equ dword[ebp-44]
+   .tri_list_counter   equ dword[ebp-48]
 
 
    push  ebp
@@ -343,7 +645,7 @@ triangulize_all_faces:
  @@:
    mov	   .new_vertices_ptr,eax
 
-  mov	 esi,[points_r_ptr]	   ; copy vertexes to new location
+  mov	 esi,[points_rotated_ptr]	 ; copy vertexes to new location
   mov	 edi,eax
   cld
   movzx  ecx,[points_count_var]
@@ -393,19 +695,67 @@ triangulize_all_faces:
    mov	    .last_vertex,eax
    mov	    .edges_counter,1
    xor	    ecx,ecx
+   mov	    .tri_list_counter,0
    mov	    .counter_new_tri,0
+   mov	    .counter_old_tri,0
 
  .next_triangle:
    push     ecx
-   mov	    ebx,.counter_new_tri
-   shr	    ebx,2
+
+   mov	    ebx,.counter_old_tri
    add	    ebx,[triangles_ptr]
+
+
+   movzx     edx,word[ebx]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx, .new_vertices_ptr
+   movups    xmm0,[edx]
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   ; tri_area coords -> float dwords
+   pmovmskb  edx,xmm0
+   xor	     dl,dh
+   cmp	     dl,0xff
+   je	    .do_triang
+
+   movzx     edx,word[ebx+2]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx, .new_vertices_ptr
+   movups    xmm0,[edx]
+;   movaps    xmm2,xmm0
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   pmovmskb  edx,xmm0
+   xor	     dl,dh
+   cmp	     dl,0xff
+   je	    .do_triang
+
+   movzx     edx,word[ebx+4]
+   lea	     edx,[edx*3]
+   shl	     edx,2
+   add	     edx, .new_vertices_ptr
+   movups    xmm0,[edx]
+;   movaps    xmm3,xmm0
+   movlhps   xmm0,xmm0
+   cmpnltps  xmm0,dqword[tri_area_x1]
+   pmovmskb  edx,xmm0
+   xor	     dl,dh
+   cmp	     dl,0xff
+   je	    .do_triang
+
+   jmp	     .skip_particing
+
+
+
+ .do_triang:
+
+
    mov	    ebx,[ebx]
    mov	    .current_edge,ebx  ; two indexes of edge
    mov	    edx,ebx  ; edx -> contains cur edge indexes
    mov	    ecx,.edges_counter	     ; check cur edge in edge list
-;   or	     ecx,ecx
-;   jz	     .no_edge_check
  @@:
    mov	    ebx,ecx
    imul     ebx,[i6]
@@ -433,9 +783,7 @@ triangulize_all_faces:
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
-   cvtsi2ss xmm2,[i2]
-   shufps   xmm2,xmm2,0
-   divps    xmm0,xmm2
+   divps    xmm0,[f2x4]
    addps    xmm0,xmm1
    movups   [eax],xmm0
    mov	    eax,.last_vertex ; last ver index
@@ -454,8 +802,7 @@ triangulize_all_faces:
    mov	    .index_mid_vert1,ax
 
  .calc_2cond_ind:
-   mov	    ebx,.counter_new_tri
-   shr	    ebx,2
+   mov	    ebx,.counter_old_tri
    add	    ebx,[triangles_ptr]
    mov	    ebx,[ebx+2]
    mov	    .current_edge,ebx  ; two indxes of second edge
@@ -489,9 +836,7 @@ triangulize_all_faces:
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
-   cvtsi2ss xmm2,[i2]
-   shufps   xmm2,xmm2,0
-   divps    xmm0,xmm2
+   divps    xmm0,[f2x4]
    addps    xmm0,xmm1
    movups   [eax],xmm0
  ;  movlps   [eax],xmm0
@@ -517,8 +862,7 @@ triangulize_all_faces:
 
  .calc_3rd_ind:
 
-   mov	    ebx,.counter_new_tri
-   shr	    ebx,2
+   mov	    ebx,.counter_old_tri
    add	    ebx,[triangles_ptr]
    mov	    ecx,[ebx+2]
    mov	    cx,[ebx]
@@ -551,9 +895,7 @@ triangulize_all_faces:
    movups   xmm0,[edx]
    movups   xmm1,[ebx]
    subps    xmm0,xmm1
-   cvtsi2ss xmm2,[i2]
-   shufps   xmm2,xmm2,0
-   divps    xmm0,xmm2
+   divps    xmm0,[f2x4]
    addps    xmm0,xmm1
    movups   [eax],xmm0
    mov	    eax,.last_vertex ; last ver index
@@ -575,10 +917,10 @@ triangulize_all_faces:
 
  .update_triangles_list:
 
-   pop	 ecx
    mov	 ebx,.counter_new_tri
-   mov	 esi,ebx
-   shr	 esi,2
+   mov	 esi,.counter_old_tri
+ ;  shr   ebx,2
+ ;  shr   esi,2
    add	 ebx,.new_triangles_ptr
    add	 esi,[triangles_ptr]
 
@@ -611,15 +953,44 @@ triangulize_all_faces:
    push  .index_mid_vert3
    pop	 word[ebx+22]
 
+   add	   .tri_list_counter,4
    add	 .counter_new_tri,24
+   add	 .counter_old_tri,6
+   jmp	 .tri_list_done
+
+.skip_particing:
+ ;  mov     ebx,.counter_old_tri
+ ;  shr     ebx,2
+ ;  add     ebx,[triangles_ptr]
+   push    word[ebx]
+   mov	   eax,.counter_new_tri
+ ;  shr     eax,2
+   add	   eax,.new_triangles_ptr	      ;vertices_ptr
+   pop	   word[eax]
+   push    word[ebx+2]
+   pop	   word[eax+2]
+   push    word[ebx+4]
+   pop	   word[eax+4]
+   add	   .counter_old_tri,6
+   add	   .counter_new_tri,6
+   add	   .tri_list_counter,1
+ .tri_list_done:
+   pop	 ecx
    inc	 ecx
-
-
    cmp	 cx,[triangles_count_var]
    jnz	 .next_triangle
 
 
    ; end main loop
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; reverse matrix, and transform
+;; from new_vertices to points_r
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
 
 
    mov	   ebx,[triangles_ptr]
@@ -649,8 +1020,7 @@ triangulize_all_faces:
 
 
 
-   movzx ecx,[triangles_count_var]
-   shl	 ecx,2
+   mov	 ecx,.tri_list_counter
    mov	 [triangles_count_var],cx
 
    mov	   eax,.last_vertex
@@ -692,7 +1062,7 @@ triangulize_all_faces:
    mov	 esp,ebp
    pop	 ebp
 ret
-
+end if
 
 load_tetrahedron:
 

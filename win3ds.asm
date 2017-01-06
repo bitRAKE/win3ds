@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds12 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds13 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves,
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -67,6 +67,9 @@
 ;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
 ;;	    U  / rand. shd. button - random point (spot) light position
 ;;	       and obliquity of plane on wihch shadow falls.
+;;	    V / edit mesh. button - edit option, posibility to edit
+;;	      according to vertex, single face or edge. Use left mouse
+;;	      button and yellow handlers.
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in
@@ -141,6 +144,7 @@ start:
     mov [wc.hCursor],eax
 
      invoke  GetSystemMetrics,SM_CXSCREEN
+  ;   mov     eax,1000
      mov     [whole_xres],ax
      sub      eax,MXRES    ; place for menu and bezier curves area
      mov     ebx,eax
@@ -148,6 +152,7 @@ start:
      shr     eax,1
      mov     [xxadd],eax
      invoke  GetSystemMetrics,SM_CYSCREEN
+  ;   mov     eax,600
      mov     [whole_yres],ax
      sub     eax,100
      mov     [yres_var],ax
@@ -182,17 +187,23 @@ start:
 
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [Zbuffer_ptr],eax
-    shr     ebx,2
+    shr     ebx,1
+    lea     eax,[ebx*3]   ; maximal buff size for 3 words - face
+    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+    mov     [edit_buf_ptr],eax
+    shr     ebx,1
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [shd_buffer_ptr],eax
+
 
     mov   [bmi.biSize],sizeof.BITMAPINFOHEADER
     movzx eax,[xres_var]
     mov   [bmi.biWidth],eax  ;XRES
     movzx edx,[yres_var]
 
+ ;   add   edx,30
     neg   edx
- ;   sub   edx,30
+
     mov [bmi.biHeight],edx ;-YRES-30
     mov [bmi.biPlanes],1
     mov [bmi.biBitCount],32
@@ -326,10 +337,35 @@ start:
     call   generate_texture2
     call   draw_menu
     popad
+
+
+
+
+
+
+
+
+
+
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;   msgLoop
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 msg_loop:
     stdcall g_draw
-    movzx eax,[ccounter_inc]
+    cmp   [edit_flag],0
+    je	  @f
+    call  clear_edit_buf
+    call  write_edit_bars
+  @@:
 
+    movzx eax,[ccounter_inc]
+    cmp   [edit_flag],0
+    je	  @f
+    xor   eax,eax
+   @@:
     cmp   [rotary_flag],0
     jne   @f
     add   dword[main_rotary],eax
@@ -354,9 +390,9 @@ msg_loop:
 
     movzx  eax,[xres_var]
     movzx  ebx,[yres_var]
-    lea    edx,[ebx+30]
+  ;  lea    edx,[ebx];[ebx+30]
 
-    invoke StretchDIBits,[hdc],0,30,eax,edx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
+    invoke StretchDIBits,[hdc],0,30,eax,ebx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
 
 
 ;    call draw_menu
@@ -387,9 +423,10 @@ msg_loop:
     add    eax,sh_model
     invoke TextOut,[hdc],10,10,eax,36
 
-
+    cmp    [edit_flag],0
+    jne    @f
     invoke Sleep,2
-
+  @@:
     invoke PeekMessage,msg,0,0,0,PM_NOREMOVE
     or eax,eax
     je msg_loop
@@ -419,15 +456,51 @@ end_loop:
     invoke ExitProcess,[msg.wParam]
 
 
+
+
+
+
+
+
+
+
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; WindowProc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
-    cmp [wmsg],WM_KEYDOWN
-    je .wmkeydown
+     cmp [wmsg],WM_KEYDOWN
+     je .wmkeydown
    @@:
      cmp   [wmsg],WM_LBUTTONDOWN
      jne   .next_mess345
+     cmp   [edit_flag],0
+     je    .no_edit
+	mov	ebx,[lparam]
+	emms
+	movd	mm1,ebx
+	mov	ebx,30 shl 16 + 1
+	movd	mm0,ebx
+      ;  movd	 mm1,[lparam]
+	movd	mm3,dword[xres_var]
+	paddw	mm3,mm0
+	pcmpgtw mm0,mm1
+	pcmpgtw mm3,mm1
+	pxor	mm3,mm0
+	movd	eax,mm3
+	mov	cx,ax
+	shr	eax,16
+	and	ax,cx
+	or	ax,ax
+	jz	.no_edit
+	movd	mm0,ebx
+	psubw	mm1,mm0
+	movd	eax,mm1
+       ; eax - position of cursor in "screen/work" area
+	xor	edx,edx
+	call	edit_init_and_submit
+
+   .no_edit:
      mov   eax,[lparam]
      sub   ax,[whole_xres]
      cmp   ax,-MXRES
@@ -535,8 +608,40 @@ end if
   @@:
    .next_mess345:
      cmp   [wmsg],WM_MOUSEMOVE
-      jne   .next_msg
+     jne   .next_msg
+     cmp    [tex_button_pres],1
+    jne    @f
 
+    movd   xmm0,[lparam]
+    movd   xmm1,[tex_mov_begin_x]
+
+    psubw  xmm1,xmm0
+    movd   eax,xmm1
+    movd   [tex_mov_begin_x],xmm0
+    mov    ebx,eax
+    sar    ebx,16
+    cwde
+    call   move_texture
+  @@:
+     cmp   [edit_vertex_no],0
+     jne   @f
+     cmp   [edit_edge_no],0
+     jne   @f
+     mov   eax,dword[edit_face_no]   ; only two indexes, 3rd to done !
+     or    eax,eax
+     jz   .next_one
+   @@:
+     emms
+     movd  mm0,[lparam]
+ ;    mov   ebx,1 shl 16 + 1
+ ;    movd  mm2,ebx
+ ;    psubw mm0,mm2
+     mov   eax,30 shl 16 + 0
+     movd  mm1,eax
+     psubw mm0,mm1
+     movd  dword[edit_end_x],mm0
+   ;  call edit_move
+   .next_one:
      cmp   [seg_rot_flag_button_down],1
      jne   .Bezier_mov
      cmp   [hrt_flag],3
@@ -620,6 +725,35 @@ end if
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
      jne   .rbutd
+     cmp    [edit_vertex_no],0
+     jne    @f
+     mov    eax,dword[edit_face_no]
+     or     eax,eax   ; only two indexes, third to done !
+     jne    @f
+     cmp    [edit_edge_no],0
+     jne    @f
+     jmp    .segment_rot
+  @@:
+     emms
+     movd  mm0,[lparam]
+ ;    mov   ebx,1 shl 16 + 1
+ ;    movd  mm2,ebx
+ ;    psubw mm0,mm2
+     mov   eax,30 shl 16 + 0
+     movd  mm1,eax
+     psubw mm0,mm1
+     movd  eax,mm0
+
+     mov    edx,1
+     call   edit_init_and_submit
+     mov    [edit_vertex_no],0
+     mov    [edit_edge_no],0
+     pxor   mm3,mm3
+     movq   [edit_face_no],mm3
+     mov    dword[edit_end_x],0
+     mov    dword[edit_start_x],0
+   .segment_rot:
+
      mov   [seg_rot_flag_button_down],0
      mov   [Bmove_flag],0
 
@@ -694,6 +828,40 @@ end if
   .rbutd:
     cmp   [wmsg],WM_RBUTTONDOWN
     jne   @f
+
+
+
+if 0	  ; triangilize work
+	mov	ebx,[lparam]
+	emms
+	movd	mm1,ebx
+	mov	ebx,30 shl 16 + 1
+	movd	mm0,ebx
+      ;  movd	 mm1,[lparam]
+	movd	mm3,dword[x_trianglize]
+	paddw	mm3,mm0
+	pcmpgtw mm0,mm1
+	pcmpgtw mm3,mm1
+	pxor	mm3,mm0
+	movd	eax,mm3
+	mov	cx,ax
+	shr	eax,16
+	and	ax,cx
+	or	ax,ax
+	jz	.no_edit
+	movd	mm0,ebx
+	psubw	mm1,mm0
+	movd	eax,mm1
+       ; eax - position of cursor in "screen/work" area
+	xor	edx,edx
+	call	edit_init_and_submit
+
+end if
+
+
+
+
+
     mov   [tex_button_pres],1
     mov   eax,[lparam]
     mov   [tex_mov_begin_x],eax
@@ -704,7 +872,7 @@ end if
     mov   [tex_button_pres],0
     jmp   .next_1
   @@:
-
+if 0
     cmp    [wmsg],WM_MOUSEMOVE
     jne    @f
     cmp    [tex_button_pres],1
@@ -720,7 +888,9 @@ end if
     sar    ebx,16
     cwde
     call   move_texture
+end if
    @@:
+
  .next_1:
 
     cmp    [wmsg],WM_DESTROY
@@ -769,6 +939,17 @@ end if
     fstp  [scale]
     jmp   .end
   @@:
+
+if 0
+    cmp   [menu_button_number],18
+    jne   @f
+    call  set_tri_area
+  @@:
+end if
+
+
+
+
     cmp   [menu_button_number],5  ; tex map
     jne   @f	     ; bump, texture - spherical or planar mapping
     call  calc_bumpmap_coords
@@ -1140,7 +1321,7 @@ local .counter dd ?
 local .sinx dd ?, .cosx dd ?
 local .siny dd ?, .cosy dd ?
 local .sinz dd ?, .cosz dd ?
-local .matrix rb 36
+;local .matrix rb 36
 local .shadow_matrix rb 64
 local .dot_pr_light   dd ?
 ;local .p_light_vec rd 4
@@ -1205,7 +1386,7 @@ if 1
    push   [.cosy]
    push   [.sinz]
    push   [.cosz]
-   lea	  edi,[.matrix]
+   lea	  edi,[matrix]
    call   make_rotation_matrix
    ; edi -  desired matrix
    popad
@@ -1214,7 +1395,7 @@ if 1
    mov	  esi,[points_normals_ptr]	     ; rotate normals
    mov	  edi,[points_normals_rotated_ptr]
    movzx  ecx,[points_count_var]
-   lea	  ebx,[.matrix]
+   lea	  ebx,[matrix]
    call   rotary
    pop ebp
 
@@ -1222,12 +1403,12 @@ if 1
    push   ebp
 
 
-   lea	esi,[.matrix] ;esi - pointer to 3x3 matrix
+   lea	esi,[matrix] ;esi - pointer to 3x3 matrix
    mov	ebx,scale     ;ebx - ptr to scale
    call add_scale_to_matrix
 
 
-   lea	  ebx,[.matrix]
+   lea	  ebx,[matrix]
    movzx  ecx,[points_count_var]
    mov	  esi,[points_r_ptr]
    mov	  edi,[points_rotated_ptr]
@@ -1327,7 +1508,6 @@ end if
 	call   calc_shadow	  ; calculate 4x4 shadow matrix
 	popad
 	pushad
-    ;	 push	ebp
 	mov    esi,edx
 	mov    ecx,1
 	mov    eax,[shd_counter]
@@ -1336,15 +1516,11 @@ end if
 	lea    edi,[.shd_vertices]
 	add    edi,eax
 	call   mul_matrix4x4
-     ;	 pop	ebp
 	popad
 	add    [shd_counter],1
 	cmp    [shd_counter],3
 	jnz    .next_shd_vert
 
-
-
-      ;  int3
 	lea	 ebx,[.shd_vertices]
 	movups	 xmm0,[ebx]
 	movdqu	 xmm3,[xxadd]
@@ -1417,11 +1593,99 @@ end if
     ; set in center of window
   ;   movss    xmm2,[scale]
  ;   shufps   xmm2,xmm2,0
+
+    cmp        [edit_vertex_no],0
+    je	       @f
+  ;  emms
+    movd       xmm0,dword[edit_end_x]
+    movd       xmm1,dword[edit_start_x]
+    pxor       xmm2,xmm2
+    punpcklwd  xmm0,xmm2
+    punpcklwd  xmm1,xmm2
+    psubd      xmm0,xmm1
+;    mov	eax,30 shl 16
+ ;   movd	xmm7,eax
+ ;   punpcklwd	xmm7,xmm2
+ ;   psubd	xmm0,xmm7
+    cvtdq2ps   xmm0,xmm0
+
+    movzx      eax,[edit_vertex_no]
+    dec        eax
+    shl        eax,2
+    lea        eax,[eax*3]
+    add        eax,[points_rotated_ptr]
+    movlps     xmm1,[eax]
+ ;   cvtps2dq	xmm1,xmm1
+    addps      xmm1,xmm0
+    movlps     [eax],xmm1
+
+
+  @@:	  ; face temporaly edition routines
+    mov        eax,dword[edit_face_no]
+    or	       eax,eax		; only 2 indexes are checked !
+    jz	       @f
+
+    movd       xmm0,dword[edit_end_x]
+    movd       xmm1,dword[edit_start_x]
+    pxor       xmm2,xmm2
+    punpcklwd  xmm0,xmm2
+    punpcklwd  xmm1,xmm2
+    psubd      xmm0,xmm1
+    cvtdq2ps   xmm0,xmm0
+    movzx      eax,word[edit_face_no]
+    movzx      ebx,word[edit_face_no+2]
+    movzx      ecx,word[edit_face_no+4]
+    shl        eax,2
+    shl        ebx,2
+    shl        ecx,2
+    lea        eax,[eax*3]
+    lea        ebx,[ebx*3]
+    lea        ecx,[ecx*3]
+    add        eax,[points_rotated_ptr]
+    add        ebx,[points_rotated_ptr]
+    add        ecx,[points_rotated_ptr]
+    movlps     xmm1,[eax]
+    movlps     xmm2,[ebx]
+    movlps     xmm3,[ecx]
+    addps      xmm1,xmm0
+    addps      xmm2,xmm0
+    addps      xmm3,xmm0
+    movlps     [eax],xmm1
+    movlps     [ebx],xmm2
+    movlps     [ecx],xmm3
+  @@:
+    cmp        dword[edit_edge_no],0
+    je	       @f
+    movd       xmm0,dword[edit_end_x]
+    movd       xmm1,dword[edit_start_x]
+    pxor       xmm2,xmm2
+    punpcklwd  xmm0,xmm2
+    punpcklwd  xmm1,xmm2
+    psubd      xmm0,xmm1
+    cvtdq2ps   xmm0,xmm0
+    movzx      eax,word[edit_edge_no]
+    dec        eax
+    movzx      ebx,word[edit_edge_no+2]
+    shl        eax,2
+    shl        ebx,2
+    lea        eax,[eax*3]
+    lea        ebx,[ebx*3]
+    add        eax,[points_rotated_ptr]
+    add        ebx,[points_rotated_ptr]
+    movlps     xmm1,[eax]
+    movlps     xmm2,[ebx]
+    addps      xmm1,xmm0
+    addps      xmm2,xmm0
+    movlps     [eax],xmm1
+    movlps     [ebx],xmm2
+
+  @@:
     movdqu   xmm3,[xxadd]
     cvtdq2ps xmm3,xmm3
-    movzx    ecx,[points_count_var]
+    xor      ecx,ecx
+;    movzx    ecx,[points_count_var]
     mov      ebx,[points_rotated_ptr]
- @@:
+  @@:
     movups   xmm1,[ebx]
  ;   mulps    xmm1,xmm2
     addps    xmm1,xmm3
@@ -1429,7 +1693,8 @@ end if
     movhlps  xmm1,xmm1
     movss    [ebx+8],xmm1
     add      ebx,12
-    sub      ecx,1
+    add      ecx,1
+    cmp      cx,[points_count_var]
     jnz      @b
 
 
@@ -3378,6 +3643,7 @@ include 'rotated_bezier.inc'
 include 'asc.inc'
 include 'asc_header.inc'
 include 'menu.inc'
+include 'edit.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3595,6 +3861,8 @@ zero_hgst_dd:
 	   dd 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000
 one_hgst_dd:
 	   dd 0.0, 0.0, 0.0, 1.0
+f2x4:
+	   dd 2.0, 2.0, 2.0, 2.0
 
 filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
 		   'asc objects (*.asc)',0,'*.asc',0,\
@@ -3943,9 +4211,42 @@ if 1
 	       dw 0		   ; key 2 if '0' - none
 
 end if
+
+	       dw 0		   ; mark if button chosen
+	       dw 130		   ; x1
+	       dw 82		   ; y1
+	       dw 212		   ; x2
+	       dw 100		   ; y2
+	       db 'edit mesh.',0   ; label
+	       db 4		   ; max flag  + 1 , if = 255, no flag
+    edit_flag  db 0		   ; flag
+	       dd edit_f	  ; offset to flags description
+	       dw 17		   ; button number
+	       dw 0x56		   ; key 1    'V'
+	       dw 0		   ; key 2 if '0' - none
+
+
+;		dw 0
+;		dw 130		      ; x1
+;		dw 102		      ; y1
+;		dw 212		      ; x2
+;		dw 120
+;		db 'set t.area',0
+;		db 2
+; set_tri_area	db 0
+;		dd -1		   ; if 0xffffffff - no flag desc
+;		dw 18
+;		dw 0x57
+;		dw 0
+
 	       dw -1  ; <- end flag
 
 end if
+edit_f:
+     db 'off ',0
+     db 'vert',0
+     db 'face',0
+     db 'edge',0
 cur_obj_f:
      db 'file',0
      db 'hrt ',0
@@ -3986,6 +4287,15 @@ run_st_f:
  ;   .lx dd -200
  ;   .ly dd -200
  ;   .lz dd -200
+    edit_vertex_no  dw 0
+    edit_face_no    dq 0
+    edit_edge_no    dd 0
+align 16
+    tri_area_x1     dd 0  ; triangulize area
+    tri_area_y1     dd 0
+    tri_area_x2     dd 2000.0
+    tri_area_y2     dd 2000.0
+
     msg     MSG
     rect    RECT
     ofn     OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
@@ -4000,6 +4310,12 @@ run_st_f:
     yres_var	    dw ?
     mwxres	    dw ?
     mwyres	    dw ?
+
+    edit_start_x    dw ?
+    edit_start_y    dw ?
+    edit_end_x	    dw ?
+    edit_end_y	    dw ?
+
     screen_ptr	    dd ?
     Zbuffer_ptr     dd ?
     line_buffer_var dd ?
@@ -4008,6 +4324,7 @@ run_st_f:
     points_r_ptr    dd ?
     triangles_ptr   dd ?
     shd_buffer_ptr  dd ?
+    edit_buf_ptr    dd ?
     triangles_normals_ptr      dd ?
     points_normals_ptr	       dd ?
     points_normals_rotated_ptr dd ?
@@ -4015,6 +4332,7 @@ run_st_f:
     tex_points_ptr	       dd ?  ; bump_map  and texture coords
 				    ; each point word x, word y
     shadow_vertices_ptr        dd ?
+    matrix		       rb 36
     p_light_vec:
 	      rd 12
     shd_counter dd ?
@@ -4106,7 +4424,6 @@ align 16
 
     vectors rb 24
     angles  rb 24
-    matrix  rb 36
     cos_tab rd 360
     sin_tab rd 360
 include  'b_rot_var_uninit.inc'
