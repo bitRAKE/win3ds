@@ -556,7 +556,7 @@ save3ds:
     mov edx,ecx
     mov [edi+6],cx
     add edi,8
-    mov esi,[points_r_ptr]   ;[points_rotated_ptr]
+    mov esi,[points_rotated_ptr];   [points_r_ptr]   ;
     xor ebx,ebx
     lea ecx,[ecx*3]
 @@:

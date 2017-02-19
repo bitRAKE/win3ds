@@ -1,3 +1,84 @@
+set_triangulize_rect:
+; in eax - coords y shl 16 + x
+	movd	  xmm0,eax
+	pxor	  xmm1,xmm1
+	punpcklwd xmm0,xmm1
+	cvtdq2ps  xmm0,xmm0
+	cmp	 [edit_tri_area],2; cx,65535
+	jnz    @f
+	movlps	  qword[tri_area_x1],xmm0
+	jmp	  .end
+     @@:
+	cmp	[edit_tri_area],1  ; cx,65534
+	jnz    .end
+	movlps	  qword[tri_area_x2],xmm0
+  .end:
+ret
+
+draw_triangulize_rect:
+    movups    xmm0,dqword[tri_area_x1]
+    cvtps2dq  xmm0,xmm0
+    shufps    xmm0,xmm0,11011000b
+    packssdw  xmm0,xmm0
+    movd      eax,xmm0
+    psrldq    xmm0,4
+    movd      ebx,xmm0
+    push      [screen_ptr]
+    pop       [lbuffer_ptr]
+    movzx     ecx,[xres_var]
+    mov       [screen_width_var],ecx
+    mov       [line_color],0x0000ff00
+    call      write_frame
+    mov       ecx,65535
+    movlps    xmm0,qword[tri_area_x1]
+    movzx     edx,[xres_var]
+    sub       edx,4
+    movzx     esi,[yres_var]
+    sub       esi,4
+    call      bar_edge
+
+    mov       ecx,65534
+    movlps    xmm0,qword[tri_area_x2]
+    movzx     edx,[xres_var]
+    sub       edx,4
+    movzx     esi,[yres_var]
+    sub       esi,4
+    call      bar_edge
+ret
+
+fill_aligned:
+;in  eax - dword value to fill,
+;    ecx - area size in dwords
+;    edi - mem adress
+;    addres must be aligned
+    mov  ebx,ecx
+    and  ebx,111111b  ;
+    jz	 .fill_sse
+  @@:
+    mov  [edi],eax
+    add  edi,4
+    sub  ebx,1
+    jnz  @b
+  .fill_sse:
+    shr    ecx,4
+    or	   ecx,ecx
+    jz	   .end
+    movd   xmm0,eax
+    shufps xmm0,xmm0,0
+    movaps xmm1,xmm0
+    movaps xmm2,xmm0
+    movaps xmm3,xmm0
+  @@:
+    movaps  [edi],xmm0
+    movaps  [edi+16],xmm1
+    movaps  [edi+32],xmm2
+    movaps  [edi+48],xmm3
+    add     edi,64
+    sub     ecx,1
+    jnz     @b
+  .end:
+ret
+
 normalize_plane_equation:
  movups xmm0,[plane_equation]	 ;normalize
  movaps xmm1,xmm0
@@ -10,7 +91,6 @@ normalize_plane_equation:
  mulps	xmm1,xmm0     ; xmm1 - normalized plane equat.
  movups [plane_equation],xmm1
 ret
-
 
 
 calc_shadow:  ; calc shadow 4X4 matrix
@@ -144,17 +224,18 @@ ret
 move_texture:
  ;  eax - move x
  ;  ebx - move y
-    pushad
+    push ebp
 
-    .x	 equ  [ebp-6]
-    .y	 equ  [ebp-4]
+    .x_tex   equ  [ebp-6]
+    .y_tex   equ  [ebp-4]
     mov   ebp,esp
     sub   esp,64
-    mov   .x,ax
-    mov   .y,bx
+    mov   .x_tex,ax
+    mov   .y_tex,bx
     cmp   ebx,0
     je	  .xx
-    jl	  .ysub
+    jl	  .ysub      ;jl
+
     mov   eax,ebx
     mov   edx,TEX_X
     mul   edx
@@ -176,16 +257,23 @@ move_texture:
     mul   ebx
     lea   ecx,[eax*4]
     sub   esi,ecx
-    std
+  ;  std
     mov   ecx,TEX_X*TEX_Y
     sub   ecx,eax
-    rep   movsd
+  @@:
+    push  dword[esi]
+    pop   dword[edi]
+    sub   esi,4
+    sub   edi,4
+    sub   ecx,1
+    jnz   @b
+ ;   rep   movsd
   .xx:
 
-    cmp   word .x,0
+    cmp   word .x_tex,0
     je	  .end
     jl	  .xadd
-    movzx eax,word .x
+    movzx eax,word .x_tex
  ;   neg   eax
     lea   edx,[eax*4]
     cld
@@ -206,29 +294,36 @@ move_texture:
 
    .xadd:
 
-    movsx eax, word .x
+    movsx eax, word .x_tex
     neg   eax
 
     lea   edx,[eax*4]
-    std
+  ;  std
     xor   ebx,ebx
     lea   esi,[texmap+TEX_X*TEX_Y*4]
     mov   edi,esi
     sub   esi,edx
   @@:
-; .nextxadd_l:
+ .nextxadd_l:
     mov   ecx,TEX_X
     sub   ecx,eax
-    rep   movsd
+  @@:
+    push  dword[esi]
+    pop   dword[edi]
+    sub   esi,4
+    sub   edi,4
+    sub   ecx,1
+    jnz   @b
+  ;  rep   movsd
     sub   esi,edx
     sub   edi,edx
     add   ebx,1
     cmp   ebx,TEX_Y
-    jne   @b  ;.nextxadd_l;@b
+    jne   .nextxadd_l;@b
 
   .end:
    mov	  esp,ebp
-   popad
+   pop	 ebp
 ret
 apply_displacement_from_tex:
 .vert1_ptr equ dword[ebp-4]
@@ -262,7 +357,7 @@ apply_displacement_from_tex:
 	mov    eax,ecx
 	mov    ecx,[ecx]
 	and    ecx,0x00ffffff
-	cmp    ecx,0x00ffffff
+	cmp    ecx,[displ_transparent_col]  ;0x00ffffff
 	je     @f  ; no change if transparent - white color
 	movzx  ecx,byte[eax]   ; read R,G,B pixel
 	movzx  ebx,byte[eax+1]
@@ -620,6 +715,7 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
    .counter_new_tri    equ dword[ebp-40]
    .counter_old_tri    equ dword[ebp-44]
    .tri_list_counter   equ dword[ebp-48]
+   .matrix	       equ [ebp-84]
 
 
    push  ebp
@@ -990,6 +1086,15 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 ;; from new_vertices to points_r
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+   lea	  edi,.matrix
+   mov	  esi,matrix
+   call   reverse_mx_3x3
+   mov	  esi,.new_vertices_ptr
+   mov	  edi,[points_r_ptr]
+   mov	  ecx,.last_vertex
+ ;  lea    ecx,[ecx*3]
+   lea	  ebx,.matrix
+   call   rotary
 
 
 
@@ -1028,12 +1133,12 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 
 ; release allocated temp mem
 
-  mov	 esi,.new_vertices_ptr	      ; copy vertexes to new location
-  mov	 edi,[points_r_ptr]
-  cld
-  movzx  ecx,[points_count_var]
-  lea	 ecx,[ecx*3]
-  rep	 movsd
+;  mov	  esi,.new_vertices_ptr        ; copy vertexes to new location
+;  mov	  edi,[points_r_ptr]
+;  cld
+;  movzx  ecx,[points_count_var]
+;  lea	  ecx,[ecx*3]
+;  rep	  movsd
 
 
    mov	   ebx,.new_vertices_ptr

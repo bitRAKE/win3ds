@@ -14,6 +14,8 @@ flat_triangle_z:
 ;  -------------------- stack : z coordinates
 ;  -------------------- Z-buffer : each z variable as dword
 ;  -------------------- (Z coor. as word) shl CATMULL_SHIFT
+.y_min	equ [ebp+12]
+.y_max	equ [ebp+10]
 .z1	equ word[ebp+4]
 .z2	equ word[ebp+6]    ; each z coordinate as word integer
 .z3	equ word[ebp+8]
@@ -24,7 +26,9 @@ flat_triangle_z:
 .x2	equ word[ebp-10]
 .y2	equ word[ebp-12]
 .x3	equ word[ebp-14]
-.y3	equ word[ebp-16]
+.y3	equ [ebp-16]
+
+
 
 .dx12	equ dword[ebp-20]
 ;.dz12	 equ dword[ebp-24]
@@ -65,12 +69,30 @@ flat_triangle_z:
 	push	eax	       ; store triangle coordinates in user friendly variables
 	push	ebx
 	push	ecx
-	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-	 and	  edx,ebx	 ; if *all* of them are negative a sign flag is raised
-	 and	  edx,ecx
-	 and	  edx,eax
-	 test	  edx,80008000h  ; Check both X&Y at once
-	 jne	  .ft_loop2_end
+     ;	 int3
+
+	movups	xmm0,.y3		; check if at last only fragment
+	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
+	movd	xmm1,.y_max
+	packssdw xmm0,xmm0
+	pshuflw xmm2,xmm1,01010101b
+	pshuflw xmm1,xmm1,0
+	movdqa	xmm3,xmm0
+	pcmpgtw xmm3,xmm2
+	pcmpgtw xmm0,xmm1
+	pxor	xmm0,xmm3
+	pmovmskb eax,xmm0
+	and	al,00111111b
+	or	al,al
+	jz     .ft_loop2_end
+
+     ;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
+     ;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
+     ;	  and	   edx,ecx
+     ;	  and	   edx,eax
+     ;	  test	   edx,80008000h  ; Check both X&Y at once
+     ;	  jne	   .ft_loop2_end
+
        ;  cmp	   ax,SIZE_Y
        ;  jle	   @f
        ;  cmp	   bx,SIZE_Y
@@ -233,7 +255,8 @@ end if
      .ft_loop1:
 
 	pushad
-
+	push	word .y_min
+	push	word .y_max
 	push	.col
 	push	cx	    ; y
 	sar	ebx,ROUND
@@ -273,7 +296,8 @@ end if
 	jge	.ft_loop2_end
      .ft_loop2:
 	pushad
-
+	push	word .y_min
+	push	word .y_max
 	push	.col
 	push	cx
 	sar	ebx,ROUND
@@ -302,7 +326,7 @@ end if
      .ft_loop2_end:
 
 	mov esp,ebp
-ret 6
+ret 10
 
 flat_line_z:
 ;----------------
@@ -315,6 +339,8 @@ flat_line_z:
 .x2 equ word  [ebp+14]
 .y  equ word  [ebp+16]
 .col equ dword [ebp+18]
+.y_max equ word [ebp+22]
+.y_min equ word [ebp+24]
 
 .dz equ dword [ebp-4]
 .dzIV  equ ebp-8
@@ -330,9 +356,9 @@ flat_line_z:
      mov	ebp,esp
 ;;     sub	  esp,4
      mov	ax,.y
-     or 	ax,ax
+     cmp	ax,.y_min
      jl 	.fl_quit
-     mov	bx,[yres_var]
+     mov	bx,.y_max
      dec	bx
      cmp	ax,bx  ;SIZE_Y-1
      jg 	.fl_quit
@@ -478,4 +504,4 @@ end if
    .fl_quit:
 
      mov   esp,ebp
-ret 18
+ret 22

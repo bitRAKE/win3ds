@@ -532,9 +532,9 @@ bar_edge:
     movd     eax,xmm0
     psrldq   xmm0,4
     movd     ebx,xmm0
-    cmp      eax,4
+    cmp      eax,5
     jle      .skip
-    cmp      ebx,4
+    cmp      ebx,5
     jle      .skip
     cmp      ebx,dword[.yresm4]
     jge      .skip

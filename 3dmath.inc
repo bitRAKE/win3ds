@@ -283,30 +283,30 @@ make_rotation_matrix:
    .cosy   equ dword[ebp+16]
    .sinz   equ dword[ebp+20]
    .cosz   equ dword[ebp+24]
-;     push      ebp
+;     push	ebp
      mov       ebp,esp
-;     sub       esp,24
+;     sub	esp,24
 
-;     movzx     ebx,word[esi]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .sinx,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosx,edx
+;     movzx	ebx,word[esi]
+;     shl	ebx,2
+;     mov	eax,dword[sin_tab+ebx]
+;     mov	.sinx,eax
+;     mov	edx,dword[cos_tab+ebx]
+;     mov	.cosx,edx
 
-;     movzx     ebx,word[esi+2]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .siny,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosy,edx
+;     movzx	ebx,word[esi+2]
+;     shl	ebx,2
+;     mov	eax,dword[sin_tab+ebx]
+;     mov	.siny,eax
+;     mov	edx,dword[cos_tab+ebx]
+;     mov	.cosy,edx
 
-;     movzx     ebx,word[esi+4]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .sinz,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosz,edx
+;     movzx	ebx,word[esi+4]
+;     shl	ebx,2
+;     mov	eax,dword[sin_tab+ebx]
+;     mov	.sinz,eax
+;     mov	edx,dword[cos_tab+ebx]
+;     mov	.cosz,edx
 
      fninit
      fld       .cosy
@@ -367,12 +367,12 @@ make_rotation_matrix:
 
 ret 24
 ;---------------------
-;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
-;       edi - ptr to rotated points(normals)
-;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;       ecx - number of points(normals)
+;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
+;	edi - ptr to rotated points(normals)
+;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;	ecx - number of points(normals)
 rotary:
-if Ext<SSE
+if   Ext<SSE
     fninit
  .again:
 
@@ -415,12 +415,12 @@ if Ext<SSE
     mov     [edi],dword -1
 else
 ;   Copyright (C) 1999-2001  Brian Paul
-;   Copyright (C)            Maciej Guba
+;   Copyright (C)	     Maciej Guba
 ;---------------------
-;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
-;       edi - ptr to rotated points(normals)
-;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;       ecx - number of points(normals)
+;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
+;	edi - ptr to rotated points(normals)
+;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;	ecx - number of points(normals)
 ;align 32
     movups   xmm4,[ebx]
  ;   lddqu    xmm4,[ebx]   ; I tried sse3 :D
@@ -462,10 +462,10 @@ ret
 
 
 mul_matrix4x4:
-;  in:  esi - ptr to points
-;       edi - ptr to multiplied points
-;       ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
-;       ecx - number of points (vertices)
+;  in:	esi - ptr to points
+;	edi - ptr to multiplied points
+;	ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
+;	ecx - number of points (vertices)
 ;align 32
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+16]
@@ -576,7 +576,7 @@ translate_points:  ; just convert into integer; z coord still needed
 ;    fmul   [rsscale]
     fisub  [yobs]
     fimul  [zobs]
-    fdivrp  ;   st0,st1
+    fdivrp  ;	st0,st1
 
     fiadd  [yobs]
     fiadd  [vect_y]
@@ -597,16 +597,16 @@ init_triangles_normals2:
 	mov	ebx,vectors
 	movzx	esi,word[ebp]	       ; first point index
 	lea	esi,[esi*3]
-;        lea     esi,[points+esi*2]     ; esi - pointer to 1st 3d point
+;	 lea	 esi,[points+esi*2]	; esi - pointer to 1st 3d point
 	shl	esi,2
 	add	esi,points_r ;[points_ptr]
 	movzx	edi,word[ebp+2] 	 ; first point index
 	lea	edi,[edi*3]
 	shl	edi,2
 	add	edi,points_r ;[points_ptr]
-;        movzx   edi,word[ebp+2]        ; second point index
-;        lea     edi,[edi*3]
-;        lea     edi,[points+edi*2]     ; edi - pointer to 2nd 3d point
+;	 movzx	 edi,word[ebp+2]	; second point index
+;	 lea	 edi,[edi*3]
+;	 lea	 edi,[points+edi*2]	; edi - pointer to 2nd 3d point
 	call	make_vector_r
 	add	ebx,12
 	mov	esi,edi
@@ -614,7 +614,7 @@ init_triangles_normals2:
 	lea	edi,[edi*3]
 	shl	edi,2
 	add	edi,points_r ;[points_ptr]
-;        lea     edi,[points+edi*2]
+;	 lea	 edi,[points+edi*2]
 	call	make_vector_r
 	mov	edi,ebx 		; edi - pointer to 2nd vector
 	mov	esi,ebx
@@ -657,7 +657,7 @@ init_point_normals:
 	push	  esi
 	mov	  esi,ecx
 	lea	  esi,[esi*3]
-       ; lea       esi,[triangles_normals+esi*4]
+       ; lea	   esi,[triangles_normals+esi*4]
 	shl	  esi,2
 	add	  esi,triangles_normals  ;[triangles_normals_ptr]
 

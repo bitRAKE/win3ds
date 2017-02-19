@@ -28,6 +28,8 @@ ROUND equ 8
 
 tex_plus_grd_triangle:
 ; parameters :
+   .y_max   equ [ebp+42]
+   .y_min   equ [ebp+40]
    .tex_y3  equ [ebp+38]   ; 36 bytes through stack
    .tex_x3  equ [ebp+36]
    .tex_y2  equ [ebp+34]
@@ -61,7 +63,7 @@ tex_plus_grd_triangle:
    .x2	      equ  word[ebp-18] ;dw ? ;equ word[ebp-14]
    .y2	      equ  word[ebp-20] ;dw ? ;equ word[ebp-16]
    .x3	      equ  word[ebp-22] ;dw ? ;equ word[ebp-18]
-   .y3	      equ  word[ebp-24] ;dw ? ;equ word[ebp-20]
+   .y3	      equ  [ebp-24] ;dw ? ;equ word[ebp-20]
 
    .dx12      equ  dword[ebp-28] ;dd ?
    .tex_dx12  equ  dword[ebp-32] ;dd ?
@@ -104,18 +106,24 @@ tex_plus_grd_triangle:
 
        mov    ebp,esp
 
-   ;    mov     .tex_ptr,edx
-   ;    mov     .z_ptr,esi
-   ;    mov     .scr_buff,edi
+   ;	mov	.tex_ptr,edx
+   ;	mov	.z_ptr,esi
+   ;	mov	.scr_buff,edi
 	 push	 edx esi edi
-;         push    esi
-;         push    edi
-	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-	 and	  edx,ebx	 ; if *all* of them are negative a sign flag is raised
-	 and	  edx,ecx
-	 and	  edx,eax
-	 test	  edx,80008000h  ; Check both X&Y at once
-	 jne	  .loop2_end
+;	  push	  esi
+;	  push	  edi
+
+
+
+
+
+
+     ;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
+     ;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
+     ;	  and	   edx,ecx
+     ;	  and	   edx,eax
+     ;	  test	   edx,80008000h  ; Check both X&Y at once
+     ;	  jne	   .loop2_end
 
    .sort3:
        cmp     ax,bx
@@ -170,9 +178,22 @@ end if
  .sort2:
 
        push	eax ebx ecx	    ; store in variables
-  ;     push     ebx
-  ;     push     ecx
-
+if 1
+	movups	xmm0,.y3		; check if at last only fragment
+	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
+	movd	xmm1,.y_min
+	packssdw xmm0,xmm0
+	pshuflw xmm2,xmm1,01010101b
+	pshuflw xmm1,xmm1,0
+	movdqa	xmm3,xmm0
+	pcmpgtw xmm3,xmm2
+	pcmpgtw xmm0,xmm1
+	pxor	xmm0,xmm3
+	pmovmskb eax,xmm0
+	and	al,00111111b
+	or	al,al
+	jz     .loop2_end
+end if
 ;****************** delta computng zone **************
 ;+++++++++ first zone
        mov	bx,.y2	     ; calc delta12
@@ -193,7 +214,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx12,eax
+ ;	mov	 .dx12,eax
        push	 eax
 
 if  0  ; Ext=SSE
@@ -207,7 +228,7 @@ if  0  ; Ext=SSE
        cvtpi2ps  xmm0,mm0
        ; xmm0=four float double words
        divss	 xmm0,.pack3
-       ;convert and insert mm0 to lower xmm1     ..
+       ;convert and insert mm0 to lower xmm1	 ..
 end if
 
        mov	ax,word .tex_x2
@@ -216,7 +237,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dx12r,eax
+;	mov	 .tex_dx12r,eax
        push	  eax
 
        mov	  ax,word .tex_y2
@@ -225,7 +246,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dx12,eax
+;	mov	 .tex_dx12,eax
        push	eax
 
        mov	ax,word .z2
@@ -234,7 +255,7 @@ end if
        shl	eax,CATMULL_SHIFT
        cdq
        idiv	ebx
- ;      mov      .dz12,eax
+ ;	mov	 .dz12,eax
        push	eax	  ; .dza12
 
        mov	ax,word .col2r
@@ -243,7 +264,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dc12r,eax
+ ;	mov	 .dc12r,eax
        push	  eax
 
        mov	  ax,word .col2g
@@ -252,7 +273,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dc12g,eax
+ ;	mov	 .dc12g,eax
        push	eax
 
        mov	ax,word .col2b	       ;;---
@@ -261,7 +282,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .dc12b,eax
+;	mov	 .dc12b,eax
        push	eax
 
 ;+++++++++++++++++ second zone +++++++++++++
@@ -284,7 +305,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx23,eax
+ ;	mov	 .dx23,eax
        push	 eax
 
        mov	ax,word .tex_x3
@@ -293,7 +314,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dx23,eax
+;	mov	 .tex_dx23,eax
        push	  eax
 
        mov	  ax,word .tex_y3
@@ -302,7 +323,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dy23,eax
+;	mov	 .tex_dy23,eax
        push	eax
 
        mov	ax,word .z3
@@ -310,17 +331,17 @@ end if
        cwde				   ;
        shl	eax,CATMULL_SHIFT	   ;  2222222
        cdq				   ;  2     2
-       idiv	ebx			   ;        2
-;       mov      .dz23,eax                 ;       2
-       push	eax	  ; .dza12         ;      2
-					   ;     2
-       mov	ax,word .col3r		   ;    2
+       idiv	ebx			   ;	    2
+;	mov	 .dz23,eax		   ;	   2
+       push	eax	  ; .dza12	   ;	  2
+					   ;	 2
+       mov	ax,word .col3r		   ;	2
        sub	ax,word .col2r		   ;   2222222
        cwde				   ;  second delta
        shl	eax,ROUND		   ;
        cdq				   ;
        idiv	ebx			   ;
-;       mov      .dc23r,eax                 ;
+;	mov	 .dc23r,eax		    ;
        push	  eax
 
        mov	  ax,word .col3g
@@ -329,7 +350,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .dc23g,eax
+;	mov	 .dc23g,eax
        push	eax
 
        mov	ax,word .col3b	       ;;---
@@ -338,7 +359,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .dc23b,eax
+;	mov	 .dc23b,eax
        push	eax
 
    .dx23_done:
@@ -359,7 +380,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .dx13,eax
+;	mov	 .dx13,eax
        push	 eax
 
        mov	ax,word .tex_x3 	   ; triangle b
@@ -368,7 +389,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dx13r,eax
+;	mov	 .tex_dx13r,eax
        push	  eax
 
        mov	  ax,word .tex_y3
@@ -377,25 +398,25 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .tex_dy13,eax
+;	mov	 .tex_dy13,eax
        push	eax
 
        mov	ax,word .z3
        sub	ax,word .z1	       ;    333333333
-       cwde			       ;   3        3
-       shl	eax,CATMULL_SHIFT      ;            3
-       cdq			       ;            3
-       idiv	ebx		       ;            3
-;       mov      .dz13,eax             ;            3
-       push	eax	  ; .dza12     ;            3
-				       ;            3
+       cwde			       ;   3	    3
+       shl	eax,CATMULL_SHIFT      ;	    3
+       cdq			       ;	    3
+       idiv	ebx		       ;	    3
+;	mov	 .dz13,eax	       ;	    3
+       push	eax	  ; .dza12     ;	    3
+				       ;	    3
        mov	ax,word .col3r	       ;    3333333333
-       sub	ax,word .col1r	       ;            3
-       cwde			       ;            3
-       shl	eax,ROUND	       ;            3
-       cdq			       ;            3
-       idiv	ebx		       ;            3
-  ;    mov      .dc13r,eax             ;    3       3
+       sub	ax,word .col1r	       ;	    3
+       cwde			       ;	    3
+       shl	eax,ROUND	       ;	    3
+       cdq			       ;	    3
+       idiv	ebx		       ;	    3
+  ;    mov	.dc13r,eax	       ;    3	    3
        push	  eax		      ;     33333333
 
        mov	  ax,word .col3g
@@ -404,7 +425,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dc13g,eax
+ ;	mov	 .dc13g,eax
        push	eax
 
        mov	ax,word .col3b	       ;;---
@@ -413,7 +434,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-;       mov      .dc13b,eax
+;	mov	 .dc13b,eax
        push	eax
 
    .dx13_done:
@@ -455,9 +476,11 @@ end if
        cmp	cx,.y2
        jge	.loop1_end
     .loop_1:
-    ;   push     eax ebx ebp
+    ;	push	 eax ebx ebp
        pushad
 
+       push	word .y_max
+       push	word .y_min
        push	.tex_ptr
        push	.scr_buff
        push	.z_ptr
@@ -483,7 +506,7 @@ end if
        sar	ebx,ROUND
        call	horizontal_tex_grd_line
 
-      ; pop      ebp ebx eax
+      ; pop	 ebp ebx eax
        popad
 
 if (Ext = MMX)|(Ext=SSE)
@@ -565,34 +588,35 @@ end if
 
        movsx	edx,word .z2
        shl	edx,CATMULL_SHIFT
-;       mov      .zz1,edx
+;	mov	 .zz1,edx
        mov	.zz2,edx
 
        movzx	edi,word .col2r
        shl	edi,ROUND
-   ;    mov      .cur1r,edi
+   ;	mov	 .cur1r,edi
        mov	.cur2r,edi
        movzx	esi,word .col2g
        shl	esi,ROUND
-   ;    mov      .cur1g,esi
+   ;	mov	 .cur1g,esi
        mov	.cur2g,esi
        movzx	edx,word .col2b
        shl	edx,ROUND
-   ;    mov      .cur1b,edx
+   ;	mov	 .cur1b,edx
        mov	.cur2b,edx
 
        movzx	edi,word .tex_x2
        shl	edi,ROUND
- ;      mov      .scan_x1,edi
+ ;	mov	 .scan_x1,edi
        mov	.scan_x2,edi
        movzx	edx,word .tex_y2
        shl	edx,ROUND
- ;      mov      .scan_y1,edx
+ ;	mov	 .scan_y1,edx
        mov	.scan_y2,edx
 
   .loop_2:
        pushad
-
+       push	word .y_max
+       push	word .y_min
        push	.tex_ptr
        push	.scr_buff
        push	.z_ptr
@@ -691,11 +715,12 @@ end if
 
 .loop2_end:
        mov	esp,ebp
-ret 36
+ret 40
 horizontal_tex_grd_line:
 ;in:
 ; eax : x1, ebx : x2
-
+.y_max	  equ [ebp+68]
+.y_min	  equ [ebp+66]
 .tex_ptr  equ [ebp+62]
 .screen   equ [ebp+58]
 .z_buffer equ [ebp+54]
@@ -736,13 +761,13 @@ horizontal_tex_grd_line:
 .dbM equ qword[ebp-12]
 
 	mov	ebp,esp
-  ;      sub     esp,30
+  ;	 sub	 esp,30
 
 	mov	cx,word .y
-	or	cx,cx
+	cmp	cx,.y_min
 	jl	.quit_l
 
-	cmp	cx,[yres_var]  ;SIZE_Y
+	cmp	cx,.y_max ;[yres_var]  ;SIZE_Y
 	jge	.quit_l
 
 	cmp	ax,bx
@@ -923,10 +948,10 @@ end if
 	jge	  @f
 	mov	  eax,.c_ty
 ;  if ROUND<TEX_SHIFT
-;        shl        eax,TEX_SHIFT-ROUND
+;	 shl	    eax,TEX_SHIFT-ROUND
 ;  end if
 ;  if ROUND>TEX_SHIFT
-;        shr        eax,ROUND-TEX_SHIFT
+;	 shr	    eax,ROUND-TEX_SHIFT
 ;  end if
 	shr	  eax,ROUND
 	shl	  Eax,TEX_SHIFT
@@ -939,7 +964,7 @@ end if
 	mov	  dword[esi],ebx
 if    Ext = NON
 	mov	  eax,dword[eax]
- ;      mov        .tex_col,eax
+ ;	mov	   .tex_col,eax
 	push	  ax
 	shl	  eax,8
 	pop	  ax
@@ -1003,8 +1028,8 @@ if Ext=NON
 else
 	paddd	   mm4,.drM
 	paddd	   mm6,.dbM
-;;        paddd      mm7,.dtex_y      ; mm4 - b, g
-;;        movq       .c_tx,mm7
+;;	  paddd      mm7,.dtex_y      ; mm4 - b, g
+;;	  movq	     .c_tx,mm7
 				    ; mm6 - r, x
 end if				    ; mm7 - y, x
 
@@ -1014,5 +1039,5 @@ end if				    ; mm7 - y, x
   .quit_l:
 
 	mov	esp,ebp
-ret 42+20  ; horizontal line
+ret 42+20+4  ; horizontal line
 

@@ -27,13 +27,15 @@ gouraud_triangle_z:
 .col3g equ ebp+22
 .col3b equ ebp+24
 .z3    equ ebp+26
+.y_min equ [ebp+28]
+.y_max equ [ebp+30]
 
 .x1    equ word[ebp-2]
 .y1    equ word[ebp-4]
 .x2    equ word[ebp-6]
 .y2    equ word[ebp-8]
 .x3    equ word[ebp-10]
-.y3    equ word[ebp-12]
+.y3    equ [ebp-12]
 
 .dx12  equ dword[ebp-16]
 .dz12  equ dword[ebp-20]
@@ -61,8 +63,8 @@ gouraud_triangle_z:
 .c2r   equ dword[ebp-96]
 .c2g   equ dword[ebp-100]
 .c2b   equ dword[ebp-104]
-;.zz1   equ dword[ebp-100]
-;.zz2   equ dword[ebp-104]
+;.zz1	equ dword[ebp-100]
+;.zz2	equ dword[ebp-104]
 
 .c1bM equ [ebp-88]
 .c2bM equ [ebp-104]
@@ -79,7 +81,7 @@ if Ext>=MMX
 end if
 
        mov     ebp,esp
-     ;  sub     esp,84
+     ;	sub	esp,84
  .sort3:		  ; sort triangle coordinates...
        cmp     ax,bx
        jle     .sort1
@@ -105,25 +107,45 @@ end if
        push	eax	     ; store in variables
        push	ebx
        push	ecx
-	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-	 and	  edx,ebx	 ; if *all* of them are negative a sign flag is raised
-	 and	  edx,ecx
-	 and	  edx,eax
-	 test	  edx,80008000h  ; Check both X&Y at once
-	 jne	  .gt_loop2_end
+
+	movups	xmm0,.y3		; check if at last only fragment
+	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
+	movd	xmm1,.y_min
+	packssdw xmm0,xmm0
+	pshuflw xmm2,xmm1,01010101b
+	pshuflw xmm1,xmm1,0
+	movdqa	xmm3,xmm0
+	pcmpgtw xmm3,xmm2
+	pcmpgtw xmm0,xmm1
+	pxor	xmm0,xmm3
+	pmovmskb eax,xmm0
+	and	al,00111111b
+	or	al,al
+	jz	.gt_loop2_end
+
+
+;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
+;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
+;	  and	   edx,ecx
+;	  and	   edx,eax
+;	  test	   edx,80008000h  ; Check both X&Y at once
+;	  jne	   .gt_loop2_end
 
        mov	bx,.y2	     ; calc deltas
        sub	bx,.y1
        jnz	.gt_dx12_make
-      ; mov      .dx12,0
-      ; mov      .dz12,0
-      ; mov      .dc12r,0
-      ; mov      .dc12g,0
-      ; mov      .dc12b,0
-       mov	ecx,5
-     @@:
+      ; mov	 .dx12,0
+      ; mov	 .dz12,0
+      ; mov	 .dc12r,0
+      ; mov	 .dc12g,0
+      ; mov	 .dc12b,0
        push	dword 0
-       loop	@b
+       push	dword 0
+       push	dword 0
+       push	dword 0
+       push	dword 0
+   ;	sub	 ecx,1
+   ;	jnz	 @b
        jmp	.gt_dx12_done
   .gt_dx12_make:
        mov	ax,.x2
@@ -133,7 +155,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx12,eax
+ ;	mov	 .dx12,eax
        push	 eax
 
        mov	ax,word[.z2]
@@ -150,7 +172,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-      ; mov      .dc12r,eax
+      ; mov	 .dc12r,eax
        push	  eax
        mov	  ax,word[.col2g]
        sub	  ax,word[.col1g]
@@ -158,7 +180,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-     ;  mov .dc12g,eax
+     ;	mov .dc12g,eax
        push	eax
        mov	ax,word[.col2b]        ;;---
        sub	ax,word[.col1b]
@@ -173,15 +195,16 @@ end if
        mov	bx,.y3	     ; calc deltas
        sub	bx,.y1
        jnz	.gt_dx13_make
-      ; mov      .dx13,0
-      ; mov      .dz13,0
-      ; mov      .dc13r,0
-      ; mov      .dc13g,0
-      ; mov      .dc13b,0
-       mov	ecx,5
-     @@:
+      ; mov	 .dx13,0
+      ; mov	 .dz13,0
+      ; mov	 .dc13r,0
+      ; mov	 .dc13g,0
+      ; mov	 .dc13b,0
        push	dword 0
-       loop	@b
+       push	dword 0
+       push	dword 0
+       push	dword 0
+       push	dword 0
        jmp	.gt_dx13_done
     .gt_dx13_make:
        mov	ax,.x3
@@ -191,7 +214,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx13,eax
+ ;	mov	 .dx13,eax
        push	 eax
 
        mov	ax,word[.z3]
@@ -208,7 +231,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-      ; mov      .dc13r,eax
+      ; mov	 .dc13r,eax
        push	  eax
        mov	  ax,word[.col3g]
        sub	  ax,word[.col1g]
@@ -216,7 +239,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-     ;  mov .dc13g,eax
+     ;	mov .dc13g,eax
        push	eax
        mov	ax,word[.col3b]
        sub	ax,word[.col1b]
@@ -231,15 +254,16 @@ end if
        mov	bx,.y3	     ; calc deltas
        sub	bx,.y2
        jnz	.gt_dx23_make
-      ; mov      .dx23,0
-      ; mov      .dz23,0
-      ; mov      .dc23r,0
-      ; mov      .dc23g,0
-      ; mov      .dc23b,0
-       mov	ecx,5
-     @@:
+      ; mov	 .dx23,0
+      ; mov	 .dz23,0
+      ; mov	 .dc23r,0
+      ; mov	 .dc23g,0
+      ; mov	 .dc23b,0
        push	dword 0
-       loop	@b
+       push	dword 0
+       push	dword 0
+       push	dword 0
+       push	dword 0
        jmp	.gt_dx23_done
     .gt_dx23_make:
        mov	ax,.x3
@@ -249,7 +273,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx23,eax
+ ;	mov	 .dx23,eax
        push	 eax
 
        mov	ax,word[.z3]
@@ -266,7 +290,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-      ; mov     .dc23r,eax
+      ; mov	.dc23r,eax
        push	eax
        mov	ax,word[.col3g]
        sub	ax,word[.col2g]
@@ -274,7 +298,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
-     ;  mov .dc23g,eax
+     ;	mov .dc23g,eax
        push	eax
        mov	ax,word[.col3b]
        sub	ax,word[.col2b]
@@ -312,8 +336,9 @@ end if
 
     .gt_loop1:
        pushad
-    ; macro .debug
 
+       push	word .y_max
+       push	word .y_min
        mov	edx,.c2r	      ; c2r,c2g,c2b,c1r,c1g,c1b - current colors
        sar	edx,ROUND
        push	dx
@@ -403,8 +428,9 @@ end if
 
     .gt_loop2:
        pushad
-    ; macro .debug
 
+       push	word .y_max
+       push	word .y_min
        mov	edx,.c2r	      ; c2r,c2g,c2b,c1r,c1g,c1b - current colors
        sar	edx,ROUND
        push	dx
@@ -474,7 +500,7 @@ end if
    .gt_loop2_end:
 
        mov	esp,ebp
-ret 24
+ret 28
 gouraud_line_z:
 
 ;----------------- procedure drawing gouraud line
@@ -493,92 +519,40 @@ gouraud_line_z:
 .c2b equ ebp+24
 .c2g equ ebp+26
 .c2r equ ebp+28
+.y_min equ [ebp+30]
+.y_max equ [ebp+32]
 
 .dz	equ dword[ebp-4]
-.dc_b	equ dword[ebp-8]
+.dc_b	equ [ebp-8]
 .dc_g	equ dword[ebp-12]
-.dc_r	equ dword[ebp-16]
+.dc_r	equ [ebp-16]
 .c_z	equ dword[ebp-20]
-.cb	equ dword[ebp-24]
-.cg	equ dword[ebp-28]
-.cr	equ dword[ebp-32]
-.c_zI	equ  sse_repository
-.c_zII	equ  sse_repository+4
-.c_zIII equ  sse_repository+8
-.c_zIV	equ  sse_repository+12
-.cbI	equ  sse_repository+16
-.cbII	equ  sse_repository+20
-.cbIII	equ  sse_repository+24
-.cbIV	equ  sse_repository+28
-.cgI	equ  sse_repository+32
-.cgII	equ  sse_repository+36
-.cgIII	equ  sse_repository+40
-.cgIV	equ  sse_repository+44
-.crI	equ  sse_repository+48
-.crII	equ  sse_repository+52
-.crIII	equ  sse_repository+56
-.crIV	equ  sse_repository+60
 
-.dzI	equ  sse_repository+64
-.dzII	equ  sse_repository+68
-.dzIII	equ  sse_repository+72
-.dzIV	equ  sse_repository+76
-.dbI	equ  sse_repository+80
-.dbII	equ  sse_repository+84
-.dbIII	equ  sse_repository+88
-.dbIV	equ  sse_repository+92
-.dgI	equ  sse_repository+96
-.dgII	equ  sse_repository+100
-.dgIII	equ  sse_repository+104
-.dgIV	equ  sse_repository+108
-.drI	equ  sse_repository+112
-.drII	equ  sse_repository+116
-.drIII	equ  sse_repository+120
-.drIV	equ  sse_repository+124
-
-
-;.c_zIV  equ ebp-36
-;.c_zIII equ ebp-40
-;.c_zII  equ ebp-44
-;.c_zI   equ ebp-48
-;.cbIV   equ ebp-52
-;.cbIII  equ ebp-56
-;.cbII   equ ebp-60
-;.cbI    equ ebp-64
-;.cgIV   equ ebp-68
-;.cgIII  equ ebp-72
-;.cgII   equ ebp-76
-;.cgI    equ ebp-80
-;.crIV   equ ebp-84
-;.crIII  equ ebp-88
-;.crII   equ ebp-92
-;.crI    equ ebp-96
-.rest	equ ebp-100
 
 	mov	  ebp,esp
 
 	mov	ax,.y
-	or	ax,ax
+	cmp	ax,.y_min
 	jl	.gl_quit
-	cmp	ax,[yres_var] ;SIZE_Y
+	cmp	ax,.y_max
 	jge	.gl_quit
 
 	mov	eax,dword[.x1]
 	cmp	ax,word[.x2]
 	je	.gl_quit
 	jl	@f
+	movq	mm0,[.x1]
+	movq	mm1,[.x2]
+	movq	[.x1],mm1
+	movq	[.x2],mm0
 
-	xchg	eax,dword[.x2]
-	mov	dword[.x1],eax
-	mov	eax,dword[.c1g]
-	xchg	eax,dword[.c2g]
-	mov	dword[.c1g],eax
-	mov	eax,.z1
-	xchg	eax,.z2
-	mov	.z1,eax
+	movd	mm3,.z1
+	movd	mm4,.z2
+	movd	.z1,mm4
+	movd	.z2,mm3
    @@:
 	mov	ax,[xres_var]
-	cmp	word[.x1],ax ;SIZE_X
+	cmp	word[.x1],ax
 	jge	.gl_quit
 	cmp	word[.x2],0
 	jle	.gl_quit
@@ -661,184 +635,35 @@ gouraud_line_z:
 	movzx	ecx,cx
 
 
-	 movzx	  eax,word[.c1r]
-	 shl	  eax,ROUND
-	 movd	  xmm1,eax
-	 shufps   xmm1,xmm1,0
-	 movd	  xmm0,.dc_r
-	 shufps   xmm0,xmm0,0
-	 movaps   xmm7,xmm0		   ; xmm7 -> dr
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]
-	 cvtps2dq xmm0,xmm0
-	 paddd	  xmm1,xmm0
-	 movaps   [.crI],xmm1
+      pxor	xmm3,xmm3
+      mov	ebx,.z1  ; ebx -> cur z
+      movlps	xmm1,[.c1b]
+      punpcklwd xmm1,xmm3
+      pslld	xmm1,ROUND
+      movups	xmm2,.dc_r
+      shufps	xmm2,xmm2,11000110b
 
-	 movzx	  eax,word[.c1g]
-	 shl	  eax,ROUND
-	 movd	  xmm1,eax
-	 shufps   xmm1,xmm1,0
-	 movd	  xmm0,.dc_g
-	 shufps   xmm0,xmm0,0
-	 movaps   xmm6,xmm0		   ; xmm6 -> dg
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]
-	 cvtps2dq xmm0,xmm0
-	 paddd	  xmm1,xmm0
-	 movaps   [.cgI],xmm1
-
-	 movzx	  eax,word[.c1b]
-	 shl	  eax,ROUND
-	 movd	  xmm1,eax
-	 shufps   xmm1,xmm1,0
-	 movd	  xmm0,.dc_b
-	 shufps   xmm0,xmm0,0
-	 movaps   xmm5,xmm0		   ; xmm5 -> db
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]
-	 cvtps2dq xmm0,xmm0
-	 paddd	  xmm1,xmm0
-	 movaps   [.cbI],xmm1
-
-	 movd	  xmm1,.z1
-	 shufps   xmm1,xmm1,0
-	 movd	  xmm0,.dz
-	 shufps   xmm0,xmm0,0
-	 movaps   xmm4,xmm0		  ; xmm4 -> dz
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]
-	 cvtps2dq xmm0,xmm0
-	 paddd	  xmm1,xmm0
-	 movaps   [.c_zI],xmm1
-
-
-	 pslld	  xmm7,2    ; delta * 4
-	 pslld	  xmm6,2
-	 pslld	  xmm5,2
-	 pslld	  xmm4,2
-
-	 movaps   [.dzI],xmm4
-	 movaps   [.dbI],xmm5
-	 movaps   [.dgI],xmm6
-	 movaps   [.drI],xmm7
-
-	 movaps   xmm4,[.c_zI]
-	 movaps   xmm0,[.cbI]
-	 movaps   xmm1,[.cgI]
-	 movaps   xmm2,[.crI]
-
-	 mov	    word [.rest],0
-	 shr	    ecx,1
-	 jnc	    @f
-	 inc	    word [.rest]
-    @@:
-	 shr	    ecx,1
-	 jnc	    @f
-	 add	    word [.rest],2
-    @@:
-	 or	    ecx,ecx
-	 jz	    .draw_last
-
-
-      .ddraw:
-	 movups     xmm3,[esi]	      ; esi -> pointer to z buffer
-	 pcmpgtd    xmm3,xmm4	      ; packed compare Z buffer
-	 pmovmskb   eax,xmm3	      ; check cause if all bits are zeroed
-	 or	    eax,eax	      ; xmm3 -> mask
-	 jz	    @f
-
-	 movaps     xmm5,xmm0;[.cbI]
-	 psrld	    xmm5,ROUND
-	 packssdw   xmm5,xmm5
-	 packuswb   xmm5,xmm5
-	 movaps     xmm6,xmm1;[.cgI]
-	 psrld	    xmm6,ROUND
-	 packssdw   xmm6,xmm6
-	 packuswb   xmm6,xmm6
-	 movaps     xmm7,xmm2;[.crI]
-	 psrld	    xmm7,ROUND
-	 packssdw   xmm7,xmm7
-	 packuswb   xmm7,xmm7
-
-	 punpcklbw  xmm5,[mask_blend]
-	 punpcklbw  xmm7,xmm6
-	 punpcklwd  xmm7,xmm5
-if (Ext=SSE2)|(Ext=SSE3)
-	 maskmovdqu xmm7,xmm3	    ; draw in screen buffer
-	 xchg	    esi,edi
-	 maskmovdqu xmm4,xmm3	      ; actulize z buffer
-	 xchg	    esi,edi
-
-else
-     movaps	xmm5,xmm0
-  ;   movaps     [.cbI].xmm0
-     movaps	xmm0,xmm3	  ; xmm0 - mask
-     movups	xmm6,[edi]
-     pblendvb	xmm6,xmm7	  ; draw color
-     movups	[edi],xmm6
-     movups	xmm6,[esi]
-     pblendvb	xmm6,xmm4	  ; actulaize z buffer
-     movups	[esi],xmm6
-     movaps	xmm0,xmm5
-  ;  movaps     xmm0,[.cbI]
-end if
-      @@:
-	add	edi,16
-	add	esi,16
-      ;  movaps  xmm4,[.c_zI]
-	paddd	xmm4,[.dzI]
-      ;  movaps  [.c_zI],xmm4
-      ;  movaps  xmm5,[.cbI]
-	paddd	xmm0,[.dbI]
-      ;  movaps  [.cbI],xmm5
-      ;  movaps  xmm6,[.cgI]
-	paddd	xmm1,[.dgI]
-      ;  movaps  [.cgI],xmm6
-      ;  movaps  xmm7,[.crI]
-	paddd	xmm2,[.drI]
-     ;   movaps  [.crI],xmm7
-
-       dec    ecx
-       jnz    .ddraw
-    .draw_last:
-      movzx	 ecx,word[.rest]
-      jecxz	 .gl_quit
-
-      movd	ebx,xmm4  ; ebx -> cur z
-      movd	.cb,xmm0
-      movd	.cg,xmm1
-      movd	.cr,xmm2
-    .ddraw_last:
+   .ddraw:
      cmp	ebx,dword[esi]
      jge	@f
      mov	dword[esi],ebx
-
-     mov	eax,.cr
-     shr	eax,ROUND
-     stosb
-     mov	eax,.cg
-     shr	eax,ROUND
-     stosb
-     mov	eax,.cb
-     shr	eax,ROUND
-     stosb
-     mov	al,0xff
-     stosb
-     jmp	.dl_skip
+     movaps	xmm0,xmm1
+     psrld	xmm0,ROUND
+     shufps	xmm0,xmm0,11000110b
+     packssdw	xmm0,xmm0
+     packuswb	xmm0,xmm0
+     movd	[edi],xmm0
    @@:
-     add	edi,4
-   .dl_skip:
      add	esi,4
+     add	edi,4
      add	ebx,.dz
-     mov	eax,.dc_r
-     add	.cr,eax
-     mov	eax,.dc_g
-     add	.cg,eax
-     mov	eax,.dc_b
-     add	.cb,eax
-     loop	.ddraw_last
+     paddd	xmm1,xmm2
+     sub	ecx,1
+     or 	ecx,ecx
+     jnz	.ddraw
+
 
    .gl_quit:
 
      mov       esp,ebp
-ret 26
+ret 30

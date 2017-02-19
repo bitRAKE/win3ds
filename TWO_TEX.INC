@@ -27,9 +27,9 @@ two_tex_triangle_z:
 ;---------------------- esi - pointer to e. texture-----
 ;---------------------- edi - pointer to screen buffer--
 ;---------------------- stack : b. tex coordinates------
-;----------------------         e. tex coordinates------
-;----------------------         Z position coordinates--
-;----------------------         pointer io Z buffer-----
+;---------------------- 	e. tex coordinates------
+;---------------------- 	Z position coordinates--
+;---------------------- 	pointer io Z buffer-----
 ;-- Z-buffer - filled with coordinates as dword --------
 ;-- (Z coor. as word) shl CATMULL_SHIFT ----------------
 .b_x1	equ ebp+4   ; procedure don't save registers !!!
@@ -48,6 +48,8 @@ two_tex_triangle_z:
 .z2	equ word[ebp+30]
 .z3	equ word[ebp+32]
 .z_buff equ dword[ebp+34]	; pointer to Z-buffer
+.y_min equ [ebp+38]
+.y_max equ [ebp+40]
 
 
 .t_bmap equ dword[ebp-4]	; pointer to b. texture
@@ -57,7 +59,7 @@ two_tex_triangle_z:
 .x2	equ word[ebp-14]
 .y2	equ word[ebp-16]
 .x3	equ word[ebp-18]
-.y3	equ word[ebp-20]
+.y3	equ [ebp-20]
 
 .dx12  equ dword[ebp-24]
 .dbx12 equ dword[ebp-28]
@@ -107,7 +109,7 @@ two_tex_triangle_z:
     end if
        mov     ebp,esp
        push    edx esi	     ; store bump map
-;       push    esi        ; store e. map
+;	push	esi	   ; store e. map
      ; sub     esp,120
  .sort3:		  ; sort triangle coordinates...
        cmp     ax,bx
@@ -138,27 +140,41 @@ two_tex_triangle_z:
        jmp	.sort3
  .sort2:
        push	eax ebx ecx    ; store triangle coords in variables
-;       push     ebx
-;       push     ecx
+;	push	 ebx
+;	push	 ecx
+	movups	xmm0,.y3		; check if at last only fragment
+	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
+	movd	xmm1,.y_min
+	packssdw xmm0,xmm0
+	pshuflw xmm2,xmm1,01010101b
+	pshuflw xmm1,xmm1,0
+	movdqa	xmm3,xmm0
+	pcmpgtw xmm3,xmm2
+	pcmpgtw xmm0,xmm1
+	pxor	xmm0,xmm3
+	pmovmskb eax,xmm0
+	and	al,00111111b
+	or	al,al
+	jz	.loop23_done
 
-	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-	 and	  edx,ebx	 ; if *all* of them are negative a sign flag is raised
-	 and	  edx,ecx
-	 and	  edx,eax
-	 test	  edx,80008000h  ; Check both X&Y at once
-	 jne	  .loop23_done
-    ;   mov     edx,eax         ; eax,ebx,ecx are ORd together into edx which means that
-    ;   or      edx,ebx         ; if any *one* of them is negative a sign flag is raised
-    ;   or      edx,ecx
-    ;   test    edx,80000000h   ; Check only X
-    ;   jne     .loop23_done
+;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
+;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
+;	  and	   edx,ecx
+;	  and	   edx,eax
+;	  test	   edx,80008000h  ; Check both X&Y at once
+;	  jne	   .loop23_done
+    ;	mov	edx,eax 	; eax,ebx,ecx are ORd together into edx which means that
+    ;	or	edx,ebx 	; if any *one* of them is negative a sign flag is raised
+    ;	or	edx,ecx
+    ;	test	edx,80000000h	; Check only X
+    ;	jne	.loop23_done
 
-    ;   cmp     .x1,SIZE_X    ; {
-    ;   jg      .loop23_done
-    ;   cmp     .x2,SIZE_X     ; This can be optimized with effort
-    ;   jg      .loop23_done
-    ;   cmp     .x3,SIZE_X
-    ;   jg      .loop23_done    ; {
+    ;	cmp	.x1,SIZE_X    ; {
+    ;	jg	.loop23_done
+    ;	cmp	.x2,SIZE_X     ; This can be optimized with effort
+    ;	jg	.loop23_done
+    ;	cmp	.x3,SIZE_X
+    ;	jg	.loop23_done	; {
 
 
        mov	bx,.y2	     ; calc delta 12
@@ -179,7 +195,7 @@ if 1
        shl	eax,ROUND
        cdq
        idiv	ebx
-;      mov      .dx12,eax
+;      mov	.dx12,eax
        push	 eax
 
 else
@@ -283,13 +299,13 @@ if Ext >= SSE2
        punpcklwd xmm7,xmm4
        punpcklwd xmm6,xmm4
        punpcklqdq xmm7,xmm6
-    ;   movlhps   xmm7,xmm6
+    ;	movlhps   xmm7,xmm6
        movd	 xmm6,[.b_x2]
        movd	 xmm5,[.e_x2]
        punpcklwd xmm6,xmm4
        punpcklwd xmm5,xmm4
        punpcklqdq xmm6,xmm5
-     ;  movlhps   xmm6,xmm5
+     ;	movlhps   xmm6,xmm5
        psubd	 xmm6,xmm7
        cvtdq2ps  xmm6,xmm6
        mulps	 xmm6,xmm3
@@ -302,19 +318,19 @@ else if Ext = SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
-    ;   mov       eax,255
+    ;	mov	  eax,255
        cvtsi2ss  xmm4,[i255d] ;eax
        divss	 xmm3,xmm4
        rcpss	 xmm3,xmm3
-    ;   mulss     xmm3,xmm4
+    ;	mulss	  xmm3,xmm4
        shufps	 xmm3,xmm3,0
 
        movd	 mm0,[.b_x1]
        movd	 mm1,[.b_x2]
        movd	 mm2,[.e_x1]
        movd	 mm3,[.e_x2]
-     ;  psubsw    mm3,mm2
-     ;  psubsw    mm1,mm0
+     ;	psubsw	  mm3,mm2
+     ;	psubsw	  mm1,mm0
        pxor	 mm4,mm4
        punpcklwd mm0,mm4
        punpcklwd mm1,mm4
@@ -344,7 +360,7 @@ else if Ext<SSE
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;     mov      .dbx12,eax
+ ;     mov	.dbx12,eax
        push	 eax
 
        mov	ax,word[.b_y2]
@@ -353,11 +369,11 @@ else if Ext<SSE
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;     mov      .dby12,eax
+ ;     mov	.dby12,eax
        push	 eax
 
- ;     mov       eax,.dbx12
- ;     mov       ebx,.dby12
+ ;     mov	 eax,.dbx12
+ ;     mov	 ebx,.dby12
  ;     int3
 
        mov	ax,word[.e_x2]
@@ -366,7 +382,7 @@ else if Ext<SSE
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dex12,eax
+ ;	mov	 .dex12,eax
        push	 eax
 
        mov	ax,word[.e_y2]
@@ -375,7 +391,7 @@ else if Ext<SSE
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dey12,eax
+ ;	mov	 .dey12,eax
        push	 eax
 
 end if
@@ -406,7 +422,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx13,eax
+ ;	mov	 .dx13,eax
        push	 eax
 
 if Ext >= SSE2
@@ -422,13 +438,13 @@ if Ext >= SSE2
        punpcklwd xmm7,xmm4
        punpcklwd xmm6,xmm4
        punpcklqdq xmm7,xmm6
-    ;   movlhps   xmm7,xmm6
+    ;	movlhps   xmm7,xmm6
        movd	 xmm6,[.b_x3]
        movd	 xmm5,[.e_x3]
        punpcklwd xmm6,xmm4
        punpcklwd xmm5,xmm4
        punpcklqdq xmm6,xmm5
-     ;  movlhps   xmm6,xmm5
+     ;	movlhps   xmm6,xmm5
        psubd	 xmm6,xmm7
        cvtdq2ps  xmm6,xmm6
        mulps	 xmm6,xmm3
@@ -440,11 +456,11 @@ if Ext >= SSE2
 else if Ext=SSE
 
        cvtsi2ss  xmm3,ebx
-  ;     mov       eax,255
+  ;	mov	  eax,255
        cvtsi2ss  xmm4,[i255d]
        divss	 xmm3,xmm4
        rcpss	 xmm3,xmm3
-;       mulss     xmm3,xmm4
+;	mulss	  xmm3,xmm4
        shufps	 xmm3,xmm3,0
        sub	 esp,16
 
@@ -467,7 +483,7 @@ else if Ext=SSE
        cvtpi2ps  xmm1,mm3
        subps	 xmm1,xmm0
 
-   ;    divps     xmm1,xmm3
+   ;	divps	  xmm1,xmm3
        mulps	 xmm1,xmm3
        shufps	 xmm1,xmm1,10110001b
        cvtps2pi  mm0,xmm1	   ; mm0 -> 2 delta dwords
@@ -484,7 +500,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dbx13,eax
+ ;	mov	 .dbx13,eax
        push	 eax
 
        mov	ax,word[.b_y3]
@@ -493,7 +509,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dby13,eax
+ ;	mov	 .dby13,eax
        push	 eax
 
        mov	ax,word[.e_x3]
@@ -502,7 +518,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dex13,eax
+ ;	mov	 .dex13,eax
        push	 eax
 
        mov	ax,word[.e_y3]
@@ -511,7 +527,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dey13,eax
+ ;	mov	 .dey13,eax
        push	 eax
 
 end if
@@ -543,7 +559,7 @@ end if
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dx23,eax
+ ;	mov	 .dx23,eax
        push	 eax
 
 if Ext >= SSE2
@@ -559,13 +575,13 @@ if Ext >= SSE2
        punpcklwd xmm7,xmm4
        punpcklwd xmm6,xmm4
        punpcklqdq xmm7,xmm6
-    ;   movlhps   xmm7,xmm6
+    ;	movlhps   xmm7,xmm6
        movd	 xmm6,[.b_x3]
        movd	 xmm5,[.e_x3]
        punpcklwd xmm6,xmm4
        punpcklwd xmm5,xmm4
        punpcklqdq xmm6,xmm5
-     ;  movlhps   xmm6,xmm5
+     ;	movlhps   xmm6,xmm5
        psubd	 xmm6,xmm7
        cvtdq2ps  xmm6,xmm6
        mulps	 xmm6,xmm3
@@ -576,7 +592,7 @@ if Ext >= SSE2
 else if Ext=SSE
 
        cvtsi2ss  xmm3,ebx
-     ;  mov       eax,255
+     ;	mov	  eax,255
        cvtsi2ss  xmm4,[i255d] ;eax
        divss	 xmm3,xmm4
        shufps	 xmm3,xmm3,0
@@ -617,7 +633,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dbx23,eax
+ ;	mov	 .dbx23,eax
        push	 eax
 
        mov	ax,word[.b_y3]
@@ -626,7 +642,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dby23,eax
+ ;	mov	 .dby23,eax
        push	 eax
 
        mov	ax,word[.e_x3]
@@ -635,7 +651,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dex23,eax
+ ;	mov	 .dex23,eax
        push	 eax
 
        mov	ax,word[.e_y3]
@@ -644,7 +660,7 @@ else
        shl	eax,ROUND
        cdq
        idiv	ebx
- ;      mov      .dey23,eax
+ ;	mov	 .dey23,eax
        push	 eax
 end if
        mov     ax,.z3
@@ -653,52 +669,52 @@ end if
        shl     eax,CATMULL_SHIFT
        cdq
        idiv    ebx
-      ; mov     .dz23,eax
+      ; mov	.dz23,eax
        push    eax
-      ;  sub     esp,40
+      ;  sub	 esp,40
    .bt_dx23_done:
        movsx	eax,.x1
        shl	eax,ROUND
-     ;  mov      .cx1,eax
-     ;  mov      .cx2,eax
+     ;	mov	 .cx1,eax
+     ;	mov	 .cx2,eax
        push	eax eax
-     ; push     eax
+     ; push	eax
 
        movsx	eax,word[.b_x1]
        shl	eax,ROUND
        mov	.cbx1,eax
        mov	.cbx2,eax
-     ;  push     eax eax
-     ; push     eax
+     ;	push	 eax eax
+     ; push	eax
 
        movsx	eax,word[.b_y1]
        shl	eax,ROUND
        mov	.cby1,eax
        mov	.cby2,eax
-     ;  push     eax eax
-     ; push     eax
+     ;	push	 eax eax
+     ; push	eax
 
        movsx	eax,word[.e_x1]
        shl	eax,ROUND
        mov	.cex1,eax
        mov	.cex2,eax
-      ; push     eax eax
-      ;push     eax
+      ; push	 eax eax
+      ;push	eax
 
        movsx	eax,word[.e_y1]
        shl	eax,ROUND
        mov	.cey1,eax
        mov	.cey2,eax
        sub	esp,32
-      ; push     eax eax
-      ;push     eax
+      ; push	 eax eax
+      ;push	eax
 
        movsx	eax,.z1
        shl	eax,CATMULL_SHIFT
-      ; mov      .cz1,eax
-      ; mov      .cz2,eax
+      ; mov	 .cz1,eax
+      ; mov	 .cz2,eax
       push     eax eax
-      ;push     eax
+      ;push	eax
 
        movsx	ecx,.y1
        cmp	cx,.y2
@@ -845,8 +861,8 @@ end if
        mov	edx,.dz23
        add	.cz2,edx
 ;else
-;       movq     mm0,.db13q
-;       movq     mm1,.cbx1q
+;	movq	 mm0,.db13q
+;	movq	 mm1,.cbx1q
 
        inc	ecx
        cmp	cx,.y3
@@ -854,12 +870,13 @@ end if
     .loop23_done:
 
        mov	esp,ebp
-ret   34
+ret   38
 
 .call_line:
 
        pushad
-
+       push	word .y_max
+       push	word .y_min
        push	.cz1
        push	.cz2
        push	.z_buff
@@ -901,8 +918,10 @@ two_tex_line_z:
 .emap	equ  [ebp+40]  ; b texture offset
 .bmap	equ  [ebp+44]  ; e texture offset
 .z_buff equ dword [ebp+48]
-.z2	equ dword [ebp+52]  ;   -- |>   z coords shifted
-.z1	equ dword [ebp+56]  ;   --       shl  CATMULL_SHIFT
+.z2	equ dword [ebp+52]  ;	-- |>	z coords shifted
+.z1	equ dword [ebp+56]  ;	--	 shl  CATMULL_SHIFT
+.y_min	equ [ebp+60]
+.y_max	equ [ebp+62]
 
 .x1	equ dword [ebp-4]
 .x2	equ dword [ebp-8]
@@ -917,82 +936,13 @@ two_tex_line_z:
 .cey	equ [ebp-44]
 .cz	equ dword [ebp-48]
 .czbuff equ dword [ebp-52]
-.screen equ dword [ebp-56]
-.rest	equ ebp-60
 
-
-
-.dbyI	 equ dword ebx
-.dbyII	 equ dword ebx+4
-.dbyIII  equ dword ebx+8
-.dbyIV	 equ dword ebx+12
-.dbxI	 equ dword ebx+16
-.dbxII	 equ dword ebx+20
-.dbxIII  equ dword ebx+24
-.dbxIV	 equ dword ebx+28
-
-.deyI	 equ dword ebx+32
-.deyII	 equ dword ebx+36
-.deyIII  equ dword ebx+40
-.deyIV	 equ dword ebx+44
-.dexI	 equ dword ebx+48
-.dexII	 equ dword ebx+52
-.dexIII  equ dword ebx+56
-.dexIV	 equ dword ebx+60
-
-.dzI	    equ dword ebx+64
-.dzII	    equ dword ebx+68
-.dzIII	    equ dword ebx+72
-.dzIV	    equ dword ebx+76
-
-.cbyI	     equ dword ebx+80
-.cbyII	     equ dword ebx+84
-.cbyIII      equ dword ebx+88
-.cbyIV	     equ dword ebx+92
-.cbxI	     equ dword ebx+96
-.cbxII	     equ dword ebx+100
-.cbxIII      equ dword ebx+104
-.cbxIV	     equ dword ebx+108
-
-.ceyI	     equ dword ebx+112
-.ceyII	     equ dword ebx+116
-.ceyIII      equ dword ebx+120
-.ceyIV	     equ dword ebx+124
-.cexI	     equ dword ebx+128
-.cexII	     equ dword ebx+132
-.cexIII      equ dword ebx+136
-.cexIV	     equ dword ebx+140
-
-.czI	    equ dword ebx+144
-.czII	    equ dword ebx+148
-.czIII	    equ dword ebx+152
-.czIV	    equ dword ebx+156
-
-.emapI	 equ dword ebx+160
-.emapII  equ dword ebx+164
-.emapIII equ dword ebx+168
-.emapIV  equ dword ebx+172
-
-.bmapI	 equ dword ebx+176
-.bmapII  equ dword ebx+180
-.bmapIII equ dword ebx+184
-.bmapIV  equ dword ebx+188
-
-.colI	    equ dword ebx+192
-.colII	    equ dword ebx+196
-.colIII     equ dword ebx+200
-.colIV	    equ dword ebx+204
-
-.col2I	    equ dword ebx+208
-.col2II     equ dword ebx+212
-.col2III    equ dword ebx+216
-.col2IV     equ dword ebx+220
 	mov	ebp,esp
 
 	mov	ecx,.y
-	or	ecx,ecx
+	cmp	cx,.y_min
 	jl	.bl_end
-	cmp	cx,[yres_var] ;SIZE_Y
+	cmp	cx,.y_max  ;SIZE_Y
 	jge	.bl_end
 
 	cmp	eax,ebx
@@ -1029,9 +979,9 @@ end if
 	mov	.z1,edx
     @@:
 	push	eax ebx
-;        push    ebx           ;store x1, x2
-	movzx	 eax,[xres_var]
-	cmp	.x1,eax  ;SIZE_X
+;	 push	 ebx	       ;store x1, x2
+	movsx	ebx,[xres_var]
+	cmp	.x1,ebx
 	jge	.bl_end
 	cmp	.x2,0
 	jle	.bl_end
@@ -1039,33 +989,21 @@ end if
 	mov	ebx,.x2
 	sub	ebx,.x1
 
-;if  Ext >= SSE2
-;
-;       sub       esp,16
-;       cvtsi2ss  xmm3,ebx            ;rcps
-;       shufps    xmm3,xmm3,0
-;
-;       movups    xmm0,.bx1        ; xmm0 = bx1,by1,bx2,by2
-;       movups    xmm1,.ex1        ; xmm1 = ex1,ey1,ex2,ey2
-;       movaps    xmm7,xmm0
-;       movaps    xmm6,xmm1
-;       punpcklqdq xmm0,xmm1       ; xmm0 = bx1,by1,ex1,ey1
-;       punpcklqdq xmm7,xmm6       ; xmm7 = bx2,by2,ex2,ey2
-;       psubd     xmm7,xmm0
-;       cvtdq2ps  xmm7,xmm7
-;
-;       divps     xmm7,xmm3
-;
-;       shufps    xmm7,xmm7,10000111b ;01110010b  ;11011000b ;00011110b ;10110001b
-;       cvtps2dq  xmm7,xmm7
-;
-;       movups    .dey,xmm7
-;else
 if Ext>=SSE
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
        shufps	 xmm3,xmm3,0
+
+  ;	movq	  mm0,.bx1q
+  ;	movq	  mm1,.bx2q
+  ;	movq	  mm2,.ex1q
+  ;	movq	  mm3,.ex2q
+  ;	psubd	  mm1,mm0
+  ;	psubd	  mm3,mm2
+  ;	cvtpi2ps  xmm1,mm1
+  ;	movlhps   xmm1,xmm1
+  ;	cvtpi2ps  xmm1,mm3
 
        cvtpi2ps  xmm0,.bx1 ;mm0     ; bx1; by1
        movlhps	 xmm0,xmm0
@@ -1074,7 +1012,7 @@ if Ext>=SSE
        movlhps	 xmm1,xmm1
        cvtpi2ps  xmm1,.ex2 ;mm3     ; ex2; ey2
        subps	 xmm1,xmm0
-				    ; hi             lo
+				    ; hi	     lo
        divps	 xmm1,xmm3 ; xmm1 -> dby; dbx; dey; dex
 
        shufps	 xmm1,xmm1,11011000b
@@ -1143,25 +1081,26 @@ end if
 	imul	ebx
 	add	.ey1,eax
       @@:
-	movzx	 eax,[xres_var]
+	movsx	eax,[xres_var]
 	cmp	.x2,eax  ;SIZE_X
 	jl	@f
 	mov	.x2,eax  ;SIZE_X
       @@:
-  ;      mov     eax,SIZE_X       ;calc memory begin in buffers
+    ;	 mov	 eax,SIZE_X	  ;calc memory begin in buffers
 	mov	ebx,.y
 	mul	ebx
 	mov	ebx,.x1
 	add	eax,ebx
+    ;	 mov	 ebx,eax
 	shl	eax,2
+    ;	 lea	 eax,[eax*3]
 	add	edi,eax 	  ; edi - screen
 	mov	esi,.z_buff	  ; z-buffer filled with dd variables
+    ;	 shl	 ebx,2
 	add	esi,eax 	  ; esi - Z buffer
 
 	mov	ecx,.x2
 	sub	ecx,.x1
-	or	ecx,ecx
-	jz	.bl_end
 	; init current variables
 	push	dword .bx1 ;.by1 .ex1 .ey1 .z1 esi
 	push	dword .ex1
@@ -1170,306 +1109,113 @@ end if
 
 	push	.z1		 ; current z shl CATMULL_SHIFT
 	push	esi
-	push	edi		 ; screen buffer ptr
-	sub	esp,4
 
-	mov	  word [.rest],0
-	shr	  ecx,1
-	jnc	  @f
-	add	  word [.rest],1
-    @@:
-	shr	  ecx,1
-	jnc	  @f
-	add	  word	[.rest],2
-    @@:
-	cmp	  ecx,0
-	jz	  .draw_last1
-
-
-	 mov	  ebx,sse_repository
-	 movd	  xmm1,.bx1
-	 shufps   xmm1,xmm1,0				
-	 movd	  xmm0,.dbx
-	 shufps   xmm0,xmm0,0				
-	 movaps   xmm7,xmm0		   ; xmm7 -> dbx
-	 cvtdq2ps xmm0,xmm0				
-	 mulps	  xmm0,[muler0123]			
-	 cvtps2dq xmm0,xmm0				
-	 paddd	  xmm1,xmm0				
-	 movaps   [.cbxI],xmm1
-	 pslld	  xmm7,2				
-	 movaps   [.dbxI],xmm7
-
-	 movd	  xmm1,.by1
-	 shufps   xmm1,xmm1,0				
-	 movd	  xmm0,.dby
-	 shufps   xmm0,xmm0,0				
-	 movaps   xmm7,xmm0		   ; xmm7 -> dby
-	 cvtdq2ps xmm0,xmm0				
-	 mulps	  xmm0,[muler0123]			
-	 cvtps2dq xmm0,xmm0				
-	 paddd	  xmm1,xmm0				
-	 movaps   [.cbyI],xmm1
-	 pslld	  xmm7,2				
-	 movaps   [.dbyI],xmm7
-
-	 movd	  xmm1,.ex1
-	 shufps   xmm1,xmm1,0				
-	 movd	  xmm0,.dex
-	 shufps   xmm0,xmm0,0				
-	 movaps   xmm7,xmm0		   ; xmm7 -> dex
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]			
-	 cvtps2dq xmm0,xmm0				
-	 paddd	  xmm1,xmm0				
-	 movaps   [.cexI],xmm1
-	 pslld	  xmm7,2				
-	 movaps   [.dexI],xmm7
-
-	 movd	  xmm1,.ey1
-	 shufps   xmm1,xmm1,0				
-	 movd	  xmm0,.dey
-	 shufps   xmm0,xmm0,0				
-	 movaps   xmm7,xmm0		   ; xmm7 -> dby
-	 cvtdq2ps xmm0,xmm0				
-	 mulps	  xmm0,[muler0123]			
-	 cvtps2dq xmm0,xmm0				
-	 paddd	  xmm1,xmm0
-	 movaps   [.ceyI],xmm1
-	 pslld	  xmm7,2				
-	 movaps   [.deyI],xmm7
-
-	 movd	  xmm1,.z1
-	 shufps   xmm1,xmm1,0
-	 movd	  xmm0,.dz
-	 shufps   xmm0,xmm0,0
-	 movaps   xmm7,xmm0		   ; xmm7 -> dz
-	 cvtdq2ps xmm0,xmm0
-	 mulps	  xmm0,[muler0123]
-	 cvtps2dq xmm0,xmm0
-	 paddd	  xmm1,xmm0
-	 movaps   [.czI],xmm1	       ; xmm1 -> cz
-	 pslld	  xmm7,2
-	 movaps   [.dzI],xmm7
-
-	 movd	  xmm7,.emap
-	 shufps   xmm7,xmm7,0
-	 movaps   [.emapI],xmm7
-
-	 movd	  xmm6,.bmap
-	 shufps   xmm6,xmm6,0
-	 movaps   [.bmapI],xmm6
-
-   ;      shr      ecx,2
-   ;      or       ecx,ecx
-   ;      jz       .bl_end
-	 movaps   xmm1,[.czI]
-	 movaps   xmm2,[.ceyI]
+if Ext >= MMX
+     pxor   mm0,mm0
+     movq   mm3,.cex   ; hi - lo -> cbx; cex
+     movq   mm4,.cey   ; hi - lo -> cby; cey
+;     movq   mm5,mm3
+;     movq   mm6,mm4
+;     psrad  mm5,ROUND
+;     psrad  mm6,ROUND
+;     movq   .ceyq,mm5
+;     movq   .cbyq,mm6
+     mov    edx,.czbuff
+else
+     cld
+end if
      .draw:
+    ; if TEX = SHIFTING   ;bump drawing only in shifting mode
+if Ext=NON
+	mov	esi,.czbuff	 ; .czbuff current address in buffer
+	mov	ebx,.cz 	 ; .cz - cur z position
+	cmp	ebx,dword[esi]
+else
+	mov	ebx,.cz
+	cmp	ebx,dword[edx]
+end if
+	jge	.skip
 
-	mov	   edi,.czbuff
-	movups	   xmm0,[edi]
-    ;    movaps     xmm1,[.czI]
-	pcmpgtd    xmm0,xmm1	     ; packed compare Z buffer
-	pmovmskb   eax,xmm0	     ; check cause if all bits are zeroed
-	or	   eax,eax	     ; xmm0 -> mask
-	jz	   .nd
+if Ext=NON
+	mov	eax,.cby
+	mov	esi,.cbx
+	sar	eax,ROUND
+	sar	esi,ROUND
+	shl	eax,TEX_SHIFT	;-
+	add	esi,eax
+	lea	esi,[esi*4]	    ;-	; esi - current b. texture addres
+	add	esi,.bmap
 
-	movaps	   xmm7,[.cbyI]
-	movaps	   xmm6,[.cbxI]
-	psrad	   xmm7,ROUND
-	psrad	   xmm6,ROUND
-	pslld	   xmm7,TEX_SHIFT
-	paddd	   xmm7,xmm6
-	pand	   xmm7,[tex_cutter]
-	pslld	   xmm7,2
-	paddd	   xmm7,[.bmapI]    ; xmm7 ->  4 adresses for b pixels
+	mov	ebx,.cex       ;.cex - current env map X
+	mov	eax,.cey       ;.cey - current	env map y
+	sar	ebx,ROUND
+	sar	eax,ROUND
 
-	movaps	   xmm6,xmm2 ;[.ceyI]
-	movaps	   xmm5,[.cexI]
-	psrad	   xmm6,ROUND
-	psrad	   xmm5,ROUND
-	pslld	   xmm6,TEX_SHIFT
-	paddd	   xmm6,xmm5
-	pand	   xmm6,[tex_cutter]
-	pslld	   xmm6,2
-	paddd	   xmm6,[.emapI]    ; xmm6 ->  4 adresses for e pixels
-if Ext >= SSE4.1
-       movups	  xmm5,[edi]
-       pblendvb   xmm5,xmm1	    ; actualize z buffer
-       movups	  [edi],xmm5
+	shl	eax,TEX_SHIFT
+	add	ebx,eax
+	lea	ebx,[ebx*4]
+	add	ebx,.emap
 
-       movaps	  xmm5,xmm7   ; AVX2 vgather.. instuction solve
-       movd	  eax,xmm5    ; this problem best
-       pinsrd	  xmm7,[eax],0 ; insert double word into first position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm7,[eax],1 ; insert double word into second position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm7,[eax],2 ; insert double word into 3th position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm7,[eax],3 ; insert double word into 4th position
-
-       movaps	  xmm5,xmm6
-       movd	  eax,xmm5
-       pinsrd	  xmm6,[eax],0 ; insert double word into first position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm6,[eax],1 ; insert double word into second position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm6,[eax],2 ; insert double word into 3th position
-       psrldq	  xmm5,4
-       movd	  eax,xmm5
-       pinsrd	  xmm6,[eax],3 ; insert double word into 4th position
 
 else
-
-	maskmovdqu xmm1,xmm0	     ; actulize z buffer
-	movd	   eax,xmm7
-	mov	   eax,[eax]
-	mov	   [.colI],eax
-	psrldq	   xmm7,4
-	movd	   eax,xmm7
-	mov	   eax,[eax]
-	mov	   [.colII],eax
-	psrldq	   xmm7,4
-	movd	   eax,xmm7
-	mov	   eax,[eax]
-	mov	   [.colIII],eax
-	psrldq	   xmm7,4
-	movd	   eax,xmm7
-	mov	   eax,[eax]
-	mov	   [.colIV],eax
-
-	movd	   eax,xmm6
-	mov	   eax,[eax]
-	mov	   [.col2I],eax
-	psrldq	   xmm6,4
-	movd	   eax,xmm6
-	mov	   eax,[eax]
-	mov	   [.col2II],eax
-	psrldq	   xmm6,4
-	movd	   eax,xmm6
-	mov	   eax,[eax]
-	mov	   [.col2III],eax
-	psrldq	   xmm6,4
-	movd	   eax,xmm6
-	mov	   eax,[eax]
-	mov	   [.col2IV],eax
-
-	movaps	   xmm6,[.colI]
-	movaps	   xmm7,[.col2I]
+	movq	mm5,mm4 ;.cey
+	psrad	mm5,ROUND
+	pslld	mm5,TEX_SHIFT
+	movq	mm6,mm3 ;.cex
+	psrad	mm6,ROUND
+	paddd	mm5,mm6
+       ; movq	 mm6,mm5
+       ; paddd	 mm5,mm5
+       ; paddd	 mm5,mm5
+	pslld	mm5,2
+	paddd	mm5,.emap
+	movd	esi,mm5
+	psrlq	mm5,32
+	movd	ebx,mm5
 end if
-	pxor	   xmm5,xmm5
-	movaps	   xmm4,xmm7
-	movaps	   xmm3,xmm6
-	punpcklbw  xmm6,xmm5
-	punpcklbw  xmm7,xmm5
-	punpckhbw  xmm4,xmm5
-	punpckhbw  xmm3,xmm5
-
-	pmullw	   xmm6,xmm7
-	pmullw	   xmm3,xmm4
-	psrlw	   xmm6,8
-	psrlw	   xmm3,8
-	packuswb   xmm3,xmm6
-	mov	   edi,.screen
-if Ext >= SSE4.1
-	movups	   xmm5,[edi]
-	pblendvb   xmm5,xmm3	     ; actualize z buffer
-	movups	   [edi],xmm5
+if Ext>=MMX
+	movd	  mm1,[esi]
+	movd	  mm2,[ebx]
+	punpcklbw mm1,mm0
+	punpcklbw mm2,mm0
+	pmullw	  mm1,mm2
+	psrlw	  mm1,8
+	packuswb  mm1,mm0
+	movd	  [edi],mm1
+	mov	  [edi+3],byte 0xff
+	mov	  ebx,.cz
+	mov	  dword[edx],ebx
 else
-	maskmovdqu xmm3,xmm0	     ; put conditionally 4 pixels
-end if
-     .nd:
-	add	.screen,16
-	add	.czbuff,16
-	movaps	xmm0,[.cbyI]
-	paddd	xmm0,[.dbyI]
-	movaps	[.cbyI],xmm0
-    ;    movaps  xmm1,[.cbxI]
-	paddd	xmm1,[.dzI]
-    ;    movaps  [.cbxI],xmm1
-    ;    movaps  xmm2,[.ceyI]
-	paddd	xmm2,[.deyI]
-    ;    movaps  [.ceyI],xmm2
-	movaps	xmm3,[.cexI]
-	paddd	xmm3,[.dexI]
-	movaps	[.cexI],xmm3
-	movaps	xmm4,[.cbxI]
-	paddd	xmm4,[.dbxI]
-	movaps	[.cbxI],xmm4
-	dec	ecx
-	jnz	.draw
-
-
-   .draw_last:
-	movd	.cz,xmm1
-	movd	.cey,xmm2
-	push	dword[.cexI]
-	pop	dword .cex
-	push	dword[.cbyI]
-	pop	dword .cby
-	push	dword[.cbxI]
-	pop	dword .cbx
-
-
-   .draw_last1:
-	movzx	ecx,word[.rest]
-	or	ecx,ecx
-	jz	.bl_end
-
-    ;    mov     edx,.cz
+	cld			; esi - tex e.
+	lodsb			; ebx - tex b.
+	mov	dl,[ebx]
+	mul	dl
+	shr	ax,8
+	stosb
+	inc	ebx
+	lodsb
+	mov	dl,[ebx]
+	mul	dl
+	shr	ax,8
+	stosb
+	inc	ebx
+	lodsb
+	mov	dl,[ebx]
+	mul	dl
+	shr	ax,8
+	stosb
+	inc	edi
+	mov	ebx,.cz
 	mov	esi,.czbuff
-	mov	edi,.screen
-    .ddraw:
-	mov	edx,.cz
-	cmp	[esi],edx
-	jle	@f
-	mov	[esi],edx  ;renew z buffer
-	mov	ebx,.cby
-	shr	ebx,ROUND
-	shl	ebx,TEX_SHIFT
-	mov	eax,.cbx
-	shr	eax,ROUND
-	add	eax,ebx
-	and	eax,TEXTURE_SIZE
-	shl	eax,2
-	add	eax,.bmap
-	mov	eax,[eax]
-
-	mov	ebx,.cey
-	shr	ebx,ROUND
-	shl	ebx,TEX_SHIFT
-	mov	edx,.cex
-	shr	edx,ROUND
-	add	edx,ebx
-	and	edx,TEXTURE_SIZE
-	shl	edx,2
-	add	edx,.emap
-	mov	edx,[edx]
-	mov	ebx,eax
-	mul	dl
-	mov	[edi],ah
-	mov	al,bh
-	mul	dh
-	mov	[edi+1],ah
-	shr	ebx,16
-	shr	edx,16
-	mov	al,bl
-	mul	dl
-	mov	[edi+2],ah
-	mov	al,bh
-	mul	dh
-	mov	[edi+3],ah
-     @@:
-	add	esi,4
+	mov	dword[esi],ebx
+	jmp	.no_skip
+end if
+     .skip:
 	add	edi,4
-	mov	eax,.dz
-	add	.cz,eax
+
+   if Ext = NON
+     .no_skip:
+	add	.czbuff,4
 	mov	eax,.dbx
 	add	.cbx,eax
 	mov	eax,.dby
@@ -1478,10 +1224,31 @@ end if
 	add	.cex,eax
 	mov	eax,.dey
 	add	.cey,eax
-	dec	 ecx
-	jnz	.ddraw
+    else
+	add	edx,4
+	paddd	mm3,.dex
+	paddd	mm4,.dey
+  ;	 movq	 mm5,mm3
+  ;	 movq	 mm6,mm4
+  ;	 psrad	 mm5,ROUND
+  ;	 psrad	 mm6,ROUND
+     ;	 movq	 .cex,mm3
+     ;	 movq	 .cey,mm4
+    end if
+	mov	eax,.dz
+	add	.cz,eax
+    if Ext = NON
+	dec	ecx
+	jnz	.draw
+    else
+	loop	.draw
+    end if
 
   .bl_end:
 	mov	esp,ebp
-ret 56
+ret 60
+
+
+
+
 

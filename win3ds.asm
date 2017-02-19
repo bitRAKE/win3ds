@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds13 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds14 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves,
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -20,7 +20,7 @@
 ;;	       texture, bump, smooth + texture, two texture and bump
 ;;	       + texture mapping pararell, edges only (smooth shaded,
 ;;	       textured lines), flat with float single precision Z
-;;	       coordinate, spot light with shadow light position
+;;	       coordinate, point light with shadow light position
 ;;	       dependent;
 ;;	    TAB / ran. light - generate three unlinear directional
 ;;	       lights (Phongs illumination);
@@ -51,7 +51,8 @@
 ;;	    F6 / bumps - switching between random bumps and texture
 ;;	       dependent;
 ;;	    F7 / texture - select  texture: red white stripes, xored face
-;;	       and blank -  witch can by used in smoothing objects edges
+;;		also blank (witch can by used in smoothing objects edges)
+;;		or texture from external file (X key);
 ;;	    F8 / save obj. - save 3d currently shown object to file
 ;;	       "object.asc" and "object.3ds";
 ;;	    F9 / cur.segm. - in Bezier rotated solid  option, also pipes
@@ -62,14 +63,22 @@
 ;;	    F12 / rotary - main rotary cyclic switching - around axis
 ;;	       X, Y, Z;
 ;;	    D  / do displ. - do displacement mapping texture dependent;
-;;	    T  / do triang. - triangulize all objects faces - it's mean
-;;	       divide each face to four smaller faces;
+;;	    T  / do triang. - triangulize objects faces from teslation
+;;	       area; it's mean divide each face inside area to four
+;;	       smaller faces;
 ;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
 ;;	    U  / rand. shd. button - random point (spot) light position
-;;	       and obliquity of plane on wihch shadow falls.
+;;	       and obliquity of plane on wihch shadow falls;
 ;;	    V / edit mesh. button - edit option, posibility to edit
 ;;	      according to vertex, single face or edge. Use left mouse
-;;	      button and yellow handlers.
+;;	      button and yellow handlers;
+;;	    W / set t. area button - determine teslation area, only
+;;	      triangles that are in this area will be teslated
+;;	      (triangulized);
+;;	    C / set t. col - set color that will by bypassed when
+;;	      teslation occured, options - black, white;
+;;	    F / dsp. factor - set diplacement factor, determine bumps
+;;	      that make displacement higher or lower;
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in
@@ -128,6 +137,7 @@ AVX = 6
 AVX2 = 7
 Ext  =	SSE3
 HEAP_MAX_SIZE = 1024 * 1024 * 20 ;1024	; = 1GB address space.
+WM_FINISH equ WM_USER+100h
 
 
 section '.text' code readable executable
@@ -163,13 +173,29 @@ start:
      lea     ecx,[ebx-3]
      cvtsi2ss xmm0,ecx
      movss   [max_clip_seg],xmm0
+ ;    lea     ecx,[ebx-7]
+ ;    cvtsi2ss xmm1,ecx
+ ;    movss   [tri_area_x2],xmm1
+ ;   tri_area_y2
      lea     ecx,[eax-3]
-     cvtsi2ss xmm0,ecx
-     movss   [max_clip_seg+4],xmm0
+     cvtsi2ss xmm2,ecx
+     movss   [max_clip_seg+4],xmm2
 
      movzx   eax,[xres_var]
      movzx   ebx,[yres_var]
+     sub     eax,6
+     sub     ebx,6
+     mov     [max_work_x],ax
+     mov     [max_work_y],bx
+     sub     eax,1
+     sub     ebx,1
+     cvtsi2ss xmm0,eax
+     cvtsi2ss xmm1,ebx
+     movss   [tri_area_x2],xmm0
+     movss   [tri_area_y2],xmm1
 
+     movzx   eax,[xres_var]
+     movzx   ebx,[yres_var]
      mul     ebx
      shl     eax,2
      mov     ebx,eax
@@ -345,11 +371,6 @@ start:
 
 
 
-
-
-
-
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;   msgLoop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -360,12 +381,19 @@ msg_loop:
     call  clear_edit_buf
     call  write_edit_bars
   @@:
-
     movzx eax,[ccounter_inc]
+    ; if custom rotate
+
     cmp   [edit_flag],0
     je	  @f
     xor   eax,eax
    @@:
+;    cmp   [rotary_flag],3
+;    jne   @f
+;    push  [custom_obj_angle]
+;    pop   eax
+;    and   eax,0xff
+  @@:
     cmp   [rotary_flag],0
     jne   @f
     add   dword[main_rotary],eax
@@ -382,8 +410,25 @@ msg_loop:
     jne   @f
     add   dword[main_rotary+8],eax
     and   dword[main_rotary+8],0xff
+    jmp   .end_rot_inc
   @@:
+    cmp   [rotary_flag],3
+    jne   @f
+    push  [custom_obj_angle]
+    pop   eax
+    and   eax,0x00ff00ff
+    mov   ebx,eax
+    shr   ebx,16
+ ;   movq  xmm0,qword[main_rot_base1]
+ ;   shufps xmm0,xmm0,11100001b
+ ;   movq  [main_rotary],xmm0
+    mov   dword[main_rotary],ebx
+    and   dword[main_rotary],0xff
+    mov   dword[main_rotary+4],eax
+    and   dword[main_rotary+4],0xff
 
+
+  @@:
   .end_rot_inc:
 
 ; draw image
@@ -401,7 +446,10 @@ msg_loop:
     sub      eax,MXRES
 
     invoke StretchDIBits,[hdc],eax,0,MXRES,MYRES,0,0,MXRES,MYRES,menu_screen,Mbmi,0,SRCCOPY
+    cmp    [tex_button_pres],1
+    jne    @f
 
+  @@:
 
     cmp  [hrt_flag],3		 ; hrt_flag indicates what object is current
     jl	 @f
@@ -414,6 +462,19 @@ msg_loop:
 
 
      invoke StretchDIBits,[hdc],eax,ebx,BXRES,BYRES,0,0,BXRES,BYRES,Bbuffer,Bbmi,0,SRCCOPY
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   @@:
 ; .no_editor:
@@ -464,7 +525,6 @@ end_loop:
 
 
 
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; WindowProc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -474,14 +534,24 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
    @@:
      cmp   [wmsg],WM_LBUTTONDOWN
      jne   .next_mess345
-     cmp   [edit_flag],0
-     je    .no_edit
+     cmp   [rotary_flag],3
+     jne   @f
+     mov   eax,[lparam]
+     mov   dword[custom_rot_start_x],eax
+   ;  movq  xmm0,[main_rotary]
+   ;  movq  qword[main_rot_base1],xmm0
+   @@:
+   ;  cmp   [edit_flag],0
+   ;  je    .no_edit
+  ;   cmp   [set_tri_area],0
+  ;   je    .edit
+  ;   jmp   .no_edit
+     .edit:
 	mov	ebx,[lparam]
 	emms
 	movd	mm1,ebx
 	mov	ebx,30 shl 16 + 1
 	movd	mm0,ebx
-      ;  movd	 mm1,[lparam]
 	movd	mm3,dword[xres_var]
 	paddw	mm3,mm0
 	pcmpgtw mm0,mm1
@@ -495,8 +565,39 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 	jz	.no_edit
 	movd	mm0,ebx
 	psubw	mm1,mm0
+
 	movd	eax,mm1
+	push	eax
        ; eax - position of cursor in "screen/work" area
+	cmp    [set_tri_area],0
+	jne    .edit_mesh
+	movzx  ebx,ax	; check if edition triangulize area
+	mov    ecx,eax
+	shr    ecx,16
+	movzx  edx,word[xres_var]
+	imul   edx,ecx
+	add    ebx,edx
+	lea    ecx,[ebx*2]
+	add    ecx,ecx
+	add    ecx,[edit_buf_ptr]
+	movzx  ecx,word[ecx]
+	cmp    ecx,65534
+	jne    @f
+	mov    [edit_tri_area],1
+      @@:
+	cmp    ecx,65535
+	jne    @f
+	mov    [edit_tri_area],2
+
+      ;   cmp	[edit_flag],0
+      ;   jne	@f
+      ;   cmp	[set_tri_area],0
+      ;   je	.no_edit
+      ;  call	set_triangulize_rect
+    ; @@:
+    @@:
+      .edit_mesh:
+	pop	eax
 	xor	edx,edx
 	call	edit_init_and_submit
 
@@ -609,12 +710,35 @@ end if
    .next_mess345:
      cmp   [wmsg],WM_MOUSEMOVE
      jne   .next_msg
-     cmp    [tex_button_pres],1
+
+     cmp   [rotary_flag],3
+     jne   @f
+     cmp   [custom_rot_start_x],0
+     je    @f
+     emms
+     movd  mm0,[lparam]
+     psubw mm0,qword[custom_rot_start_x]
+     psrlw mm0,2
+     movd  [custom_obj_angle],mm0
+  @@:
+     cmp   [edit_tri_area],0
+     je    @f
+	mov	ebx,[lparam]
+	emms
+	movd	mm1,ebx
+	mov	ebx,30 shl 16 + 1
+	movd	mm0,ebx
+	psubw	mm1,mm0
+	pmaxsw	mm1,qword[min_work_x]
+	pminsw	mm1,qword[max_work_x]
+	movd	eax,mm1
+	call	set_triangulize_rect
+     @@:
+    cmp    [tex_button_pres],1
     jne    @f
 
     movd   xmm0,[lparam]
     movd   xmm1,[tex_mov_begin_x]
-
     psubw  xmm1,xmm0
     movd   eax,xmm1
     movd   [tex_mov_begin_x],xmm0
@@ -631,6 +755,15 @@ end if
      or    eax,eax
      jz   .next_one
    @@:
+
+
+
+
+
+
+
+
+
      emms
      movd  mm0,[lparam]
  ;    mov   ebx,1 shl 16 + 1
@@ -639,6 +772,9 @@ end if
      mov   eax,30 shl 16 + 0
      movd  mm1,eax
      psubw mm0,mm1
+     pmaxsw  mm0,qword[min_work_x]
+     pminsw  mm0,qword[max_work_x]
+
      movd  dword[edit_end_x],mm0
    ;  call edit_move
    .next_one:
@@ -725,6 +861,8 @@ end if
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
      jne   .rbutd
+     mov   [custom_rot_start_x],0
+     mov   [edit_tri_area],0
      cmp    [edit_vertex_no],0
      jne    @f
      mov    eax,dword[edit_face_no]
@@ -831,7 +969,7 @@ end if
 
 
 
-if 0	  ; triangilize work
+if 0	  ; triangulize work
 	mov	ebx,[lparam]
 	emms
 	movd	mm1,ebx
@@ -914,7 +1052,8 @@ end if
     jne   @f
     call   open_texture
   @@:
-
+    mov   ecx,[wparam]
+    int3
     cmp   [wparam],VK_ESCAPE
     jne   .finish
 
@@ -1126,12 +1265,58 @@ end if
     call   normalize_plane_equation
     jmp   .end
   @@:
+;    cmp   [menu_button_number],18  ; triangukize area/rect
+;    jne   @f			    ;
+;    call   set_triangulize_rect
+;    jmp   .end
+  @@:
+    cmp   [menu_button_number],19  ; transparent displacement color
+    jne   .next
+    cmp   [disp_col_flag],0
+    jne   @f
+    mov   [displ_transparent_col],0x00ffffff
+  @@:
+    cmp   [disp_col_flag],1
+    jne   @f
+    mov   [displ_transparent_col],0
+  @@:
+    jmp   .end
+  .next:
 
+
+     cmp   [menu_button_number],20  ; displacement factor
+    jne   .next1
+    cmp   [disp_fac_flag],0
+    jne   @f
+    mov   [displac_div],5800
+  @@:
+    cmp   [disp_fac_flag],1
+    jne   @f
+    mov   [displac_div],1200
+  @@:
+    cmp   [disp_fac_flag],2
+    jne   @f
+    mov   [displac_div],24000
+  @@:
+    cmp   [disp_fac_flag],3
+    jne   @f
+    mov   [displac_div],40000
+  @@:
+
+  .next1:
+    jmp   .end
+  @@:
 
   .end:
     mov   [menu_button_number],0
     ret
 endp
+
+;******************************************************
+;*****************			***************
+;*****************  Various procedures	***************
+;*****************			***************
+;******************************************************
 
 prepare_object:
     pushad
@@ -1333,13 +1518,10 @@ local .shd_vertices rd	12
     jne   @f
     xor   eax,eax	   ; clear draw buffer
     mov   edi,[screen_ptr]
-    cld
-;    mov  ecx,XRES * YRES
     movzx ebx,[xres_var]
-;    sub   ebx,BSIZE_X
     movzx ecx,[yres_var]
     imul  ecx,ebx
-    rep   stosd
+    call  fill_aligned
     jmp   .no_blur
   @@:
     mov   ecx,1
@@ -1356,12 +1538,10 @@ local .shd_vertices rd	12
     movzx ecx,[xres_var]
     movzx ebx,[yres_var]
     imul  ecx,ebx
-    rep   stosd
-
+    call  fill_aligned
 
   .rotate:
 if 1
-
    fninit
    fld	 [one_deg]
    fld	 st
@@ -1416,11 +1596,12 @@ if 1
    pop	  ebp
 
 end if
-    cmp    [draw_flag],14
+    cmp    [draw_flag],0
     jne    .no_shadow
-  ;  int3
     ;  draw background image
 	pushad
+	push	[yres_var]
+	push	word 0
 	push	word 5500
 	push	word 5500
 	push	word 5500
@@ -1440,7 +1621,8 @@ end if
 	mov	edx,[Zbuffer_ptr]
 	call	tex_triangle_z
 
-
+	push	[yres_var]
+	push	word 0
 	push	word 5500
 	push	word 5500
 	push	word 5500
@@ -1478,8 +1660,8 @@ end if
 
 	movzx ecx,[triangles_count_var]
 	mov   esi,[triangles_ptr]
+
    .again_shd_tri:
- ;  int3
 	push   esi
 	push   ecx
 	mov    [shd_counter],0
@@ -1546,9 +1728,8 @@ end if
 	mov	 edx,0xffafafaf
 	mov	 edi,[screen_ptr]
 	mov	 esi,[shd_buffer_ptr]
-    ; int3
+
 	pushad
-    ;	 push	 ebp
 	call	triangle_shd
    if 0
 	pushad
@@ -1590,13 +1771,9 @@ end if
 
 
 .no_shadow:
-    ; set in center of window
-  ;   movss    xmm2,[scale]
- ;   shufps   xmm2,xmm2,0
 
     cmp        [edit_vertex_no],0
     je	       @f
-  ;  emms
     movd       xmm0,dword[edit_end_x]
     movd       xmm1,dword[edit_start_x]
     pxor       xmm2,xmm2
@@ -1683,7 +1860,6 @@ end if
     movdqu   xmm3,[xxadd]
     cvtdq2ps xmm3,xmm3
     xor      ecx,ecx
-;    movzx    ecx,[points_count_var]
     mov      ebx,[points_rotated_ptr]
   @@:
     movups   xmm1,[ebx]
@@ -1697,6 +1873,57 @@ end if
     cmp      cx,[points_count_var]
     jnz      @b
 
+
+    cmp [draw_flag],9
+    jge .skip_th
+
+
+    invoke CreateThread,NULL,NULL,draw_th0,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID0]
+    mov    [hthread0],eax
+    invoke  SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
+
+    invoke CreateThread,NULL,NULL,draw_th1,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID1]
+    mov  [hthread1],eax
+    invoke  SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
+if 0
+    invoke CreateThread,NULL,NULL,draw_th2,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID2]
+    mov  [hthread2],eax
+    invoke  SetThreadPriority,hthread2,THREAD_PRIORITY_TIME_CRITICAL
+
+;    mov  eax,draw_th3
+    invoke CreateThread,NULL,NULL,draw_th3,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID3]
+    mov  [hthread3],eax
+    invoke  SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
+end if
+
+    invoke SetThreadAffinityMask,[hthread0],1
+    invoke SetThreadAffinityMask,[hthread1],2
+;    invoke SetThreadAffinityMask,[hthread2],3
+;    invoke SetThreadAffinityMask,[hthread3],4
+    invoke ResumeThread,[hthread0]
+    invoke ResumeThread,[hthread1]
+;    invoke ResumeThread,[hthread2]
+;    invoke ResumeThread,[hthread3]
+
+;    invoke WaitForMultipleObjects,4,hthread0,TRUE,0
+    invoke  WaitForMultipleObjectsEx,2,hthread0,1,-1,0
+    invoke CloseHandle,hthread0
+    invoke CloseHandle,hthread1
+;    invoke CloseHandle,hthread2
+;    invoke CloseHandle,hthread3
+   jmp	@f
+   .skip_th:
+    call draw_thread
+   @@:
+if 0
 
 
  .draw:
@@ -2393,6 +2620,8 @@ end if
 
 	mov	edi,[screen_ptr]
 	mov	esi,[Zbuffer_ptr]
+	push	word 0
+	push	word[yres_var]
 	push	word[zz3]
 	push	word[zz2]
 	push	word[zz1]
@@ -2798,7 +3027,11 @@ end if
     pop    ecx
     dec    ecx
     jnz    .draw_triangle
-
+end if
+    cmp   [set_tri_area],0  ; triangukize area/rect
+    jne   @f			   ;
+    call   draw_triangulize_rect
+  @@:
     cmp  [hrt_flag],3	   ; write frame around current segment
     jl	 .no_rectangle
   @@:
@@ -2926,63 +3159,7 @@ end if
     pop      [lbuffer_ptr]
     call     write_frame
 
-if 0
-    mov     eax,[cur_seg_max_rot]      ; x max
-    mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]	; x max
-    mov     ecx,eax
-    mov     edx,[cur_seg_max_rot+4]    ; y max
-    call    linea
 
-    mov     eax,[cur_seg_max_rot]      ; x max
-    inc     eax
-    mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]	; x max
-;    inc     ecx
-    mov     ecx,eax
-    mov     edx,[cur_seg_max_rot+4]    ; y max
-    call    linea
-
-
-    mov     eax,[cur_seg_max_rot]      ; x max
-    add     eax,2
-    mov     ebx,[cur_seg_max_rot+16]   ; y min
-;    mov     ecx,[cur_seg_max_rot]	; x max
-;    add     ecx,2
-    mov     ecx,eax
-    mov     edx,[cur_seg_max_rot+4]    ; y max
-    call    linea
-
-    mov     eax,.xsegmin
-    mov     ebx,.ysegmax
-    mov     ecx,.xsegmax
-    mov     edx,.ysegmax
-    call    linea
-
-    mov     eax,.xsegmin
-    mov     ebx,.ysegmax
-    mov     ecx,.xsegmin
-    mov     edx,.ysegmin
-    call    linea
-
-    mov     eax,.xsegmin
-    inc     eax
-    mov     ebx,.ysegmax
-;    mov     ecx,.xsegmin
-;    inc     ecx
-    mov     ecx,eax
-    mov     edx,.ysegmin
-    call    linea
-
-    mov     eax,.xsegmin
-    add     eax,2
-    mov     ebx,.ysegmax
-;    mov     ecx,.xsegmin
-;    add     ecx,2
-    mov     ecx,eax
-    mov     edx,.ysegmin
-    call    linea
-end if
  @@:
    .no_rectangle:
     popad
@@ -3644,6 +3821,7 @@ include 'asc.inc'
 include 'asc_header.inc'
 include 'menu.inc'
 include 'edit.inc'
+include 'draw_thrd.asm'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -3863,7 +4041,10 @@ one_hgst_dd:
 	   dd 0.0, 0.0, 0.0, 1.0
 f2x4:
 	   dd 2.0, 2.0, 2.0, 2.0
-
+draw_thread_mask:
+	   dw 0xffff, 0x0000, 0xffff, 0x0000
+	   dw 0xffff, 0x0000, 0xffff, 0x0000
+	   dd 0, 0, 0, 0
 filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
 		   'asc objects (*.asc)',0,'*.asc',0,\
 		   'All files (*.*)',0,'*.*',0,0
@@ -3927,7 +4108,7 @@ dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
 dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 ;thorns
 dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
-	hrt_triangles_count = ($-hrt_triangles)/6
+	hrt_triangles_count = (($-hrt_triangles)/6)
 dd -1
 ;box
 
@@ -3994,7 +4175,7 @@ menu_data:
 	       dw 85		   ; x2
 	       dw 20		   ; y2
 	       db 'rotary    ',0   ; label
-	       db 3		   ; max flag  + 1 , if = 255, no flag
+	       db 4		   ; max flag  + 1 , if = 255, no flag
   rotary_flag  db 0		   ; flag
 	       dd axl_f 	   ; offset to flags description
 	       dw 1		   ; button number
@@ -4073,7 +4254,7 @@ menu_data:
 	       dw 140
 	       db 'dr. model ',0
 	       db 15
-     draw_flag db 14
+     draw_flag db 8
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -4226,22 +4407,56 @@ end if
 	       dw 0		   ; key 2 if '0' - none
 
 
-;		dw 0
-;		dw 130		      ; x1
-;		dw 102		      ; y1
-;		dw 212		      ; x2
-;		dw 120
-;		db 'set t.area',0
-;		db 2
-; set_tri_area	db 0
-;		dd -1		   ; if 0xffffffff - no flag desc
-;		dw 18
-;		dw 0x57
-;		dw 0
+	       dw 0
+	       dw 130		     ; x1
+	       dw 102		     ; y1
+	       dw 212		     ; x2
+	       dw 120
+	       db 'set t.area',0
+	       db 2
+ set_tri_area  db 1
+	       dd on_of_f	   ; if 0xffffffff - no flag desc
+	       dw 18
+	       dw 0x57		   ; W
+	       dw 0
+
+	       dw 0	      ; set displacement transparent col
+	       dw 130		     ; x1
+	       dw 122		     ; y1
+	       dw 212		     ; x2
+	       dw 140
+	       db 'set t. col',0
+	       db 2
+ disp_col_flag	db 0
+	       dd displac_f	     ; if 0xffffffff - no flag desc
+	       dw 19
+	       dw 0x43
+	       dw 0
+
+	       dw 0		   ; mark if button chosen
+	       dw 130		   ; x1
+	       dw 142		    ; y1
+	       dw 212		   ; x2
+	       dw 160		   ; y2
+	       db 'dsp factor',0   ; label
+	       db 4		   ; max flag  + 1 , if = 255, no flag
+  disp_fac_flag  db 0		     ; flag
+	       dd d_factor_f	      ; offset to flags description
+	       dw 20		   ; button number
+	       dw 0x46		   ; key 1    'V'
+	       dw 0		   ; key 2 if '0' - none
 
 	       dw -1  ; <- end flag
 
 end if
+d_factor_f:
+     db '1   ',0
+     db '2   ',0
+     db '3   ',0
+     db '4   ',0
+displac_f:
+     db 'whit',0
+     db 'blck',0
 edit_f:
      db 'off ',0
      db 'vert',0
@@ -4265,6 +4480,7 @@ axl_f:
      db 'y   ',0
      db 'x   ',0
      db 'z   ',0
+     db 'cust',0
 on_of_f:
      db 'on  ',0
      db 'off ',0
@@ -4287,15 +4503,22 @@ run_st_f:
  ;   .lx dd -200
  ;   .ly dd -200
  ;   .lz dd -200
+    custom_obj_angle dd 0
+    custom_rot_start_x dw 0, 0
     edit_vertex_no  dw 0
     edit_face_no    dq 0
     edit_edge_no    dd 0
+    edit_tri_area   db 0
+    displ_transparent_col dd 0x00ffffff
 align 16
-    tri_area_x1     dd 0  ; triangulize area
-    tri_area_y1     dd 0
+    tri_area_x1     dd 7.0  ; triangulize area
+    tri_area_y1     dd 7.0
     tri_area_x2     dd 2000.0
     tri_area_y2     dd 2000.0
-
+    min_work_x	    dw 6
+    min_work_y	    dw 6
+    max_work_x	    dw 2000
+    max_work_y	    dw 2000
     msg     MSG
     rect    RECT
     ofn     OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
@@ -4304,6 +4527,17 @@ align 16
     ps PAINTSTRUCT
 
       ; single pipe points count
+    ThreadID0	dd ?
+    ThreadID1	dd ?
+    ThreadID2	dd ?
+    ThreadID3	dd ?
+;    main_rot_base1 dd ?
+;    main_rot_base2 dd ?
+
+    hthread0	    rd 1
+    hthread1	    rd 1
+    hthread2	    rd 1
+    hthread3	    rd 1
     whole_xres	    dw ?
     whole_yres	    dw ?
     xres_var	    dw ?
