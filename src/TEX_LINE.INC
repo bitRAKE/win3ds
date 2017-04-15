@@ -65,7 +65,9 @@ macro .draw_pixel
     mov 	ebx,[.ctex_x]
     sar 	ebx,ROUND
     add 	eax,ebx
+    and 	eax,TEXTURE_SIZE
     shl 	eax,2
+
     add 	eax,[.tex_buffer]
     mov 	eax,[eax]
     mov 	[edi],eax

@@ -331,11 +331,15 @@ write_edit_bars:
     mov      word[ebx],dx
     add      ebx,2
     add      edi,4
-    loop     @b
+    sub      ecx,1
+    jnz      @b
+   ; loop     @b
     add      edi,[.x_res4m24]
     add      ebx,[.x_res2m12]
     pop      ecx
-    loop     .oop
+    sub      ecx,1
+    jnz      .oop
+  ;  loop     .oop
 
   .skip:
     pop     esi
@@ -412,11 +416,15 @@ write_edit_bars:
     movq     [ebx],xmm7
     add      ebx,6
     add      edi,4
-    loop     @b
+   ; loop     @b
+    sub      ecx,1
+    jnz      @b
     add      edi,[.x_res4m24]
     add      ebx,[.x_res6m36]
     pop      ecx
-    loop     .oop_f
+    sub      ecx,1
+    jnz      .oop_f
+ ;   loop     .oop_f
 
   .skip_face:
     pop     ecx
@@ -510,8 +518,8 @@ ret
 bar_edge:
  ;  ecx - edge index; signature
  ;  xmm0 - coordinates
- ;  edx  - yresm4
- ;  esi  - xresm4
+ ;  edx  - xresm4
+ ;  esi  - yresm4
     push     ebp
     mov      ebp,esp
 
@@ -532,9 +540,9 @@ bar_edge:
     movd     eax,xmm0
     psrldq   xmm0,4
     movd     ebx,xmm0
-    cmp      eax,5
+    cmp      eax,4
     jle      .skip
-    cmp      ebx,5
+    cmp      ebx,4
     jle      .skip
     cmp      ebx,dword[.yresm4]
     jge      .skip
@@ -562,11 +570,13 @@ bar_edge:
     mov      [ebx],edx
     add      ebx,4
     add      edi,4
-    loop     @b
+    sub      ecx,1
+    jnz      @b
     add      edi,[.add]
     add      ebx,[.add]
     pop      ecx
-    loop     .oop_ed
+    sub      ecx,1
+    jnz      .oop_ed
   .skip:
    mov	     esp,ebp
    pop	     ebp
@@ -577,9 +587,14 @@ clear_edit_buf:
   movzx ecx,[xres_var]
   movzx eax,[yres_var]
   imul	ecx,eax
-  cld
+;  cld
   shr	ecx,1
   lea	ecx,[ecx*3]
   xor	eax,eax
-  rep	stosd
+ @@:
+  mov	[edi],eax
+  add	edi,4
+  sub	ecx,1
+  jnz	@b
+;  rep	 stosd
 ret

@@ -989,7 +989,7 @@ end if
 	mov	ebx,.x2
 	sub	ebx,.x1
 
-if Ext>=SSE
+if Ext>=SSE	 ; sse pseudo optimization to avoid many divisions
 
        sub	 esp,16
        cvtsi2ss  xmm3,ebx	     ;rcps
@@ -1110,70 +1110,37 @@ end if
 	push	.z1		 ; current z shl CATMULL_SHIFT
 	push	esi
 
-if Ext >= MMX
-     pxor   mm0,mm0
-     movq   mm3,.cex   ; hi - lo -> cbx; cex
-     movq   mm4,.cey   ; hi - lo -> cby; cey
-;     movq   mm5,mm3
-;     movq   mm6,mm4
-;     psrad  mm5,ROUND
-;     psrad  mm6,ROUND
-;     movq   .ceyq,mm5
-;     movq   .cbyq,mm6
-     mov    edx,.czbuff
-else
-     cld
-end if
+
+       pxor   mm0,mm0
+       movq   mm3,.cex	 ; hi - lo -> cbx; cex
+       movq   mm4,.cey	 ; hi - lo -> cby; cey
+       mov    edx,.czbuff
+
+
+
      .draw:
-    ; if TEX = SHIFTING   ;bump drawing only in shifting mode
-if Ext=NON
-	mov	esi,.czbuff	 ; .czbuff current address in buffer
-	mov	ebx,.cz 	 ; .cz - cur z position
-	cmp	ebx,dword[esi]
-else
 	mov	ebx,.cz
 	cmp	ebx,dword[edx]
-end if
 	jge	.skip
 
-if Ext=NON
-	mov	eax,.cby
-	mov	esi,.cbx
-	sar	eax,ROUND
-	sar	esi,ROUND
-	shl	eax,TEX_SHIFT	;-
-	add	esi,eax
+	movq	mm1,mm4
+	movq	mm2,mm3
+
+	psrad	mm1,ROUND
+	pslld	mm1,TEX_SHIFT
+	psrad	mm2,ROUND
+	paddd	mm2,mm1
+	movd	ebx,mm2
+	and	ebx,TEXTURE_SIZE
+	psrlq	mm2,32
+	movd	esi,mm2
+	and	esi,TEXTURE_SIZE
+	lea	ebx,[ebx*4]
+	add	ebx,.emap
 	lea	esi,[esi*4]	    ;-	; esi - current b. texture addres
 	add	esi,.bmap
 
-	mov	ebx,.cex       ;.cex - current env map X
-	mov	eax,.cey       ;.cey - current	env map y
-	sar	ebx,ROUND
-	sar	eax,ROUND
 
-	shl	eax,TEX_SHIFT
-	add	ebx,eax
-	lea	ebx,[ebx*4]
-	add	ebx,.emap
-
-
-else
-	movq	mm5,mm4 ;.cey
-	psrad	mm5,ROUND
-	pslld	mm5,TEX_SHIFT
-	movq	mm6,mm3 ;.cex
-	psrad	mm6,ROUND
-	paddd	mm5,mm6
-       ; movq	 mm6,mm5
-       ; paddd	 mm5,mm5
-       ; paddd	 mm5,mm5
-	pslld	mm5,2
-	paddd	mm5,.emap
-	movd	esi,mm5
-	psrlq	mm5,32
-	movd	ebx,mm5
-end if
-if Ext>=MMX
 	movd	  mm1,[esi]
 	movd	  mm2,[ebx]
 	punpcklbw mm1,mm0
@@ -1185,64 +1152,17 @@ if Ext>=MMX
 	mov	  [edi+3],byte 0xff
 	mov	  ebx,.cz
 	mov	  dword[edx],ebx
-else
-	cld			; esi - tex e.
-	lodsb			; ebx - tex b.
-	mov	dl,[ebx]
-	mul	dl
-	shr	ax,8
-	stosb
-	inc	ebx
-	lodsb
-	mov	dl,[ebx]
-	mul	dl
-	shr	ax,8
-	stosb
-	inc	ebx
-	lodsb
-	mov	dl,[ebx]
-	mul	dl
-	shr	ax,8
-	stosb
-	inc	edi
-	mov	ebx,.cz
-	mov	esi,.czbuff
-	mov	dword[esi],ebx
-	jmp	.no_skip
-end if
      .skip:
-	add	edi,4
 
-   if Ext = NON
-     .no_skip:
-	add	.czbuff,4
-	mov	eax,.dbx
-	add	.cbx,eax
-	mov	eax,.dby
-	add	.cby,eax
-	mov	eax,.dex
-	add	.cex,eax
-	mov	eax,.dey
-	add	.cey,eax
-    else
+	add	edi,4
 	add	edx,4
 	paddd	mm3,.dex
 	paddd	mm4,.dey
-  ;	 movq	 mm5,mm3
-  ;	 movq	 mm6,mm4
-  ;	 psrad	 mm5,ROUND
-  ;	 psrad	 mm6,ROUND
-     ;	 movq	 .cex,mm3
-     ;	 movq	 .cey,mm4
-    end if
+
 	mov	eax,.dz
 	add	.cz,eax
-    if Ext = NON
-	dec	ecx
+	sub	ecx,1
 	jnz	.draw
-    else
-	loop	.draw
-    end if
 
   .bl_end:
 	mov	esp,ebp

@@ -1,3 +1,250 @@
+
+remove_redundant_vert:	  ; remove redundand vertices
+; in:
+;     registers:
+;	 eax - approximation tolerancy (as dword float)
+;     globals:
+;	 points_r_ptr, triangles_ptr. points_count_var, triangles_couny_var
+; out:
+;     recomputed vertices (points) and faces (triangles) list
+   push ebp
+   mov	ebp,esp
+   sub	esp,64
+
+   .new_vertices_ptr	 equ dword[ebp-4] ; ptr to new vertices (each have its old index)
+   .old_vertices_ptr	 equ dword[ebp-8]
+   .cnt_new_vert	 equ dword[ebp-12]
+   .cnt_old_vert	 equ word [ebp-16]
+   .red_table_ind	 equ dword[ebp-20]
+   .cur_new_vertices_ptr equ dword[ebp-24] ;ptr of indexes of reedundant vertices
+   .cnt_vert		 equ word [ebp-26]
+   .temp_tri_ptr	 equ dword[ebp-30]  ; tri list with one byte pro index
+					    ; for mark purposes
+;   mov     eax,0.0009	  ; set approximation tolerancy
+   movd    xmm7,eax
+   shufps  xmm7,xmm7,0
+
+   ; alloc mem for new lists
+   movzx   eax,[triangles_count_var]
+   mul	   [i9]
+   add	   eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	  .temp_tri_ptr,eax
+
+
+   movzx   eax,[points_count_var]
+   mul	   [i14]
+   add	   eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	  .new_vertices_ptr,eax
+
+
+   movzx   eax,[points_count_var]
+   mul	   [i14]
+   add	   eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or	   eax,eax
+   jnz	   @f
+   int3
+ @@:
+   mov	  .old_vertices_ptr,eax
+
+
+
+   mov	 esi,[points_r_ptr]
+   mov	 edi,.old_vertices_ptr
+   movzx ecx,[points_count_var]
+ @@:
+   movups xmm0,[esi]
+   movups [edi],xmm0
+   mov	  word[edi+12],0x0
+   add	  esi,12
+   add	  edi,14
+   sub	  ecx,1
+   jnz	  @b
+
+
+   mov	   ebx,.old_vertices_ptr  ;[points_r_ptr]
+   xor	   ecx,ecx
+   push    .new_vertices_ptr
+   pop	   .cur_new_vertices_ptr
+
+
+ .next_vert:
+   push    ecx
+   mov	   .cnt_old_vert,cx
+   movups  xmm0,[ebx]
+   cmp	   word[ebx+12],0xffff
+   je	   .non_vertex
+
+   mov	   edx,.new_vertices_ptr
+   xor	   ecx,ecx
+ .look_for_red:
+   push    ecx
+   cmp	   word[edx+12],0xffff
+   je	   .red_not_found  ; [edx+12] marked if redundant
+   movaps  xmm1,xmm0
+   movaps  xmm6,xmm0
+   subps   xmm1,xmm7
+   addps   xmm6,xmm7
+   movups  xmm2,[edx]
+   cmpltps  xmm1,xmm2
+   cmpltps  xmm6,xmm2
+   pxor     xmm1,xmm6
+   pmovmskb eax,xmm1
+   and	   eax,0x00000fff
+   cmp	   ax,0x0fff
+   jne	   .red_not_found  ; redundant vetexr found -> ecx - its index
+
+   mov	   word[edx+12],0xffff	 ; mark red
+
+  ; renew triangles list
+   mov	   esi,[triangles_ptr]
+   mov	   ax,cx
+   xor	   ecx,ecx
+   movzx   edi,[triangles_count_var]
+   lea	   edi,[edi*3]
+ .next:
+   cmp	   word[esi],ax
+   jne	   @f
+   push    .cnt_old_vert
+   pop	   word[esi]
+  @@:
+   add	   esi,2
+   add	   ecx,1
+   cmp	   ecx,edi
+   jne	   .next
+
+ .red_not_found:
+   pop	   ecx
+   add	   ecx,1
+   add	   edx,14  ;12
+   cmp	   cx,[points_count_var]
+   jne	   .look_for_red       ; look for redundant
+
+   mov	   eax,.cur_new_vertices_ptr
+   movups  [eax],xmm0
+   push    .cnt_old_vert
+   pop	   word[eax+12]
+   add	   .cur_new_vertices_ptr,14
+ .non_vertex:
+   add	   ebx,14
+   pop	   ecx
+   add	   ecx,1
+   cmp	   cx,[points_count_var]
+   jne	   .next_vert
+; w liscie new_vert sa nowe vertexy i ich stary index
+; lista triang tez wymaga poprawienia na nowe indexy
+
+; in the list pointed by .new_vertices_ptr are new
+; vertices and its old index, list pointed by triangles_ptr need
+; renew too, instead old, it will be new indexes
+if 0
+  xor	  ecx,ecx
+@@:
+  mov	  esi,.new_vertices_ptr  ; .cur
+  mov	  edi,[points_r_ptr]
+  movups  xmm0,[esi]
+  movlps  [edi],xmm0
+  movhlps xmm0,xmm0
+  movss   [edi],xmm0
+  add	  esi,14
+  add	  edi,12
+  add	  ecx,1
+  cmp	  cx,[points_count_var]
+  jnz	  @b
+end if
+if 1
+
+  movzx ecx,[triangles_count_var]
+  lea	ecx,[ecx*3]
+  mov	esi,[triangles_ptr]
+  mov	edi,.temp_tri_ptr
+ @@:
+  push	word[esi]
+  pop	word[edi]
+  mov	byte[edi+2],0
+  add	esi,2
+  add	edi,3
+  sub	ecx,1
+  jnz	@b
+
+  mov	esi,.new_vertices_ptr
+  mov	.cnt_vert,0
+ .next_new_vert:
+  movzx eax,word[esi+12]
+  cmp	ax,0xffff  ; check if redundant
+  je	.skip_vrt
+  xor	ecx,ecx
+  mov	edx,.temp_tri_ptr
+  movzx ebx,[triangles_count_var]
+  lea	ebx,[ebx*3]
+ .next_index:
+  cmp	[edx],ax
+  jne	@f
+  cmp	byte[edx+2],0  ; was the index previously changed ?
+  jne	@f
+  push	.cnt_vert
+  pop	word[edx]
+  mov	byte[edx+2],0xff
+ @@:
+  add	edx,3
+  add	ecx,1
+  cmp	ecx,ebx
+  jne	.next_index
+  add	.cnt_vert,1
+ .skip_vrt:
+  add	esi,14
+  cmp	esi,.cur_new_vertices_ptr
+  jle	.next_new_vert
+
+  mov	esi,.temp_tri_ptr   ; save desired data in 'global' list
+  mov	edi,[triangles_ptr]
+  movzx ecx,[triangles_count_var]
+  lea	ecx,[ecx*3]
+ @@:
+  push	word[esi]
+  pop	word[edi]
+  add	esi,3
+  add	edi,2
+  sub	ecx,1
+  jnz	@b
+
+;  renew list pointed by [points_r_ptr]
+  mov	esi,.new_vertices_ptr
+  mov	edi,[points_r_ptr]
+  xor	ecx,ecx
+  xor	edx,edx
+ .again:
+  movups   xmm0,[esi]
+  cmp	   word[esi+12],0xffff
+  je	   .skip
+  movups   [edi],xmm0
+  add	   edx,1
+  add	   edi,12
+ .skip:
+  add	   esi,14
+  add	   ecx,1
+  cmp	   cx,[points_count_var]
+  jnz	   .again
+  mov	   [points_count_var],dx
+end if
+
+  invoke  VirtualFree ,.new_vertices_ptr ,0 , MEM_RELEASE
+  invoke  VirtualFree ,.old_vertices_ptr ,0 , MEM_RELEASE
+  invoke  VirtualFree ,.temp_tri_ptr ,0 , MEM_RELEASE
+  mov	   esp,ebp
+  pop	   ebp
+ret
+
 set_triangulize_rect:
 ; in eax - coords y shl 16 + x
 	movd	  xmm0,eax

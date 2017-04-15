@@ -449,7 +449,7 @@ else
 
     add      esi,12
     add      edi,12
-    dec      ecx
+    sub      ecx,1
     jne      .again
 ;    mov      [edi],dword -1
 end if

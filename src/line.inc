@@ -1,10 +1,10 @@
 ; Line drawing procedure by Pablo Reda.
-; Some adjustments by macgub.
+
 ;******************************************* 
 linea:	; eax=x1 ebx=y1 ecx=x2 edx=y2
-     ;	 .col	 equ ebp+4
-     ;	 mov	 ebp,esp
-	cmp ebx,edx 
+
+
+	cmp ebx,edx
 	je horizontal 
 	jg .noswap 
 	xchg eax,ecx 
@@ -51,19 +51,18 @@ horizontal:  ; eax=x1 ebx=y1 ecx=x2
 .nn:
 	imul ebx,[screen_width_var] ;edi
 	add eax,ebx
-	lea edi,[eax*4]
+    ;	 lea edi,[eax*4]
     ;	 add  edi,[line_buffer_var]  ; bit more universal
 	mov edi,[lbuffer_ptr]
 	lea edi,[edi+eax*4]
 	push  eax
-.l:
-	cld
-	mov eax,[line_color]  ;0x0000ff00
-	rep stosd
 
-;	 mov dword [edi],$ff00
-;	 add edi,4
-;	 sub ecx,1
-;	 jnz .l
+	mov eax,[line_color]  ;0x0000ff00
+
+.l:
+	mov dword [edi],eax
+	add edi,4
+	sub ecx,1
+	jnz .l
 	pop  eax
 	ret 
