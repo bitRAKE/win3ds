@@ -1,16 +1,16 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds15 - *.3ds / *.asc files viewer + demonstration of
-;;	    several graphics effects + tiny based on Bezier curves,
+;; program: Win3ds16 - *.3ds / *.asc files viewer + demonstration of
+;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
 ;; web	 :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
-;; This application don't uses any 3d graphic library
-;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
-;; to all, who was helping me to do it.
-;; Program needs SSE3, SSE4.1 or AVX extension.
+;; This application don't uses any particular 3d graphic library.
+;; Written from scratch in pure assembler. Thanks to all, who was
+;; helping me to do it.
+;; Program needs SSE3 extension.
 ;; Coding style is rather ugly. Other words it's my own mess. ;)
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -21,7 +21,8 @@
 ;;	       + texture mapping pararell, edges only (smooth shaded,
 ;;	       textured lines), flat with float single precision Z
 ;;	       coordinate, point light with shadow light position
-;;	       dependent;
+;;	       dependent, real Phongs shading with float normal vector
+;;	       interpolation;
 ;;	    TAB / 'ran. light' - generate three unlinear directional
 ;;	       lights (Phongs illumination);
 ;;	    F1 / 'mot. blur' - motion blur on/off;
@@ -86,6 +87,11 @@
 ;;	      of bezier patches);
 ;;	    E / 'b. derives' button - draw bezier derives, selected by B
 ;;	      key;
+;;	      't&d wh|pos' button - triangulation & displacement options
+;;	       if set on 'posi' - only positive z cooficient vertices are
+;;	       affected, if set on 'whol' all vertices are in triangulation
+;;	       and displacement process affected;
+;;	      'speed' button - toggle speed;
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in
@@ -105,44 +111,40 @@ format PE GUI 4.0
 entry start
 
 include '/include/win32a.inc'
+
 BSEGMENTS = 2	    ; Bezier curve segments count
-BPIPES = 1	    ; Bezier pipes count (only in solid and pipes
+BPIPES	  = 1	       ; Bezier pipes count (only in solid and pipes
 		    ; pararell editing cause).
 BROTSOLIDS =  BSEGMENTS - BPIPES
-BXRES	 equ 400 ;1600 ;1200 ;800      ;choose window size of bezier curve editor area
-BYRES	 equ 400 ; 900 ; 675 ;450
-BSIZE_X  equ BXRES
-BSIZE_Y  equ BYRES
-MXRES	 equ BXRES  ; menu window size
-MYRES	 equ 250 ;BYRES
-BROUND	 equ 8
+BXRES	   equ 400 ;1600 ;1200 ;800 ;choose window size of bezier curve editor area
+BYRES	   equ 400 ; 900 ; 675 ;450
+BSIZE_X    equ BXRES
+BSIZE_Y    equ BYRES
+MXRES	   equ BXRES  ; menu window size
+MYRES	   equ 250 ;BYRES
+BROUND	   equ 8
 
 BROTARY_STEPS = BSTEPS	 ; BROTARY_STEPS and BSTEPS  must have the same
 		     ; value (both determines object quality|)
 BSTEPS = 24
 
-
-;XRES = 600 ;800 ;1600 ;1200 ;800      ;choose screen size
-;YRES = 600  ;450 ;900 ; 675 ;450
-;SIZE_X  = XRES
-;SIZE_Y  = YRES
-TEX_X = 512    ; texture size
-TEX_Y = 512
-TEXTURE_SIZE EQU (TEX_X * TEX_Y)-1
-TEX_SHIFT = 9
+TEX_X  = 512	; texture size
+TEX_Y  = 512
+TEXTURE_SIZE	EQU (TEX_X * TEX_Y)-1
+TEX_SHIFT	= 9
 TRIANGLES_COUNT equ 4
-POINTS_COUNT equ 4
-MAX_COUNTER equ 16    ; b_surface.inc  - determines triangles count
-ROUND equ 8
-NON  = 0  ; --\
-MMX  = 1  ;    > this definitions are only for upside down
-SSE  = 2  ; --/  compatible reasons
-SSE2 = 3
-SSE3 = 4
+POINTS_COUNT	equ 4
+MAX_COUNTER	equ 16	  ; b_surface.inc  - determines triangles count
+ROUND		equ 8
+NON    = 0  ; --\
+MMX    = 1  ;	 > this definitions are only for upside down
+SSE    = 2  ;	 > compatible reasons
+SSE2   = 3  ; --/
+SSE3   = 4
 SSE4.1 = 5
-AVX = 6
-AVX2 = 7
-Ext  =	SSE3
+AVX    = 6
+AVX2   = 7
+Ext    =  SSE3	 ; as minimal
 ;HEAP_MAX_SIZE = 1024 * 1024 * 20 ;1024  ; = 1GB address space.
 WM_FINISH equ WM_USER+100h
 
@@ -161,15 +163,15 @@ start:
     mov [wc.hCursor],eax
 
      invoke  GetSystemMetrics,SM_CXSCREEN
-  ;   mov     eax,1000
+     and     eax,0xfffffffe
      mov     [whole_xres],ax
-     sub      eax,MXRES    ; place for menu and bezier curves area
+     sub     eax,MXRES	  ; place for menu and bezier curves area
      mov     ebx,eax
      mov     [xres_var],ax
      shr     eax,1
      mov     [xxadd],eax
      invoke  GetSystemMetrics,SM_CYSCREEN
-  ;   mov     eax,600
+     and     eax,0xfffffffe
      mov     [whole_yres],ax
      sub     eax,100
      mov     [yres_var],ax
@@ -506,7 +508,9 @@ msg_loop:
 
     cmp    [edit_flag],0
     jne    @f
-    invoke Sleep,2
+    cmp    [speed_flag],1
+    je	   @f
+    invoke Sleep,3
   @@:
     invoke PeekMessage,msg,0,0,0,PM_NOREMOVE
     or eax,eax
@@ -1337,7 +1341,7 @@ end if
      pop   dword[derv_rect_ptr]
      push  dword tpot_nodes
      pop   dword[derv_nodes_ptr]
-     mov   [bez_patch_count],32  ;26  ;16
+     mov   [bez_patch_count],32
      mov   [bez_nodes_count],306
      jmp   .forward_bez
    @@:
@@ -1347,7 +1351,7 @@ end if
      pop   dword[derv_rect_ptr]
      push  dword tcup_nodes
      pop   dword[derv_nodes_ptr]
-     mov   [bez_patch_count],26  ;16
+     mov   [bez_patch_count],26
      mov   [bez_nodes_count],251
      jmp   .forward_bez
    @@:
@@ -1374,19 +1378,6 @@ end if
     call  normalize_object1
     popad
 
- ;   call  clear_edit_buf
-
-;  in esi - ptr to derives
-;     edi - derive vertices list
-;     ebx - derive indexes list
-;     ecx - number of surfaces
-if 0
-     mov   esi,bssurface_derives
-     mov   edi,derives_vertices
-     mov   ebx,derives_indexes
-     movzx ecx,[bez_patch_count]
-     call  do_derives_lists
-end if
 if 1
 ;     unpack list
     ;  bssurface_derv_unpacked
@@ -1410,17 +1401,7 @@ if 1
      jnz     @b
 
 end if
-if 0
 
-     pushad
-     push  dword bssurface_derv_unpacked
-     movzx ecx,[bez_patch_count]
-     shl   ecx,4
-     push  ecx
-     call  normalize_object1
-     popad
-
-end if
 
 
 
@@ -1445,9 +1426,6 @@ if 1
      .cur_tri_l equ dword[ebp-8]
      mov   .bez_cnt, 0	 ; counter
      mov   .cur_tri_l,0
-
-;     mov    eax,.bez_cnt  ;[derives_inde
-
 
 
    .bez_again:
@@ -1602,9 +1580,6 @@ end if
 
 
 
-
-
-
   .end_bez:
  ; remove redundant vertices witch are on border of each 'sticked' patch
       cmp   [tolerancy_flag],0
@@ -1646,19 +1621,19 @@ end if
   @@:
     cmp   [disp_fac_flag],1
     jne   @f
-    mov   [displac_div],8000
+    mov   [displac_div],13000
   @@:
     cmp   [disp_fac_flag],2
     jne   @f
-    mov   [displac_div],10000
+    mov   [displac_div],30000
   @@:
     cmp   [disp_fac_flag],3
     jne   @f
-    mov   [displac_div],15000
+    mov   [displac_div],60000
   @@:
 
   .next1:
-    jmp   .end
+;    jmp   .end
   @@:
 
   .end:
@@ -1844,6 +1819,72 @@ open_file:
    invoke  ExitProcess,[msg.wParam]
 ret
 
+rotate_normals:
+   push   ebp
+   mov	  esi,[points_normals_ptr]	     ; rotate normals
+   mov	  edi,[points_normals_rotated_ptr]
+   movzx  ecx,[points_count_var]
+   lea	  ebx,[matrix]
+   call   rotary
+   pop ebp
+ret
+
+rotate_points:
+   mov	esi,matrix
+   mov	edi,matrix_scaled
+   mov	ecx,36/4
+ @@:
+   push dword[esi]
+   pop	dword[edi]
+   add	esi,4
+   add	edi,4
+   sub	ecx,1
+   jnz	@b
+
+   push   ebp
+   lea	esi,[matrix_scaled] ;esi - pointer to 3x3 matrix
+   mov	ebx,scale     ;ebx - ptr to scale
+   call add_scale_to_matrix
+
+   cmp	  [bezier_flag],0
+   je	  .no_bez_rot
+
+
+
+   push   ebp
+   mov	  esi,[derv_nodes_ptr] ; bssurface_derives
+    ; rotate bezier surf. nodes
+   mov	  edi,derv_nodes_rot
+   movzx  ecx,[bez_nodes_count]
+   lea	  ebx,[matrix_scaled]
+   call   rotary
+   pop ebp
+
+    movdqu   xmm3,[xxadd]
+    cvtdq2ps xmm3,xmm3
+    xor      ecx,ecx
+    movzx    eax,[bez_nodes_count]
+    mov      ebx,derv_nodes_rot  ;bssurface_derives_rotated
+  @@:
+    movups   xmm1,[ebx]
+ ;   mulps    xmm1,xmm2
+    addps    xmm1,xmm3
+    movlps   [ebx],xmm1
+    movhlps  xmm1,xmm1
+    movss    [ebx+8],xmm1
+    add      ebx,12
+    add      ecx,1
+    cmp      ecx,eax
+    jnz      @b
+ .no_bez_rot:
+   lea	  ebx,[matrix_scaled]
+   movzx  ecx,[points_count_var]
+   mov	  esi,[points_r_ptr]
+   mov	  edi,[points_rotated_ptr]
+   call   rotary
+   pop	  ebp
+ret
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; g_draw - draw to screen buffer; main program proc
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1886,7 +1927,9 @@ local .shd_vertices rd	12
   .no_blur:
     cmp   [draw_flag],10
     je	  @f
-    mov   eax,5000*65536    ; make background to Zbuffer
+    cmp   [draw_flag],15
+    je	  @f
+    mov   eax,5000*65536    ; make background in Zbuffer
     jmp   .m_back
   @@:
     mov   eax,6000.1
@@ -1928,100 +1971,27 @@ if 1
    ; edi -  desired matrix
    popad
 
-   push   ebp
-   mov	  esi,[points_normals_ptr]	     ; rotate normals
-   mov	  edi,[points_normals_rotated_ptr]
-   movzx  ecx,[points_count_var]
-   lea	  ebx,[matrix]
-   call   rotary
-   pop ebp
+    invoke CreateThread,NULL,NULL,rotate_points,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID0]
+    mov    [hthread0],eax
+    invoke SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
+    invoke SetThreadAffinityMask,[hthread0],1
+    invoke ResumeThread,[hthread0]
+
+    invoke CreateThread,NULL,NULL,rotate_normals,\
+	   NULL,NORMAL_PRIORITY_CLASS,\
+	   [ThreadID1]
+    mov    [hthread1],eax
+    invoke SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
+    invoke SetThreadAffinityMask,[hthread1],1
+    invoke ResumeThread,[hthread1]
 
 
 
-
-   push   ebp
-   lea	esi,[matrix] ;esi - pointer to 3x3 matrix
-   mov	ebx,scale     ;ebx - ptr to scale
-   call add_scale_to_matrix
-
-   cmp	  [bezier_flag],0
-   je	  .no_bez_rot
-
-
-;   push   ebp
-;   mov    esi,bssurface_derv_unpacked ; bssurface_derives
-;    ; rotate bezier surf. derives
-;   mov    edi,bssurface_derives_rotated
-;   movzx  ecx,[bez_patch_count]
-;   shl    ecx,4
-;   lea    ebx,[matrix]
-;   call   rotary
-;   pop ebp
-
-
-   push   ebp
-   mov	  esi,[derv_nodes_ptr] ; bssurface_derives
-    ; rotate bezier surf. nodes
-   mov	  edi,derv_nodes_rot
-   movzx  ecx,[bez_nodes_count]
-   lea	  ebx,[matrix]
-   call   rotary
-   pop ebp
-
-if 0
-    movdqu   xmm3,[xxadd]
-    cvtdq2ps xmm3,xmm3
-    xor      ecx,ecx
-    movzx    eax,[bez_patch_count]
-    shl      eax,4
-    mov      ebx,bssurface_derives_rotated
-  @@:
-    movups   xmm1,[ebx]
- ;   mulps    xmm1,xmm2
-    addps    xmm1,xmm3
-    movlps   [ebx],xmm1
-    movhlps  xmm1,xmm1
-    movss    [ebx+8],xmm1
-    add      ebx,12
-    add      ecx,1
-    cmp      ecx,eax
-    jnz      @b
-end if
-
-    movdqu   xmm3,[xxadd]
-    cvtdq2ps xmm3,xmm3
-    xor      ecx,ecx
-    movzx    eax,[bez_nodes_count]
-    mov      ebx,derv_nodes_rot  ;bssurface_derives_rotated
-  @@:
-    movups   xmm1,[ebx]
- ;   mulps    xmm1,xmm2
-    addps    xmm1,xmm3
-    movlps   [ebx],xmm1
-    movhlps  xmm1,xmm1
-    movss    [ebx+8],xmm1
-    add      ebx,12
-    add      ecx,1
-    cmp      ecx,eax
-    jnz      @b
-
-
-
-
-
-
-
-
- .no_bez_rot:
-
-   lea	  ebx,[matrix]
-   movzx  ecx,[points_count_var]
-   mov	  esi,[points_r_ptr]
-   mov	  edi,[points_rotated_ptr]
-   call   rotary
-   pop	  ebp
-
-
+    invoke WaitForMultipleObjectsEx,2,hthread0,1,-1,0
+    invoke CloseHandle,hthread0
+    invoke CloseHandle,hthread1
 
 
 end if
@@ -2302,10 +2272,11 @@ end if
     cmp      cx,[points_count_var]
     jnz      @b
 
-
+    cmp [draw_flag],15
+    je	@f
     cmp [draw_flag],9
     jge .skip_th
-
+   @@:
 
     invoke CreateThread,NULL,NULL,draw_th0,\
 	   NULL,NORMAL_PRIORITY_CLASS,\
@@ -2318,7 +2289,8 @@ end if
 	   [ThreadID1]
     mov  [hthread1],eax
     invoke  SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
-if 0
+    cmp [draw_flag],15	 ; phong shading
+    jne  @f
     invoke CreateThread,NULL,NULL,draw_th2,\
 	   NULL,NORMAL_PRIORITY_CLASS,\
 	   [ThreadID2]
@@ -2331,28 +2303,42 @@ if 0
 	   [ThreadID3]
     mov  [hthread3],eax
     invoke  SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
-end if
+  @@:
 
     invoke SetThreadAffinityMask,[hthread0],1
     invoke SetThreadAffinityMask,[hthread1],2
-;    invoke SetThreadAffinityMask,[hthread2],3
-;    invoke SetThreadAffinityMask,[hthread3],4
+    cmp [draw_flag],15	 ; phong shading
+    jne  @f
+
+    invoke SetThreadAffinityMask,[hthread2],3
+    invoke SetThreadAffinityMask,[hthread3],4
+  @@:
     invoke ResumeThread,[hthread0]
     invoke ResumeThread,[hthread1]
-;    invoke ResumeThread,[hthread2]
-;    invoke ResumeThread,[hthread3]
+    cmp [draw_flag],15	 ; phong shading
+    jne  @f
 
-;    invoke WaitForMultipleObjects,4,hthread0,TRUE,0
+    invoke ResumeThread,[hthread2]
+    invoke ResumeThread,[hthread3]
+  @@:
+    cmp [draw_flag],15	 ; phong shading
+    jne  @f
+
+    invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0  ;TRUE,0
+    jmp    .close_h
+   @@:
     invoke  WaitForMultipleObjectsEx,2,hthread0,1,-1,0
+    .close_h:
     invoke CloseHandle,hthread0
     invoke CloseHandle,hthread1
-;    invoke CloseHandle,hthread2
-;    invoke CloseHandle,hthread3
-;   jmp  @f
+    cmp [draw_flag],15	 ; phong shading
+    jne  @f
+
+    invoke CloseHandle,hthread2
+    invoke CloseHandle,hthread3
+   @@:
    .skip_th:
     call draw_thread
-;   @@:
-
 
 
     cmp    [bezier_flag],0
@@ -3187,6 +3173,7 @@ include 'bump_cat.inc'
 include 'bump_tex.inc'
 include 'two_tex.inc'
 include 'grd_tex.inc'
+include '3R_PHG.INC'
 include 'grd_line.inc'
 include 'tex_line.inc'
 include 'line.inc'
@@ -3209,7 +3196,7 @@ include 'bezier_surface.inc'
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 section '.data' data readable writeable
-    _class     TCHAR	 'grtest',0
+    _class     TCHAR	 'Win3ds',0
     _title     TCHAR	 'Ave Cruce Salus Mea'
   if Ext = SSE2
      .exxt     TCHAR	 ' SSE2'
@@ -3239,16 +3226,11 @@ section '.data' data readable writeable
 	.tx12  TCHAR	 'Textured Line                       '
 	.line  TCHAR	 'Simple line without z coord. interp.'
 	.shad  TCHAR	 'Nodes of object                     '
-  ;  menu_text	db	  '@ABCDEFGHIJKLMNO',0
-  ;  mt2	db	  'PQRSTUVWXYZ[/]^_',0
-  ;  mt3	db	  'menu programu win3ds! 0123',0
-;    no_display  dw 11	  ; Number of displaying models    '
+	.ph    TCHAR	 'Real Phongs Shading                 '
 
     File_ptr	 dd ?
     File_tex_ptr dd ?
-    SourceFile:
-;    file	 'knot.3ds'
-    EndFile	dd ?
+    EndFile	 dd ?
     asc_file_name db 'object.asc'
     up		dd 0
     s_time	dd 0
@@ -3264,7 +3246,7 @@ section '.data' data readable writeable
     dd 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000
     XYZpartices:
     db 'X','Y','Z'
-    i10 dw 10
+
 
 
 
@@ -3276,6 +3258,7 @@ section '.data' data readable writeable
     i5		dd  5
     i6		dd  6
     i9		dd  9
+    i10 	dw  10
     i12 	dd  12
     i14 	dd  14
     i24 	dd  24
@@ -3286,12 +3269,13 @@ section '.data' data readable writeable
     i255d	dd  255
     f1		dd  1.0
     f3		dd  3.0
-   ; f1div6	 dd  0.1666666666666667
     recipr6	dd  0.1666666666666667
     f6		dd  6.0
     env_const	dd  1.05
-    dot_max	dd  1.0
-    dot_min	dd  0.0
+ ;   align	 16
+ ;   env_const2: dd  1.05, 1.05, 1.05, 1.05
+    dot_max:	dd  1.0 ;, 1.0, 1.0, 1.0
+    dot_min:	dd  0.0 ;, 0, 0, 0
     correct_tex dw  255
     displac_div dd  5800 ;* 3 ; displacement divisior
     plane_equation:
@@ -3313,14 +3297,7 @@ section '.data' data readable writeable
     tex_button_pres	     db 0
     tp_mem_alloc	     db 0
     current_seg_add_flag     db 0
- ;   draw_flag	 db 1
-;    blur_flag	 db 0
-;    hrt_flag	 db 0
-  ;  map_flag	 db 0
-  ;  bump_flag	 db 0
- ;   tex_flag	 db 0
-  ;  rotary_flag db 0
-;    lbuffer_ptr dd buffer
+
     piD128:
     one_deg	dd   0.024543692
     STRdata	db   '-1        '
@@ -3347,12 +3324,12 @@ end if
 	      dd -900.0
 	      dd 0.0
 
-    align 16
+;    align 16
     ; bssurface constans
-    mask1000  dd 0.0, 0.0, 0.0,  1.0
-    mul1m33m1  dd -1.0, -3.0, 3.0, 1.0
-    mul40m63  dd 3.0, -6.0, 0.0, 4.0
-    mul133m3  dd -3.0,3.0, 3.0, 1.0
+;    mask1000  dd 0.0, 0.0, 0.0,  1.0
+;    mul1m33m1	dd -1.0, -3.0, 3.0, 1.0
+;    mul40m63  dd 3.0, -6.0, 0.0, 4.0
+;    mul133m3  dd -3.0,3.0, 3.0, 1.0
 
     tspoon_nodes:
 include 'tspoon_nodes.txt'
@@ -3368,45 +3345,6 @@ include 'tpot_rect.txt'
     tcup_rect:
 include 'tcup_rect.txt'
 
-    bssurface_derives:
-include 'utah.inc'
-  dd	1.0, 1.0, 1.0
-  dd	0.5, 1.0, 1.0
-  dd   -0.5, 1.0, 1.0
-  dd   -1.0, 1.0, 1.0
-if 1
-  dd	1.0, 0.5, 0.7
-  dd	0.5, 0.5, 0.7
-  dd   -0.5, 0.5, 0.7
-  dd   -1.0, 0.5, 0.7
-
-  dd	1.0, -0.5, 2.0
-  dd	0.5, -0.5, 0.0
-  dd   -0.5, -0.5, 2.0
-  dd   -1.0, -0.5, 0.0
-
-  dd	1.0, -1.0, -1.0
-  dd	0.5, -1.0, -1.0
-  dd   -0.5, -1.0, -1.0
-  dd   -1.0, -1.0, -1.0
-end if
-
-if 0
-  dd   0.0,  1.0, 0.9
-  dd   0.3,  0.5, 0.8
-  dd   0.0, -0.5, 0.7
-  dd  -0.3, -1.0, 0.6
-
-  dd	0.1,  0.3,  1.0
-  dd	0.5,  0.3,  0.5
-  dd	0.0,  0.6, -0.5
-  dd   -0.8,  0.3, -1.0
-
-  dd	 1.0, 0.9, 0.1
-  dd	 0.5, 0.3, 0.3
-  dd	-0.5,-0.7, 0.6
-  dd	-1.0,-0.4, 0.5
-end if
   lights:
 
     light_vect	    dd	 0.0,0.0,-1.0
@@ -3477,6 +3415,8 @@ align 16
 mask_255f:
        dd 255.0, 255.0, 255.0, 255.0
 align 16
+test_ph:
+  dd 110, 390,110,390
 mask_line:
 	   dq 0xffffffff00ffffff
 	   dq 0xffffffffffffffff
@@ -3486,6 +3426,8 @@ one_hgst_dd:
 	   dd 0.0, 0.0, 0.0, 1.0
 f2x4:
 	   dd 2.0, 2.0, 2.0, 2.0
+zero_lowest:
+	   dd 0x0, 0xffffffff, 0xffffffff, 0xffffffff
 draw_thread_mask:
 	   dw 0xffff, 0x0000, 0xffff, 0x0000
 	   dw 0xffff, 0x0000, 0xffff, 0x0000
@@ -3542,7 +3484,7 @@ dw 42,43,44, 46,50,44, 44,45,46
 ;border cordis
 dw 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
 dw 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
-dw 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 37,26,0, 0,38,37
+dw 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
 ;border crux
 dw 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
 dw 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
@@ -3577,10 +3519,6 @@ tetra_tex_points:
     dw 1,256, 511,511, 511,1
     dd -1
 current_seg db 0      ; 255 - no segment selected
-;segments_rotary:
-;    dd 0  ; x ; angles (in degrees) rotary single Bezier segment
-;    dd 0  ; y
-;    dd 0  ; z
 max_clip_seg:
     dd ?  ;XRES - 3
     dd ?  ;YRES - 3
@@ -3608,9 +3546,6 @@ include  'b_rot_var_init.inc'
 
 font_table:
 file 'font8x16.bmp'
-;include  'b_surface_data.inc'
-if 1
-;menu_button_pressed db 0
 menu_button_number  dw 0
 menu_data:
 
@@ -3698,8 +3633,8 @@ menu_data:
 	       dw 85		   ; x2
 	       dw 140
 	       db 'dr. model ',0
-	       db 15
-     draw_flag db 9
+	       db 16
+     draw_flag db 15
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -3931,10 +3866,53 @@ derive_flag    db 1		   ; flag
 	       dw 0x45		   ;   'e'
 	       dw 0
 
+
+
+
+
+	       dw 0		   ; mark if button chosen
+	       dw 130		   ; x1
+	       dw 222		   ; y1
+	       dw 212		   ; x2
+	       dw 240		   ; y2
+	       db 't&d wh|pos',0   ; label
+	       db 2		   ; max flag  + 1 , if = 255, no flag
+td_wp_flag     db 0		   ; triangulation & displacement flag
+				   ; if set on 'posi' - only positive
+				   ; z cooficient vertices are affected,
+				   ; if set on 'whol' all vertices are
+				   ; in triangulation and displacement
+				   ; process affected
+	       dd t_and_d_f	   ; offset to flags description
+	       dw 24		   ; button number
+	       dw 0x46		   ;
+	       dw 0
+
+	       dw 0		   ; mark if button chosen
+	       dw 258		   ; x1
+	       dw 2		   ; y1
+	       dw 340		   ; x2
+	       dw 20		   ; y2
+	       db 'speed     ',0   ; label
+	       db 2		   ; max flag  + 1 , if = 255, no flag
+speed_flag     db 0		   ; flag
+	       dd speed_f	   ; offset to flags description
+	       dw 25		   ; button number
+	       dw 0x47		   ;   ''
+	       dw 0
+
+
+
+
 	       dw -1  ; <- end flag
 
-end if
+speed_f:
+     db 'idle',0
+     db 'full',0
 
+t_and_d_f:
+     db 'whol',0
+     db 'posi',0
 
 
 
@@ -3989,15 +3967,7 @@ tex_f:
 run_st_f:
     db	'stop',0
     db	'run ',0
- ;   surface_equation:
- ;   .A  dd 0.0
- ;   .B  dd 0.0
- ;   .C  dd 1.0
- ;   .D  dd 5500.0
- ;   light:
- ;   .lx dd -200
- ;   .ly dd -200
- ;   .lz dd -200
+
     custom_obj_angle dd 0
     custom_rot_start_x dw 0, 0
     edit_vertex_no  dw 0
@@ -4036,6 +4006,7 @@ align 16
     hthread3	    rd 1
     whole_xres	    dw ?
     whole_yres	    dw ?
+  xres_vard:
     xres_var	    dw ?
     yres_var	    dw ?
     mwxres	    dw ?
@@ -4071,11 +4042,7 @@ align 16
     derv_rect_ptr	       dd ?
     derv_nodes_ptr	       dd ?
     derv_nodes_rot	       rb 9148
- ;   bssurface_derives_rotated	rb 9148  ;16*32*32
     bssurface_derv_unpacked    rb 9148
- ;   derives_vertices		rb 9148
- ;   derives_indexes		rb 9148
- ;   one_bez_patch_unpacked	rb 9148
     bez_patch_count	       dw ?
     bez_nodes_count	       dw ?
 
@@ -4083,20 +4050,16 @@ align 16
 
 
     matrix		       rb 36
+    matrix_scaled	       rb 36
     p_light_vec:
 	      rd 12
     shd_counter dd ?
- ;   point_light_coords:
- ;	       rd 4
+
     segments_add:
 	      rd BSEGMENTS*3
     segments_rotary:
 	      rd BSEGMENTS*3	; x ; angles (in degrees) rotary single Bezier segment
   ;  cur_seg_max:	; current edited (rotary) bezier segment min and max coordinate
-  ;	       rd 3
-  ;  cur_seg_min:
-  ;	       rd 3
-  ;	       rd 1   ; 4 byte space
     cur_seg_max_rot:
 	      rd 8
     cur_seg_center:
@@ -4104,8 +4067,7 @@ align 16
     center_scale:
 	      rd 4
     max_scale dd ?
-;    temp_vect:
-;	       rd 4
+
     tex_mov_begin_x:
 		     dw ? ;  \ dont change order
     tex_mov_begin_y  dw ? ;  /

@@ -1,6 +1,7 @@
 ; Calculating Bezier surfaces;
 ; Implemented in Flat assembler by Maciej Guba,
 ; http://macgub.hekko.pl
+; Requires SSE3
 ; I use this equation:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
 ;	 +3*(1-s)^2*s*(x21*a+x22*b+x23*c+x24*d)+
@@ -26,6 +27,8 @@ calc_bezier_surface:
 ;  out :
 ;	ecx - vertices count
 ;	edx - triangles count
+;	edi - ptr to end of calculated vertices
+;	ebx - ptr to end of calculated faces
 
 	push  ebp
 	mov   ebp,esp
@@ -40,18 +43,18 @@ calc_bezier_surface:
   .vert_count equ dword [ebp-20]
   .tri_count  equ dword [ebp-24]
 
-  .x4 equ ebp-48	;      .x11-x14
-  .x3 equ ebp-64	;      .x21-x24
-  .x2 equ ebp-80	;      .x31-x34
-  .x1 equ ebp-96	;      .x41-x44
-  .y4 equ ebp-112	;      .y11-y14
-  .y3 equ ebp-128	;      .y21-y24
-  .y2 equ ebp-144	;      .y31-y34
-  .y1 equ ebp-160	;      .y41-y44
-  .z4 equ ebp-176	;      .z11-z14
-  .z3 equ ebp-192	;      .z21-z24
-  .z2 equ ebp-208	;      .z31-z34
-  .z1 equ ebp-224	;      .z41-z44
+  .x4 equ ebp-48	;      .x41-x44
+  .x3 equ ebp-64	;      .x31-x34
+  .x2 equ ebp-80	;      .x21-x24
+  .x1 equ ebp-96	;      .x11-x14
+  .y4 equ ebp-112	;      .y41-y44
+  .y3 equ ebp-128	;      .y31-y34
+  .y2 equ ebp-144	;      .y21-y24
+  .y1 equ ebp-160	;      .y11-y14
+  .z4 equ ebp-176	;      .z41-z44
+  .z3 equ ebp-192	;      .z31-z34
+  .z2 equ ebp-208	;      .z21-z24
+  .z1 equ ebp-224	;      .z11-z14
   .ds equ  [ebp-228]	; delta s
   .dt equ  [ebp-232]	; delta t
   .d  equ  [ebp-244]

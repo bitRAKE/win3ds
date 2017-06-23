@@ -35,42 +35,46 @@ draw_thread:	; in: eax - thread number; 0 - first thread
     sub  esp,128
 
     .thread_no equ dword[ebp-4]
-    .y_min     equ word[ebp-6]
-    .y_max     equ word[ebp-8]
+    .x_min     equ word[ebp-6]
+    .x_max     equ word[ebp-8]
+    .y_min     equ word[ebp-10]
+    .y_max     equ [ebp-12]
 
-    .third_p_index  equ dword[ebp-12]
-    .second_p_index equ dword[ebp-16]
-    .first_p_index  equ dword[ebp-20]
+    .third_p_index  equ dword[ebp-16]
+    .second_p_index equ dword[ebp-20]
+    .first_p_index  equ dword[ebp-24]
 
-    .xx1  equ word[ebp-24]
-    .xx1f equ dword[ebp-28]
-    .xx2  equ word[ebp-32]
-    .xx2f equ dword[ebp-36]
-    .xx3  equ word[ebp-40]
-    .xx3f equ dword[ebp-44]
-    .yy1  equ word[ebp-48]
-    .yy1f equ dword[ebp-52]
-    .yy2  equ word[ebp-56]
-    .yy2f equ dword[ebp-60]
-    .yy3  equ word[ebp-64]
-    .yy3f equ dword[ebp-68]
-    .zz3  equ [ebp-70]
-    .zz2  equ [ebp-72]
-    .zz1  equ [ebp-74]
-    .zz1f equ dword[ebp-84]
-    .zz2f equ dword[ebp-88]
-    .zz3f equ dword[ebp-92]
-    .xy1 equ ebp-96
-    .xy2 equ ebp-100
-    .xy3 equ ebp-104
-    .x_temp_var equ dword [ebp-108]
-    .y_temp_var equ dword [ebp-112]
-    .counter	equ dword [ebp-116]
+    .xx1  equ word[ebp-28]
+    .xx1f equ dword[ebp-32]
+    .xx2  equ word[ebp-36]
+    .xx2f equ dword[ebp-40]
+    .xx3  equ word[ebp-44]
+    .xx3f equ dword[ebp-48]
+    .yy1  equ word[ebp-52]
+    .yy1f equ dword[ebp-56]
+    .yy2  equ word[ebp-60]
+    .yy2f equ dword[ebp-64]
+    .yy3  equ word[ebp-68]
+    .yy3f equ dword[ebp-72]
+    .zz3  equ [ebp-74]
+    .zz2  equ [ebp-76]
+    .zz1  equ [ebp-78]
+    .zz1f equ dword[ebp-88]
+    .zz2f equ dword[ebp-92]
+    .zz3f equ dword[ebp-96]
+    .xy1 equ ebp-100
+    .xy2 equ ebp-104
+    .xy3 equ ebp-108
+    .x_temp_var equ dword [ebp-112]
+    .y_temp_var equ dword [ebp-116]
+    .counter	equ dword [ebp-120]
 
     cmp    [draw_flag],9
     jl	   @f
+    cmp    [draw_flag],15
+    je	   .ph
     push   [yres_var]
-    pop    .y_max
+    pop    word .y_max
     mov    .y_min,0
     jmp    .skip_div
   @@:
@@ -81,8 +85,49 @@ draw_thread:	; in: eax - thread number; 0 - first thread
     mov    .y_min,bx
     add    ebx,ecx
     mov    .y_max,bx
-
- .skip_div:
+    jmp    .skip_div
+  .ph:
+    movzx  ebx,[yres_var]
+    shr    ebx,1   ; shr ebx,n ;n=1 - 2 threads, n=2 - 4 threads...
+    movzx  edx,[xres_var]
+    shr    edx,1
+    cmp    eax,0
+    jne    @f
+    mov    .y_min,0
+    mov    .x_min,0
+    mov    .y_max,bx
+    mov    .x_max,dx
+    jmp    .skip_div
+   @@:
+    cmp    eax,1
+    jne    @f
+    mov    .y_min,0
+    mov    .x_min,dx
+    push    [xres_var]
+    pop    .x_max
+    mov    .y_max,bx
+    jmp    .skip_div
+   @@:
+    cmp    eax,2
+    jne    @f
+    push   [yres_var]
+    pop    word .y_max
+    mov    .y_min,bx
+    mov    .x_min,0
+    mov    .x_max,dx
+    jmp    .skip_div
+  @@:
+    cmp    eax,3
+    jne    @f
+    push   [yres_var]
+    pop    word .y_max
+    mov    .y_min,bx
+    mov    .x_min,dx
+    push   [xres_var]
+    pop    .x_max
+    jmp    .skip_div
+  @@:
+  .skip_div:
 
 
 
@@ -203,11 +248,25 @@ draw_thread:	; in: eax - thread number; 0 - first thread
     cmp   [draw_flag],0
     je	  .point_light
 
+    cmp   [draw_flag],15
+    je	  .real_phong
+
+
+
+
+
+
+
+
+
+
+
+
      .grd_draw: 	       ;****Gouraud shading****
 	fninit
 
 
-	push   .y_max
+	push   word .y_max
 	push   .y_min
 	lea	esi, .third_p_index
 	lea	ebx, .zz1
@@ -318,7 +377,7 @@ end if
     jmp   .end_draw
 
   .point_light:
-    push     .y_max
+    push     word .y_max
     push     .y_min
     movups   xmm5,[point_light_coords]
     xor      eax,eax
@@ -401,14 +460,49 @@ end if
     jmp   .end_draw
 
 
+       .real_phong:		   ;****Phong shading****
 
+
+
+	mov    esi,.first_p_index
+	add    esi,[points_normals_rotated_ptr]
+	movups xmm0,[esi]
+	andps  xmm0,[zero_hgst_dd]
+	mov    eax,.second_p_index
+	add    eax,[points_normals_rotated_ptr]
+	movups xmm1,[eax]
+	andps  xmm1,[zero_hgst_dd]
+	mov    ebx,.third_p_index
+	add    ebx,[points_normals_rotated_ptr]
+	movups xmm2,[ebx]
+	andps  xmm2,[zero_hgst_dd]
+	movups xmm3,[lights]
+	andps  xmm3,[zero_hgst_dd]
+	lea    ecx,.zz3f
+	movups xmm4,[ecx]
+	andps  xmm4,[zero_hgst_dd]
+	shufps xmm4,xmm4,11000110b
+; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
+	pxor	   xmm6,xmm6
+	movq	   xmm5,.y_max
+	punpcklwd  xmm5,xmm6
+	pshufd	   xmm5,xmm5,10110001b
+
+	mov	 eax,[.xy1]
+	mov	 ebx,[.xy2]
+	mov	 ecx,[.xy3]
+
+	mov   esi,[Zbuffer_ptr]
+	mov   edi,[screen_ptr]
+	call  real_phong_tri_z
+	jmp   .end_draw
 
 
   .draw_dots:
 	mov	edi,[screen_ptr]
 	mov	eax,[.xy1]
 
-;	 mov	 edx,[yres_var]
+;        mov     edx,[yres_var]
 	cmp	ax,[yres_var]  ; SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -417,7 +511,7 @@ end if
 	movzx	ebx,ax
 	ror	eax,16
 
-   ;	 mov	 edx,[xres_var]
+   ;     mov     edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -434,14 +528,14 @@ end if
 	mov	dword[eax],-1
 ;------------------
 	mov	eax,[.xy2]
- ;	 mov	 edx,[yres_var]
+ ;       mov     edx,[yres_var]
 	cmp	ax,[yres_var] ;dx ;SIZE_Y
 	jge	.end_draw
 	or	ax,ax
 	jle	.end_draw
 
 	ror	eax,16
-;	 mov	 edx,[xres_var]
+;        mov     edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
@@ -459,7 +553,7 @@ end if
 	mov	dword[eax],-1
 
 	mov	eax,[.xy3]
-      ;  mov	 edx,[yres_var]
+      ;  mov     edx,[yres_var]
 	cmp	ax,[yres_var] ;dx ;SIZE_Y
 	jge	.end_draw
 	or	ax,ax
@@ -467,14 +561,14 @@ end if
 
 	ror	eax,16
 
-    ;	 mov	 edx,[xres_var]
+    ;    mov     edx,[xres_var]
 	cmp	ax,[xres_var] ;dx ;SIZE_X
 	jge	.end_draw
 	or	ax,ax
 	jle	.end_draw
 
 	movzx	ebx,ax
-     ;	 mov	 edx,SIZE_X
+     ;   mov     edx,SIZE_X
 	ror	eax,16
 	cwde
 	mul	edx
@@ -486,7 +580,7 @@ end if
 	jmp   .end_draw
   .grd_line:		    ;****Gouraud line****
 	fninit
-	push   .y_max
+	push   word .y_max
 	push   .y_min
 
 	lea	esi,.third_p_index
@@ -658,11 +752,11 @@ end if
 	mov	 [screen_width_var],ebx ;,XRES
 
 	mov	 eax,[.xy1]
-    ;	 ror	  eax,16
+    ;    ror      eax,16
 	movzx	 ebx,ax
 	shr	 eax,16
 	mov	 ecx,[.xy2]
-   ;	 ror	  ecx,16
+   ;     ror      ecx,16
 	movzx	 edx,cx
 	shr	 ecx,16
 
@@ -675,7 +769,7 @@ end if
 
 
     .grd_tex:
-	push   .y_max
+	push   word .y_max
 	push   .y_min
 
 	fninit
@@ -753,7 +847,7 @@ end if
 
 
 
-     .flat_draw:		     ;**************************				     ; FLAT DRAWING
+     .flat_draw:		     ;**************************                                     ; FLAT DRAWING
 	fninit
 	push	eax
 	push	ebx
@@ -772,7 +866,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	.x_temp_var ;[esp-4]	; x temp variables
+	fistp	.x_temp_var ;[esp-4]    ; x temp variables
 	fld	dword[eax+4]	; y cooficient of normal vector
 	fadd	dword[ebx+4]
 	fadd	dword[ecx+4]
@@ -794,7 +888,7 @@ end if
 	mov	edi,[screen_ptr]
 	mov	esi,[Zbuffer_ptr]
 	push	.y_min
-	push	.y_max
+	push	word .y_max
 	push	word .zz3
 	push	word .zz2
 	push	word .zz1
@@ -809,7 +903,7 @@ end if
 
 
     .env_mapping:
-	push	.y_max
+	push	word .y_max
 	push	.y_min
 	push	word .zz3
 	push	word .zz2
@@ -839,9 +933,9 @@ end if
 	sub	.counter,1
 	jnz	@b
 
-      ;  mov	eax,[.xy1]
+      ;  mov    eax,[.xy1]
 	mov    ebx,[.xy2]
-      ;  mov	ecx,[.xy3]
+      ;  mov    ecx,[.xy3]
 
 	mov	edi,[screen_ptr]   ; screen buffer
 	mov	esi,envmap
@@ -876,7 +970,7 @@ end if
 	fidiv	[i3]
 	fimul	[correct_tex]
 	fiadd	[correct_tex]
-	fistp	.x_temp_var ;[esp-4]	; x temp variables
+	fistp	.x_temp_var ;[esp-4]    ; x temp variables
 	fld	dword[eax+4]	; y cooficient of normal vector
 	fadd	dword[ebx+4]
 	fadd	dword[ecx+4]
@@ -951,12 +1045,12 @@ end if
 ;end if
 
   .tex_mapping:
-	push	.y_max
+	push	word .y_max
 	push	.y_min
 	push	word .zz3
 	push	word .zz2
 	push	word .zz1
-   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
    ;  je     @f
 	mov    eax,.third_p_index      ; bump map coords
 	cdq
@@ -990,7 +1084,7 @@ end if
 
 
     .bump_mapping:
-	push	.y_max
+	push	word .y_max
 	push	.y_min
 	push	[Zbuffer_ptr]
 	push	word .zz3
@@ -1052,7 +1146,7 @@ end if
 	jmp    .end_draw
 
     .two_tex:		    ; double texture mapping
-	push	.y_max
+	push	word .y_max
 	push	.y_min
 	push	[Zbuffer_ptr]
 	push	word .zz3
@@ -1084,7 +1178,7 @@ end if
 	dec	.counter
 	jnz	@b
 
-   ;  cmp    [hrt_flag],3	   ; check tetrahedron object cause
+   ;  cmp    [hrt_flag],3          ; check tetrahedron object cause
    ;  je     @f
 
 	mov    eax, .third_p_index	; tex coords
@@ -1120,7 +1214,7 @@ end if
 
 
     .bump_tex_mapping:
-	push   .y_max
+	push   word .y_max
 	push   .y_min
 	mov    eax,.third_p_index      ; tex coords
 	cdq
@@ -1172,7 +1266,7 @@ end if
 	dec	.counter
 	jnz	@b
 
-    ; cmp    [hrt_flag],3	   ; check tetrahedron object cause
+    ; cmp    [hrt_flag],3          ; check tetrahedron object cause
     ; je     @f
 	mov    eax, .third_p_index	; bump map coords
 	cdq

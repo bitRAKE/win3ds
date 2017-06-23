@@ -1,16 +1,16 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds15 - *.3ds / *.asc files viewer + demonstration of
-;;	    several graphics effects + tiny based on Bezier curves,
+;; program: Win3ds16 - *.3ds / *.asc files viewer + demonstration of
+;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
 ;; web	 :  www.macgub.hekko.pl
 ;; email :  macgub3@wp.pl
-;; This application don't uses any 3d graphic library
-;; (OGL, GTK, ..etc). Written from scratch in pure assembler. Thanks
-;; to all, who was helping me to do it.
-;; Program needs SSE3, SSE4.1 or AVX extension.
+;; This application don't uses any particular 3d graphic library.
+;; Written from scratch in pure assembler. Thanks to all, who was
+;; helping me to do it.
+;; Program needs SSE3 extension.
 ;; Coding style is rather ugly. Other words it's my own mess. ;)
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -21,7 +21,8 @@
 ;;	       + texture mapping pararell, edges only (smooth shaded,
 ;;	       textured lines), flat with float single precision Z
 ;;	       coordinate, point light with shadow light position
-;;	       dependent;
+;;	       dependent, real Phongs shading with float normal vector
+;;	       interpolation;
 ;;	    TAB / 'ran. light' - generate three unlinear directional
 ;;	       lights (Phongs illumination);
 ;;	    F1 / 'mot. blur' - motion blur on/off;
@@ -86,6 +87,11 @@
 ;;	      of bezier patches);
 ;;	    E / 'b. derives' button - draw bezier derives, selected by B
 ;;	      key;
+;;	      't&d wh|pos' button - triangulation & displacement options
+;;	       if set on 'posi' - only positive z cooficient vertices are
+;;	       affected, if set on 'whol' all vertices are in triangulation
+;;	       and displacement process affected;
+;;	      'speed' button - toggle speed;
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in

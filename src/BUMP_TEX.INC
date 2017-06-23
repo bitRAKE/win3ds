@@ -174,34 +174,53 @@ end if
        cmp     ax,bx
        jle     .sort1
        xchg    eax,ebx
-       mov     edx,dword[.b_x1]
-       xchg    edx,dword[.b_x2]
-       mov     dword[.b_x1],edx
-       mov     edx,dword[.e_x1]
-       xchg    edx,dword[.e_x2]
-       mov     dword[.e_x1],edx
-       mov     edx,dword[.t_x1]
-       xchg    edx,dword[.t_x2]
-       mov     dword[.t_x1],edx
-       mov     dx,.z1
-       xchg    dx,.z2
-       mov     .z1,dx
+
+
+       push    dword[.b_x1]
+       push    dword[.b_x2]
+       pop     dword[.b_x1]
+       pop     dword[.b_x2]
+       push    dword[.e_x1]
+       push    dword[.e_x2]
+       pop     dword[.e_x1]
+       pop     dword[.e_x2]
+       push    dword[.t_x1]
+       push    dword[.t_x2]
+       pop     dword[.t_x1]
+       pop     dword[.t_x2]
+
+
+       push	.z1
+       push	.z2
+       pop	.z1
+       pop	.z2
+
  .sort1:
        cmp	bx,cx
        jle	.sort2
        xchg	ebx,ecx
-       mov	edx,dword[.b_x2]
-       xchg	edx,dword[.b_x3]
-       mov	dword[.b_x2],edx
-       mov	edx,dword[.e_x2]
-       xchg	edx,dword[.e_x3]
-       mov	dword[.e_x2],edx
-       mov	edx,dword[.t_x2]
-       xchg	edx,dword[.t_x3]
-       mov	dword[.t_x2],edx
-       mov     dx,.z2
-       xchg    dx,.z3
-       mov     .z2,dx
+
+       push    dword[.b_x3]
+       push    dword[.b_x2]
+       pop     dword[.b_x3]
+       pop     dword[.b_x2]
+       push    dword[.e_x3]
+       push    dword[.e_x2]
+       pop     dword[.e_x3]
+       pop     dword[.e_x2]
+       push    dword[.t_x3]
+       push    dword[.t_x2]
+       pop     dword[.t_x3]
+       pop     dword[.t_x2]
+
+
+       push	.z3
+       push	.z2
+       pop	.z3
+       pop	.z2
+
+
+
        jmp	.sort3
  .sort2:
        push	eax	; store triangle coords in variables
@@ -1369,9 +1388,13 @@ end if
 ;else
 
 	xchg	eax,ebx
-	mov	edx,.z1
-	xchg	edx,.z2
-	mov	.z1,edx
+	push	dword .z1
+	push	dword .z2
+	pop	dword .z1
+	pop	dword .z2
+  ;	 mov	 edx,.z1
+  ;	 xchg	 edx,.z2
+  ;	 mov	 .z1,edx
 ;end if
   .bl_ok:
 ;if Ext >= SSE2
