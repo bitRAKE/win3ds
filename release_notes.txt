@@ -1,0 +1,12 @@
+I made two new rendering models - texture with bilinear filtering + phong
+shading parallel (for now only one light is supported in this model)
+and glass like rendering. In glass model I tried implement stencil buffer,
+but perhaps it not works correctly (I'm not sure). I entered also removig
+unused vertices option - some objects, I done need it (ring2.3ds, form3.3ds),
+avialable to download from my site in the past (now are changed for new,
+corrected versions). I add new procedure searching non redundand edges too.
+Now not only two (for one triangle), but all edges are displayed (in edge
+rendering models). I tried refresh and tidy code (files grd_cat.inc,
+grd_tex.inc), but in spite of mine effort still terribly mess is in code.
+
+Maciej Guba

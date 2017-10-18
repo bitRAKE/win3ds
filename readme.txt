@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds16 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds17 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -9,8 +9,14 @@
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any particular 3d graphic library.
 ;; Written from scratch in pure assembler. Thanks to all, who was
-;; helping me to do it.
+;; helping me to do it. Especially:
+;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
+;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
+;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
+;; tthsqe, J. Burkardt and others...
+;;
 ;; Program needs SSE3 extension.
+;;
 ;; Coding style is rather ugly. Other words it's my own mess. ;)
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -92,6 +98,8 @@
 ;;	       affected, if set on 'whol' all vertices are in triangulation
 ;;	       and displacement process affected;
 ;;	      'speed' button - toggle speed;
+;;	      'rm unu ver' button - remove unused vertices, other words remove
+;;	       this vertices that are unused in triangles list.
 ;;	    ESC - exit;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in

@@ -341,14 +341,14 @@ end if
       pop   ebp
 
 ret
-
+align 16
 real_phong_line_z:
 ; in:
 ;    xmm0 - normal vector 1
 ;    xmm1 - normal vect 2
 ;    xmm3 - lo -> hi z1, z2 coords as dwords floats
 ;    xmm2 - lo -> hi y_min, y_max, x_min, x_max
-;           as dword integers
+;	    as dword integers
 ;    xmm4 - normalized light vector
 ;    eax - x1
 ;    ebx - x2
@@ -446,7 +446,7 @@ real_phong_line_z:
       @@:
 	movzx	eax,word[xres_var]
 	mul	dword .y
-      ;  mov     edx,.x1
+      ;  mov	 edx,.x1
 	add	eax,.lx1
 	shl	eax,2
 	add	edi,eax
@@ -454,13 +454,13 @@ real_phong_line_z:
 
 	mov	ecx,.lx2
 	sub	ecx,.lx1
-  ;      cmp     ecx,2000
-  ;      jl      @f
-  ;      int3
+  ;	 cmp	 ecx,2000
+  ;	 jl	 @f
+  ;	 int3
   ;   @@:
 	movaps	xmm0,.n1
 	movss	xmm2,.z1
-
+align 16
    .ddraw:
 	movss	 xmm7,xmm2
 	cmpnltss xmm7,dword[esi]
@@ -476,30 +476,25 @@ real_phong_line_z:
 	mulps	 xmm7,xmm0
 	movaps	 .cnv,xmm7
 
-	mov	 edx,lights	; lights - global variable
-	xorps	 xmm1,xmm1
+	mov	 edx,lights_aligned    ; lights - global variable
+	xorps	 xmm1,xmm1     ; instead global can be used .lv - light vect.
       @@:
-	movq	  xmm6,[edx+12]
-	movups	  xmm5,[edx]
-	movq	  xmm3,[edx+28]
-	punpcklwd xmm6,[minimum0] ; global
+	movaps	  xmm6,[edx+16]
+	movaps	  xmm5,[edx]
+	movaps	  xmm3,[edx+48]
 	andps	  xmm5,[zero_hgst_dd]  ; global
-	punpcklwd xmm3,[minimum0]
-	cvtdq2ps  xmm6,xmm6
-	cvtdq2ps  xmm3,xmm3
-
 
 	mulps	 xmm5,.cnv  ;.lv  ; last dword should be zeroed
 	haddps	 xmm5,xmm5
 	haddps	 xmm5,xmm5
-   ;     mulps    xmm5,[env_const2]
-   ;     maxps    xmm5,[dot_min]
-   ;     minps    xmm5,[dot_max]
+   ;	 mulps	  xmm5,[env_const2]
+   ;	 maxps	  xmm5,[dot_min]
+   ;	 minps	  xmm5,[dot_max]
 	movaps	 xmm7,xmm5
-      ;  mulps    xmm7,[env_const2]
-     ;   mulps    xmm7,[env_const2]
-     ;   maxps    xmm7,[dot_min]
-     ;   minps    xmm7,[dot_max]
+      ;  mulps	  xmm7,[env_const2]
+     ;	 mulps	  xmm7,[env_const2]
+     ;	 maxps	  xmm7,[dot_min]
+     ;	 minps	  xmm7,[dot_max]
 
 	mulps	 xmm7,xmm7
 	mulps	 xmm7,xmm7
@@ -510,12 +505,12 @@ real_phong_line_z:
 	addps	 xmm5,xmm7
 	minps	 xmm5,[mask_255f]   ; global
 	maxps	 xmm1,xmm5
-     ;   movq     xmm3,[edx+20]    ; minimal color
-     ;   punpcklwd xmm3,[minimum0]
-     ;   cvtdq2ps xmm3,xmm3
-     ;   maxps    xmm1,xmm3
-	add	 edx,38
-	cmp	 edx,lightsend	  ; global
+     ;	 movq	  xmm3,[edx+20]    ; minimal color
+     ;	 punpcklwd xmm3,[minimum0]
+     ;	 cvtdq2ps xmm3,xmm3
+     ;	 maxps	  xmm1,xmm3
+	add	 edx,64
+	cmp	 edx,lights_aligned_end    ; global
 	jnz	 @b
 
 	cvtps2dq xmm1,xmm1

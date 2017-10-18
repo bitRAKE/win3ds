@@ -72,7 +72,7 @@ macro .draw_pixel
 {
     mov 	[esi],ebx	       ; actualize Z buffer
 if Ext >= SSE2
-    movaps	xmm7,xmm1 ;[.cb] ;;xmm1
+    movaps	xmm7,xmm1  ;[.cb] ;;xmm1
     shufps	xmm7,xmm7,00111001b
     psrld	xmm7,ROUND
     packssdw	xmm7,xmm7
@@ -114,9 +114,13 @@ else
     xchg	edx,[.z2]
     mov 	[.z1],edx
 end if
-    mov 	edx,[.g1]
-    xchg	edx,[.g2]
-    mov 	[.g1],edx
+    push	dword[.g1]
+    push	dword[.g2]
+    pop 	dword[.g1]
+    pop 	dword[.g2]
+  ;  mov	 edx,[.g1]
+  ;  xchg	 edx,[.g2]
+  ;  mov	 [.g1],edx
 }
 
 
@@ -382,6 +386,7 @@ end if
     mov 	[.cz],ebx
 .d45_draw:
 if Ext >= SSE2
+    movups	xmm1,[.cz]
     movd	ebx,xmm1
 else
     mov 	ebx,[.cz]

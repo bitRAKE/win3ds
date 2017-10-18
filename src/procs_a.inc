@@ -1,10 +1,102 @@
+norm_aligned_lv:     ; normalise aligned light vectors
+;  in edi -> lights_ptr
+;     ecx -> lights count
+    @@:
+     movaps  xmm0,[edi]
+     movaps  xmm1,[edi]
+     mulps   xmm1,xmm1
+     haddps  xmm1,xmm1
+     haddps  xmm1,xmm1
+     rsqrtps xmm1,xmm1
+     mulps   xmm0,xmm1
+     movaps  [edi],xmm0
+     add     edi,64
+     sub     ecx,1
+     jnz     @b
+ret
+
+
+
+do_edges_list:
+; in  ->
+;	 eax - ptr to edges list in memory (there must be
+;	       declared enough size of mem)
+;	 ebx - ptr to faces
+;	 ecx - faces(triangles) count
+;
+; out ->
+;	 desired list, each edge in list as two words - indices
+;	   two position in vertices list, pointed by [points_r_ptr]
+;	 ecx - edges count
+
+     push  ebp
+     mov   ebp,esp
+     sub   esp,32
+
+     .edges_ptr     equ dword[ebp-4]
+     .triangles_ptr equ [ebp-8]
+     .tri_count     equ [ebp-12]
+     .edges_cnt     equ dword[ebp-16]
+     .edge_fix	    equ dword[ebp-20]
+
+     mov  .edges_ptr,eax
+     mov  .triangles_ptr,ebx
+     mov  .tri_count,ecx
+
+     mov  .edges_cnt,1
+   .next_tri:
+     mov  .edge_fix,0
+     mov  edx,dword[ebx] ; load edge from triangles list
+   .seek:
+     mov  ecx,.edges_cnt
+     mov  esi,.edges_ptr
+   .search_edge:   ; does edge exist in list yet ?
+     cmp  edx,[esi]
+     je   @f   ; found - edge exist in list
+     ror  edx,16
+     cmp  edx,[esi]
+     je   @f   ; found too
+     ror  edx,16
+     add  esi,4
+     sub  ecx,1
+     jnz  .search_edge
+     mov  [esi],edx
+     add  .edges_cnt,1
+    @@:
+     add  .edge_fix,1
+     cmp  .edge_fix,1
+     jz   .ed1
+     cmp  .edge_fix,2
+     jz   .ed2
+     add  ebx,6
+     jmp  .next_tri
+
+   .ed1:
+     mov  edx,dword[ebx+2] ; load edge from triangles list
+     jmp  .seek
+
+   .ed2:
+     mov  dx,[ebx]
+     shl  edx,16
+     mov  dx,[ebx+4]
+     sub  dword .tri_count,1
+     jnz  .seek
+
+     mov  ecx,.edges_cnt
+     sub  ecx,1
+
+     mov  esp,ebp
+     pop  ebp
+ret
+
+
 
 remove_redundant_vert:	  ; remove redundand vertices
 ; in:
 ;     registers:
-;        eax - approximation tolerancy (as dword float)
+;	 eax - approximation tolerancy (as dword float)
 ;     globals:
-;        points_r_ptr, triangles_ptr. points_count_var, triangles_count_var
+;	 points_r_ptr, triangles_ptr. points_count_var, triangles_count_var
 ; out:
 ;     recomputed vertices (points) and faces (triangles) list
    push ebp
@@ -389,7 +481,7 @@ end if
 if 0
  movss	xmm3,[esi]  ;plane_equation]
 ; andps  xmm3,[zero_hgst_dd]
-; orps   xmm3,[one_hgst_dd]
+; orps	 xmm3,[one_hgst_dd]
  movups  xmm2,[plane_equation]
  shufps xmm3,xmm3,0
  mulps	xmm3,xmm2
@@ -429,7 +521,7 @@ calc_p_light_coords:
 ; in   - none
 ; out  - xmm1 -> light position
 ; uses - edx, xmm0, xmm1, xmm3
-    movups   xmm0,[point_light]   ;     calculate light coords.
+    movups   xmm0,[point_light]   ;	calculate light coords.
     movzx    edx,[xres_var]
     cvtsi2ss xmm1,edx
     shufps   xmm1,xmm1,11000000b
@@ -667,6 +759,7 @@ ret
 if 1
 triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 ; make from each triangle 4 triangles
+; teslate
    .new_triangles_ptr  equ dword[ebp-4]
    .new_vertices_ptr   equ dword[ebp-8]
    .edges_list_ptr     equ dword[ebp-12]
@@ -837,7 +930,7 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 
  .do_triang:
 ;   cmp   [td_wp_flag],1
-;   je    @f
+;   je	  @f
 
    mov	    ebx,[ebx]
    mov	    .current_edge,ebx  ; two indexes of edge
@@ -1069,9 +1162,8 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 
 
    ; end main loop
-
-
-
+;;   int3  ; debug
+;;   mov    edi.edges_counter
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; reverse matrix, and transform
 ;; from new_vertices to points_r
@@ -1124,12 +1216,12 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
 
 ; release allocated temp mem
 
-;  mov    esi,.new_vertices_ptr        ; copy vertexes to new location
-;  mov    edi,[points_r_ptr]
+;  mov	  esi,.new_vertices_ptr        ; copy vertexes to new location
+;  mov	  edi,[points_r_ptr]
 ;  cld
 ;  movzx  ecx,[points_count_var]
-;  lea    ecx,[ecx*3]
-;  rep    movsd
+;  lea	  ecx,[ecx*3]
+;  rep	  movsd
 
 
    mov	   ebx,.new_vertices_ptr
@@ -1154,7 +1246,7 @@ triangulize_all_faces: ; all faces from tri_area_x1, y1, x2, y2
  @@:
 
   .end:
-;  mov   [tp_mem_alloc],1
+;  mov	 [tp_mem_alloc],1
    mov	 esp,ebp
    pop	 ebp
 ret
@@ -1246,7 +1338,7 @@ blur_screen:
 	 imul	    ecx,ebx
 	 shr	    ecx,2
 	 movzx	    ebx,[xres_var]  ;SIZE_X
-  ;       mov        ecx,(SIZE_X*(SIZE_Y-4))*4/16
+  ;	  mov	     ecx,(SIZE_X*(SIZE_Y-4))*4/16
 	 mov	    esi,edi
 	 mov	    edx,ebx
 	 shl	    edx,2
@@ -1289,7 +1381,7 @@ if 0
 	 push	    ecx
 	 mov	    edi,buffer
 	 mov	    ecx,SIZE_X/4
-     ;    pxor       mm5,mm5
+     ;	  pxor	     mm5,mm5
 	 xor	    eax,eax
 	 rep	    stosd
 
@@ -1330,7 +1422,7 @@ normalize_object1:  ; procedure don't save registers !!
 	.points_count equ ebp+4
 	.points_r     equ ebp+8
 
-     ;  push  ebp
+     ;	push  ebp
        mov   ebp,esp
 
        xor    ebx,ebx
@@ -1369,13 +1461,13 @@ normalize_object1:  ; procedure don't save registers !!
        jne    .find_again_min_max
 
        movss  [max_scale],xmm7
-    ;   fninit
-    ;   fld    [max_scale]
-    ;   fchs
-    ;   fstp   [max_scale]
+    ;	fninit
+    ;	fld    [max_scale]
+    ;	fchs
+    ;	fstp   [max_scale]
 
 
-    ;   movss  xmm7,[max_scale]
+    ;	movss  xmm7,[max_scale]
        mov    edi,[.points_r]
        mov    ecx,[.points_count]
        rcpss  xmm7,xmm7
@@ -1390,7 +1482,7 @@ normalize_object1:  ; procedure don't save registers !!
        loop   @b
 
        mov    esp,ebp
-     ;  pop    ebp
+     ;	pop    ebp
 ret 8
 if 0
 generate_texture1:		    ; draw heart in texture buffer
@@ -1561,7 +1653,7 @@ generate_texture3:
        push ax
        shl  eax,8
        pop  ax
-;       or   eax,0x00f00000
+;	or   eax,0x00f00000
        ;mov  [edi],eax
        ;add  edi,4
        stosd
@@ -1627,8 +1719,8 @@ calc_bumpmap_coords:	  ; map texture, bump
       mov      ebx,8
       jmp      .do_planar
   @@:
-;      cmp      [map_flag],3
-;      jne      @f
+;      cmp	[map_flag],3
+;      jne	@f
       mov      eax,8
       mov      ebx,4
    .do_planar:
@@ -1648,33 +1740,33 @@ calc_bumpmap_coords:	  ; map texture, bump
       loop     .do_planar
 
       jmp	.end
-;      cmp       [map_tex_flag],1
-;      jne       .cylindric
+;      cmp	 [map_tex_flag],1
+;      jne	 .cylindric
    .spherical:
 ;
-;      cmp      [map_flag],3
-;      jne      @f
-;      xor      eax,eax
-;      mov      ebx,4
-;      jmp      .do_sp
+;      cmp	[map_flag],3
+;      jne	@f
+;      xor	eax,eax
+;      mov	ebx,4
+;      jmp	.do_sp
 ;  @@:
-;      cmp      [map_flag],4
-;      jne      @f
-;      mov      eax,4
-;      mov      ebx,8
-;      jmp      .do_sp
+;      cmp	[map_flag],4
+;      jne	@f
+;      mov	eax,4
+;      mov	ebx,8
+;      jmp	.do_sp
 ;  @@:
-;;      cmp      [map_flag],3
-;;      jne      @f
-;      mov      eax,8
-;      mov      ebx,0
+;;	cmp	 [map_flag],3
+;;	jne	 @f
+;      mov	eax,8
+;      mov	ebx,0
 ;      ; spherical mapping around y axle
 ;   .do_sp
    @@:
       fld	dword[esi]     ; x coord
       fld	dword[esi+8]   ; z coord
       fpatan		       ; arctg(st1/st)
-;      fdiv      .Pi2
+;      fdiv	 .Pi2
       fdiv	st0,st1
       fimul	[tex_x_div2]
       fiadd	[tex_x_div2]
@@ -1732,19 +1824,19 @@ calc_bumpmap:		 ; calculate random bumpmap
 	 loop	 @b
 	 jmp	 .blur_map
 
-;         push    ecx
-;         mov     eax,0x88888888
-;         mov     ecx,16/4
-;         rep     stosd
-;         mov     eax,0xffffffff
-;         mov     ecx,16/4
-;         rep     stosd
-;         pop     ecx
-;         loop    @b
+;	  push	  ecx
+;	  mov	  eax,0x88888888
+;	  mov	  ecx,16/4
+;	  rep	  stosd
+;	  mov	  eax,0xffffffff
+;	  mov	  ecx,16/4
+;	  rep	  stosd
+;	  pop	  ecx
+;	  loop	  @b
   .random_bump_map:
 
-  ;       RDTSC
-  ;       mov    [rand_seed],ax
+  ;	  RDTSC
+  ;	  mov	 [rand_seed],ax
       @@:
 	 push	 ecx
 	 xor	 ecx,ecx
@@ -1759,7 +1851,7 @@ calc_bumpmap:		 ; calculate random bumpmap
       ;   movzx  ecx,[bumps_deep_flag]
 	 mov	edi, bump_map
 	 mov	ecx,4
-      ;   inc    cx
+      ;   inc	 cx
       .blur:
 	 xor	esi,esi
 	 mov	edx,TEXTURE_SIZE
@@ -1885,7 +1977,7 @@ ret
 
 random:
 ;  in  - ecx - min
-;        edx - max
+;	 edx - max
 ;  out - eax - random number
 	 mov	bx,[rand_seed]
 	 add	bx,0x9248
@@ -1901,7 +1993,7 @@ random:
 ret
 
 do_color_buffer:	 ; do color buffer for Gouraud, flat shading
-;env_map 512 x 512 x 3 bytes    ; many lights using
+;env_map 512 x 512 x 3 bytes	; many lights using
 .temp  equ word   [ebp-2]
 .nz    equ dword  [ebp-6]  ; dword
 .ny    equ dword  [ebp-10]
@@ -1916,9 +2008,9 @@ do_color_buffer:	 ; do color buffer for Gouraud, flat shading
 	 mov	  edi,color_map
 	 fninit
 
-	 mov	  dx,- TEX_Y / 2 ;-256   ; dx - vertical coordinate = y
+	 mov	  dx,- TEX_Y / 2 ;-256	 ; dx - vertical coordinate = y
     .ie_ver:
-	 mov	  cx,- TEX_X / 2 ;256   ; cx - horizontal coord = x
+	 mov	  cx,- TEX_X / 2 ;256	; cx - horizontal coord = x
     .ie_hor:
 	 mov	  .temp,cx
 	 fild	  .temp
@@ -1973,8 +2065,8 @@ do_color_buffer:	 ; do color buffer for Gouraud, flat shading
 	 push	  word[esi+22]	 ; g
 	 push	  word[esi+24]	 ; r
 	 push	  eax	      ; earlier - dot pr
-      ;  fstp     .dot_product
-      ;  push     .dot_product
+      ;  fstp	  .dot_product
+      ;  push	  .dot_product
 	 call	  calc_one_col
 	 pop	  ebp
 	 ; eax-0x00rrggbb
@@ -2030,9 +2122,9 @@ init_envmap2:	      ; do env_map
 	 mov	  edi,envmap
 	 fninit
 
-	 mov	  dx,- TEX_Y / 2 ;256   ; dx - vertical coordinate = y
+	 mov	  dx,- TEX_Y / 2 ;256	; dx - vertical coordinate = y
     .ie_ver:
-	 mov	  cx,- TEX_X / 2 ;256   ; cx - horizontal coord = x
+	 mov	  cx,- TEX_X / 2 ;256	; cx - horizontal coord = x
     .ie_hor:
 	 xor	  ebx,ebx
 	 mov	  dword .col_b, 0
@@ -2094,8 +2186,8 @@ init_envmap2:	      ; do env_map
 	 push	  word[esi+22]	 ; g
 	 push	  word[esi+24]	 ; r
 	 push	  eax		 ;    earlier - dot pr
-      ;  fstp     .dot_product
-      ;  push     .dot_product
+      ;  fstp	  .dot_product
+      ;  push	  .dot_product
 	 call	  calc_one_col
 	 pop	  ebp
 	 ; eax-0x00rrggbb
@@ -2120,7 +2212,7 @@ init_envmap2:	      ; do env_map
 	 mov	  eax,dword .col_b
 	 or	   eax,0xff000000
 	 stosd
-     ;    dec      edi
+     ;	  dec	   edi
 
 	 inc	  cx
 	 cmp	  cx,TEX_X / 2 ;256
@@ -2137,8 +2229,8 @@ ret
 
   calc_one_col:
 ; procedure don't save registers !!!
-; in -   st - dot_product
-;        stack - other parameters
+; in -	 st - dot_product
+;	 stack - other parameters
 ; out - eax - 0x00rrggbb
 .dot_prd   equ dword[ebp+4]	      ; dot product   - cos x  - not now
 .min_col_r equ word[ebp+8]	      ; minimum color - ambient
@@ -2178,11 +2270,11 @@ ret
 	 mov	  .color_sum_b,eax
 
 
-;         fld     .dot_prd
-       ;  fild    .n
-       ;  fxch    st1
+;	  fld	  .dot_prd
+       ;  fild	  .n
+       ;  fxch	  st1
        ;  fabs
-       ;  fyl2x                     ;
+       ;  fyl2x 		    ;
        ;  f2xm1
        ;  fld1
        ;  faddp        ; st =  dot_product ^ n
@@ -2231,7 +2323,7 @@ ret
 	 fidiv	 .color_sum_r
 	 fistp	 .temp
 	 mov	 ax,.temp	   ;eax -  0xbbgg00rr
-     ;   mov     ah,al
+     ;	 mov	 ah,al
 	 ror	 eax,16
 	 xchg	 al,ah		   ; eax - 0x00rrggbb
 	 mov	 esp,ebp

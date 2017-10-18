@@ -151,7 +151,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-       ; mov	  .dx12,eax			 ; dx12 = (x2-x1)/(y2-y1)
+       ; mov      .dx12,eax                      ; dx12 = (x2-x1)/(y2-y1)
 	push	 eax
 
 	mov	 ax,word[.tex_x2]
@@ -160,7 +160,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-       ; mov	 [.tex_dx12],eax	       ; tex_dx12 = (tex_x2-tex_x1)/(y2-y1)
+       ; mov     [.tex_dx12],eax               ; tex_dx12 = (tex_x2-tex_x1)/(y2-y1)
 	push	 eax
 
 	mov	 ax,word[.tex_y2]
@@ -169,7 +169,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-     ;	 mov	[.tex_dy12],eax 	     ; tex_dy12 = (tex_y2-tex_y1)/(y2-y1)
+     ;   mov    [.tex_dy12],eax              ; tex_dy12 = (tex_y2-tex_y1)/(y2-y1)
 	push	 eax
 
 	mov	 ax,.z2
@@ -197,7 +197,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-       ; mov	  .dx12,eax			 ; dx13 = (x3-x1)/(y3-y1)
+       ; mov      .dx12,eax                      ; dx13 = (x3-x1)/(y3-y1)
 	push	  eax
 
 	mov	 ax,word[.tex_x3]
@@ -206,7 +206,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-       ; mov	 [.tex_dx12],eax	       ; tex_dx13 = (tex_x3-tex_x1)/(y3-y1)
+       ; mov     [.tex_dx12],eax               ; tex_dx13 = (tex_x3-tex_x1)/(y3-y1)
 	push	 eax
 
 	mov	 ax,word[.tex_y3]
@@ -215,7 +215,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-     ;	 mov	[.tex_dy12],eax 	     ; tex_dy13 = (tex_y3-tex_y1)/(y3-y1)
+     ;   mov    [.tex_dy12],eax              ; tex_dy13 = (tex_y3-tex_y1)/(y3-y1)
 	push	 eax
 
 	mov	 ax,.z3
@@ -244,7 +244,7 @@ tex_triangle_z:
 	cdq
 	movzx	 ebx,bx
 	idiv	 ebx
-       ; mov	  .dx23,eax			 ; dx23 = (x3-x2)/(y3-y2)
+       ; mov      .dx23,eax                      ; dx23 = (x3-x2)/(y3-y2)
 	push	  eax
 
 	mov	 ax,word[.tex_x3]
@@ -253,7 +253,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-       ; mov	 [.tex_dx23],eax	       ; tex_dx23 = (tex_x3-tex_x2)/(y3-y2)
+       ; mov     [.tex_dx23],eax               ; tex_dx23 = (tex_x3-tex_x2)/(y3-y2)
 	push	 eax
 
 	mov	 ax,word[.tex_y3]
@@ -262,7 +262,7 @@ tex_triangle_z:
 	shl	 eax,ROUND
 	cdq
 	idiv	 ebx
-     ;	 mov	[.tex_dy23],eax 	     ; tex_dy23 = (tex_y3-tex_y2)/(y3-y2)
+     ;   mov    [.tex_dy23],eax              ; tex_dy23 = (tex_y3-tex_y2)/(y3-y2)
 	push	 eax
 
 	mov	 ax,.z3
@@ -551,10 +551,10 @@ textured_line_z:
 	mov	ebx,dword[.tex_y1]
 	push	.z1	      ; .cz
 	push	eax	      ;.c_tex_x
- ;	 sub	 esp,100
+ ;       sub     esp,100
 
- ;	 movd	 xmm0,.dz
- ;	 shufps  xmm0,xmm0
+ ;       movd    xmm0,.dz
+ ;       shufps  xmm0,xmm0
 
 
 	mov	edx,.z_ptr
@@ -562,20 +562,20 @@ textured_line_z:
      .ttl_loop:
 
 ;if Ext >= MMX
-;	 cmp	 ebx,[edx]			 ;  ebx - current z
-;	 jge	 @f
-;	 movq	 mm2,mm0
-;	 psrad	 mm2,ROUND
-;	 movq	 mm3,mm2
-;	 psrlq	 mm2,32-TEX_SHIFT
-;	 paddd	 mm3,mm2
-;	 movd	 esi,mm3
-;	 mov	 dword[edx],ebx    ; renew z buffer
+;        cmp     ebx,[edx]                       ;  ebx - current z
+;        jge     @f
+;        movq    mm2,mm0
+;        psrad   mm2,ROUND
+;        movq    mm3,mm2
+;        psrlq   mm2,32-TEX_SHIFT
+;        paddd   mm3,mm2
+;        movd    esi,mm3
+;        mov     dword[edx],ebx    ; renew z buffer
 ;else
 							;  eax - temp
 	mov	eax,.cz 			;  ebx - cur tex y shl ROUND
 	cmp	eax,[edx]			;  ecx - l.lenght
-	jge	@f	   ; ebx - cur tex_y ;	edx - temp
+	jge	@f	   ; ebx - cur tex_y ;  edx - temp
 	mov	esi,ebx 		;  edi - scr buff
 	sar	esi,ROUND		;  esi - tex_ptr temp
 	shl	esi,TEX_SHIFT		;  .z_ptr - cur pointer to z buff
@@ -586,18 +586,20 @@ textured_line_z:
 	mov	dword[edx],eax	  ; renew z buffer
 ;end if
 	and	esi,TEXTURE_SIZE
-      ;  lea	 esi,[esi*3]
+      ;  lea     esi,[esi*3]
 	shl	esi,2
 	add	esi,.tex_ptr
-	movsd
-	jmp	.tno_skip
+	push	dword[esi]
+	pop	dword[edi]
+  ;      movsd
+       ; jmp     .tno_skip
       @@:
 	add	edi,4
-     .tno_skip:
+    ; .tno_skip:
 	add	edx,4
 ;if Ext >= MMX
-;	 add	 ebx,eax
-;	 paddd	 mm0,mm1
+;        add     ebx,eax
+;        paddd   mm0,mm1
 ;else
 	mov	eax,.dz
 	add	.cz,eax

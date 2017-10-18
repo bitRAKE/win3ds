@@ -1,15 +1,8 @@
 
 
-CATMULL_SHIFT  equ 8
+CATMULL_SHIFT  equ 7
 ROUND equ 8
-;NON=0
-;MMX=1
-;Ext=MMX
 ;TEX_SIZE=0x3fff
-;SIZE_X equ 512
-;SIZE_Y equ 512
-;ROUND = 8
-;TEX_SHIFT equ 6
 
 ; procedure drawing textured triangle with Gouraud shading
 ; Z-buffer alghoritm included, Z coord interpolation ----
@@ -30,7 +23,7 @@ tex_plus_grd_triangle:
 ; parameters :
    .y_max   equ [ebp+42]
    .y_min   equ [ebp+40]
-   .tex_y3  equ [ebp+38]   ; 36 bytes through stack
+   .tex_y3  equ [ebp+38]   ; 40 bytes through stack
    .tex_x3  equ [ebp+36]
    .tex_y2  equ [ebp+34]
    .tex_x2  equ [ebp+32]
@@ -58,127 +51,91 @@ tex_plus_grd_triangle:
    .z_ptr     equ dword[ebp-8]
    .scr_buff  equ dword[ebp-12]
 
-   .x1	      equ  word[ebp-14] ;dw ? ;equ word[ebp-10]
-   .y1	      equ  word[ebp-16] ;dw ? ;equ word[ebp-12]
-   .x2	      equ  word[ebp-18] ;dw ? ;equ word[ebp-14]
-   .y2	      equ  word[ebp-20] ;dw ? ;equ word[ebp-16]
-   .x3	      equ  word[ebp-22] ;dw ? ;equ word[ebp-18]
-   .y3	      equ  [ebp-24] ;dw ? ;equ word[ebp-20]
+   .x1	      equ  word[ebp-14]
+   .y1	      equ  word[ebp-16]
+   .x2	      equ  word[ebp-18]
+   .y2	      equ  word[ebp-20]
+   .x3	      equ  word[ebp-22]
+   .y3	      equ      [ebp-24]
+   .alg_ptr   equ      [ebp-28]
 
-   .dx12      equ  dword[ebp-28] ;dd ?
-   .tex_dx12  equ  dword[ebp-32] ;dd ?
-   .tex_dy12  equ	[ebp-36] ;dd ?
-   .dz12      equ  dword[ebp-40] ;dd ?
-   .dc12r     equ	[ebp-44] ;dd ?
-   .dc12g     equ  dword[ebp-48] ;dd ?
-   .dc12b     equ	[ebp-52] ;dd ?
+   .dx12      equ  dword[edx-(32-24)]
+   .tex_dx12  equ  dword[edx-(32-20)]
+   .tex_dy12  equ	[edx-(32-16)]
+   .dz12      equ  dword[edx-(32-12)]
+   .dc12r     equ	[edx-(32-8 )]
+   .dc12g     equ  dword[edx-(32-4 )]
+   .dc12b     equ	[edx-32]
 
-   .dx23      equ  dword[ebp-56] ;dd ?
-   .tex_dx23  equ  dword[ebp-60] ;dd ?
-   .tex_dy23  equ	[ebp-64] ;dd ?
-   .dz23      equ  dword[ebp-68] ;dd ?
-   .dc23r     equ	[ebp-72] ;dd ?
-   .dc23g     equ  dword[ebp-76] ;dd ?
-   .dc23b     equ	[ebp-80] ;dword[ebp-8]dd ?
+   .dx23      equ  dword[edx-(64-24)]
+   .tex_dx23  equ  dword[edx-(64-20)]
+   .tex_dy23  equ	[edx-(64-16)]
+   .dz23      equ  dword[edx-(64-12)]
+   .dc23r     equ	[edx-(64-8 )]
+   .dc23g     equ  dword[edx-(64-4 )]
+   .dc23b     equ	[edx-64]
 
-   .dx13      equ  dword[ebp-84] ;dd ?
-   .tex_dx13  equ  dword[ebp-88] ;dd ?
-   .tex_dy13  equ	[ebp-92] ;dd ?
-   .dz13      equ  dword[ebp-96] ;dd ?
-   .dc13r     equ	[ebp-100] ;dd ?
-   .dc13g     equ  dword[ebp-104] ;dd ?
-   .dc13b     equ	[ebp-108] ;dd ?
+   .dx13      equ  dword[edx-(96-24)]
+   .tex_dx13  equ  dword[edx-(96-20)]
+   .tex_dy13  equ	[edx-(96-16)]
+   .dz13      equ  dword[edx-(96-12)]
+   .dc13r     equ	[edx-(96-8 )]
+   .dc13g     equ  dword[edx-(96-4 )]
+   .dc13b     equ	[edx-96]
 
-   .scan_x1   equ  dword[ebp-112] ;dd ?
-   .scan_y1   equ	[ebp-116] ;dd ?
-   .zz1       equ  dword[ebp-120] ;dw ?
-   .cur1r     equ	[ebp-124] ;dw ?
-   .cur1g     equ  dword[ebp-128] ;dw ?
-   .cur1b     equ	[ebp-132] ;dw ?
+   .scan_x1   equ  dword[edx-(128-20)]
+   .scan_y1   equ	[edx-(128-16)]
+   .zz1       equ  dword[edx-(128-12)]
+   .cur1r     equ	[edx-(128-8 )]
+   .cur1g     equ  dword[edx-(128-4 )]
+   .cur1b     equ	[edx-128]
 
-   .scan_x2   equ  dword[ebp-136] ;dd ?
-   .scan_y2   equ	[ebp-140] ;dd ?
-   .zz2       equ  dword[ebp-144] ;dw ?
-   .cur2r     equ	[ebp-148] ;dw ?
-   .cur2g     equ  dword[ebp-152] ;dw ?
-   .cur2b     equ	[ebp-156] ;dw ?
+   .scan_x2   equ  dword[edx-(160-20)]
+   .scan_y2   equ	[edx-(160-16)]
+   .zz2       equ	[edx-(160-12)]
+   .cur2r     equ	[edx-(160-8 )]
+   .cur2g     equ  dword[edx-(160-4 )]
+   .cur2b     equ	[edx-160]
 
-
+       emms
        mov    ebp,esp
-
-   ;	mov	.tex_ptr,edx
-   ;	mov	.z_ptr,esi
-   ;	mov	.scr_buff,edi
-	 push	 edx esi edi
-;	  push	  esi
-;	  push	  edi
-
-
-
-
-
-
-     ;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-     ;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
-     ;	  and	   edx,ecx
-     ;	  and	   edx,eax
-     ;	  test	   edx,80008000h  ; Check both X&Y at once
-     ;	  jne	   .loop2_end
+       push    edx esi edi
+;
 
    .sort3:
        cmp     ax,bx
        jle     .sort1
        xchg    eax,ebx
-if Ext>=MMX
+
        movq    mm0, .col1r	 ; exchange r, g, b, z
        movq    mm1, .col2r
+       movd    mm3,dword .tex_x1
+       movd    mm4,dword .tex_x2
        movq    .col1r ,mm1
        movq    .col2r ,mm0
-else
-       mov     edx,dword .col1r   ; exchange both r and g
-       xchg    edx,dword .col2r
-       mov     dword .col1r ,edx
-
-       mov     edx,dword .col1b   ; b and z
-       xchg    edx,dword .col2b
-       mov     dword .col1b ,edx
-end if
-
-       mov     edx,dword .tex_x1
-       xchg    edx,dword .tex_x2
-       mov     dword .tex_x1 ,edx
+       movd    dword .tex_x1,mm4
+       movd    .tex_x2,mm3
 
  .sort1:
        cmp	bx,cx
        jle	.sort2
        xchg    ebx,ecx
 
-if Ext>=MMX
        movq    mm0, .col2r	 ; exchange r, g, b, z
        movq    mm1, .col3r
+       movd    mm2,dword .tex_x2
+       movd    mm3,dword .tex_x3
        movq    .col3r ,mm0
        movq    .col2r ,mm1
-else
-
-       mov     edx,dword .col2r  ; r, g
-       xchg    edx,dword .col3r
-       mov     dword .col2r,edx
-
-       mov     edx,dword .col2b  ; b, z
-       xchg    edx,dword .col3b
-       mov     dword .col2b,edx
-end if
-
-       mov     edx,dword .tex_x2
-       xchg    edx,dword .tex_x3
-       mov     dword .tex_x2,edx
+       movd    .tex_x3,mm2
+       movd    .tex_x2,mm3
 
        jmp .sort3
 
  .sort2:
 
        push	eax ebx ecx	    ; store in variables
-if 1
+
 	movups	xmm0,.y3		; check if at last only fragment
 	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
 	movd	xmm1,.y_min
@@ -192,8 +149,13 @@ if 1
 	pmovmskb eax,xmm0
 	and	al,00111111b
 	or	al,al
-	jz     .loop2_end
-end if
+	jz	.end ; .loop2_end
+
+
+       sub   esp,24
+       and   esp,0xfffffff0
+       mov   .alg_ptr,esp
+       sub   esp,4
 ;****************** delta computng zone **************
 ;+++++++++ first zone
        mov	bx,.y2	     ; calc delta12
@@ -287,7 +249,7 @@ end if
 
 ;+++++++++++++++++ second zone +++++++++++++
    .dx12_done:
-
+       sub	esp,4
        mov	bx,.y3	     ; calc delta23
        sub	bx,.y2
        jnz	.dx23_make
@@ -363,7 +325,8 @@ end if
        push	eax
 
    .dx23_done:
-;++++++++++++++++++third zone++++++++++++++++++++++++
+;++++++++++++++++++thrid zone++++++++++++++++++++++++
+       sub	esp,4
        mov	bx,.y3	     ; calc delta13
        sub	bx,.y1
        jnz	.dx13_make
@@ -440,67 +403,64 @@ end if
    .dx13_done:
 
 ; <<<<<<<  ::delta zone end+++++++++++++++++++++ >>>>>>>>
-       sub	esp,55	 ;(12*4)
+       mov	edx,esp
+    ;	add	 edx,96
+       mov	edx,.alg_ptr
+       sub	esp,80	 ;(12*4)
 
        movsx	eax,.x1 		   ; eax - cur x1
-       shl	eax,ROUND		   ; ebx - cur x2
-       mov	ebx,eax
-       movsx	edx,word .z1
-       shl	edx,CATMULL_SHIFT
-       mov	.zz1,edx
-       mov	.zz2,edx
-
+       movsx	ecx,word .z1
        movzx	edi,word .col1r
+       movzx	esi,word .col1g
+       shl	eax,ROUND		   ; ebx - cur x2
+       shl	ecx,CATMULL_SHIFT
        shl	edi,ROUND
+       shl	esi,ROUND
+       mov	ebx,eax
+       mov	.zz1,ecx
+       mov	.zz2,ecx
        mov	.cur1r,edi
        mov	.cur2r,edi
-       movzx	esi,word .col1g
-       shl	esi,ROUND
        mov	.cur1g,esi
        mov	.cur2g,esi
-       movzx	edx,word .col1b
-       shl	edx,ROUND
-       mov	.cur1b,edx
-       mov	.cur2b,edx
 
+       movzx	ecx,word .col1b
        movzx	edi,word .tex_x1
+       movzx	esi,word .tex_y1
+       shl	ecx,ROUND
        shl	edi,ROUND
+       shl	esi,ROUND
+       mov	.cur1b,ecx
+       mov	.cur2b,ecx
        mov	.scan_x1,edi
        mov	.scan_x2,edi
-       movzx	edx,word .tex_y1
-       shl	edx,ROUND
-       mov	.scan_y1,edx
-       mov	.scan_y2,edx
+       mov	.scan_y1,esi
+       mov	.scan_y2,esi
 
        mov	cx,.y1
        cmp	cx,.y2
-       jge	.loop1_end
-    .loop_1:
-    ;	push	 eax ebx ebp
+       jge	.f_loop1_end
+    .f_loop_1:
+
        pushad
 
-       push	word .y_max
-       push	word .y_min
+    ;	push	 word .y_max
+       push	dword .y_min
        push	.tex_ptr
        push	.scr_buff
        push	.z_ptr
        push	cx
 
-       push	.zz2
+       movdqa	xmm0,.cur2b
+       movq	xmm1,.scan_y2
+       movdqa	xmm2,.cur1b
+       movq	xmm3,.scan_y1
 
-       push	.scan_x2
-       push	dword .scan_y2
-       push	dword .cur2r
-       push	.cur2g
-       push	dword .cur2b
-
-       push	.zz1
-
-       push	.scan_x1
-       push	dword .scan_y1
-       push	dword .cur1r
-       push	.cur1g
-       push	dword .cur1b
+       sub	esp,48
+       movq	[esp+40],xmm1
+       movdqu	[esp+24],xmm0
+       movq	[esp+16],xmm3
+       movdqu	[esp],xmm2
 
        sar	eax,ROUND
        sar	ebx,ROUND
@@ -509,134 +469,70 @@ end if
       ; pop	 ebp ebx eax
        popad
 
-if (Ext = MMX)|(Ext=SSE)
-       movq	mm0,.cur1b
-       movq	mm1,.cur1r
-       movq	mm2,.scan_y1
-       movq	mm3,.cur2b
-       movq	mm4,.cur2r
-       movq	mm5,.scan_y2
-       paddd	mm0,.dc13b
-       paddd	mm1,.dc13r
-       paddd	mm2,.tex_dy13
-       paddd	mm3,.dc12b
-       paddd	mm4,.dc12r
-       paddd	mm5,.tex_dy12
-       movq	.cur1b,mm0
-       movq	.cur1r,mm1
-       movq	.scan_y1,mm2
-       movq	.cur2b,mm3
-       movq	.cur2r,mm4
-       movq	.scan_y2,mm5
-end if
-if Ext >= SSE2
-       movups	xmm0,.cur1b
-       movups	xmm1,.dc13b
-       movups	xmm2,.cur2b
-       movups	xmm3,.dc12b
-       movq	mm2,.scan_y1
-       movq	mm5,.scan_y2
-       paddd	xmm0,xmm1
-       paddd	xmm2,xmm3
-       paddd	mm2,.tex_dy13
-       paddd	mm5,.tex_dy12
-       movq	.scan_y1,mm2
-       movq	.scan_y2,mm5
-       movups	.cur1b,xmm0
-       movups	.cur2b,xmm2
-end if
-
-if Ext = NON
-       mov	edx,.dc13b
-       add	.cur1b,edx
-       mov	esi,.dc13g
-       add	.cur1g,esi
-       mov	edi,.dc13r
-       add	.cur1r,edi
-       mov	edx,.dz13
-       add	.zz1,edx
-       mov	edx,.tex_dx13
-       add	.scan_x1,edx
-       mov	esi,.tex_dy13
-       add	.scan_y1,esi
-
-       mov	edi,.dc12b
-       add	.cur2b,edi
-       mov	esi,.dc12g
-       add	.cur2g,esi
-       mov	edx,.dc12r
-       add	.cur2r,edx
-       mov	edi,.tex_dx12
-       add	.scan_x2,edi
-       mov	esi,.tex_dy12
-       add	.scan_y2,esi
-       mov	edx,.dz12
-       add	.zz2,edx
-end if
+       movaps	xmm0,.cur1b
+       movaps	xmm1,.cur2b
+       movq	xmm2,.scan_y1
+       movq	xmm3,.scan_y2
+       paddd	xmm0,.dc13b
+       paddd	xmm1,.dc12b
+       paddd	xmm2,.tex_dy13
+       paddd	xmm3,.tex_dy12
+       movaps	.cur1b,xmm0
+       movaps	.cur2b,xmm1
+       movq	.scan_y1,xmm2
+       movq	.scan_y2,xmm3
        add	eax,.dx13
        add	ebx,.dx12
-       inc	cx
+       add	cx,1
        cmp	cx,.y2
-       jl      .loop_1
- .loop1_end:
-       movzx	ecx,.y2
+       jl      .f_loop_1
+ .f_loop1_end:
+       mov	cx,.y2
        cmp	cx,.y3
-       jge	.loop2_end
+       jge	.end   ;;.f_loop2_end
+
+       movsx	ebx,word .z2
+       movzx	edi,word .col2r
+       movzx	esi,word .col2g
+       shl	ebx,CATMULL_SHIFT
+       shl	edi,ROUND
+       shl	esi,ROUND
+       mov	.zz2,ebx
+       mov	.cur2r,edi
+       mov	.cur2g,esi
+
+       movzx	ebx,word .col2b
+       movzx	edi,word .tex_x2
+       movzx	esi,word .tex_y2
+       shl	ebx,ROUND
+       shl	edi,ROUND
+       shl	esi,ROUND
+       mov	.cur2b,ebx
+       mov	.scan_x2,edi
+       mov	.scan_y2,esi
 
        movsx	ebx,.x2 		   ; eax - cur x1
        shl	ebx,ROUND		   ; ebx - cur x2
 
-       movsx	edx,word .z2
-       shl	edx,CATMULL_SHIFT
-;	mov	 .zz1,edx
-       mov	.zz2,edx
-
-       movzx	edi,word .col2r
-       shl	edi,ROUND
-   ;	mov	 .cur1r,edi
-       mov	.cur2r,edi
-       movzx	esi,word .col2g
-       shl	esi,ROUND
-   ;	mov	 .cur1g,esi
-       mov	.cur2g,esi
-       movzx	edx,word .col2b
-       shl	edx,ROUND
-   ;	mov	 .cur1b,edx
-       mov	.cur2b,edx
-
-       movzx	edi,word .tex_x2
-       shl	edi,ROUND
- ;	mov	 .scan_x1,edi
-       mov	.scan_x2,edi
-       movzx	edx,word .tex_y2
-       shl	edx,ROUND
- ;	mov	 .scan_y1,edx
-       mov	.scan_y2,edx
-
-  .loop_2:
+  .f_loop_2:
        pushad
-       push	word .y_max
-       push	word .y_min
+;	push	 word .y_max
+       push	dword .y_min
        push	.tex_ptr
        push	.scr_buff
        push	.z_ptr
        push	cx
 
-       push	.zz2
+       movdqa	xmm0,.cur2b
+       movq	xmm1,.scan_y2
+       movdqa	xmm2,.cur1b
+       movq	xmm3,.scan_y1
 
-       push	.scan_x2
-       push	dword .scan_y2
-       push	dword .cur2r
-       push	.cur2g
-       push	dword .cur2b
-
-       push	.zz1
-
-       push	.scan_x1
-       push	dword .scan_y1
-       push	dword .cur1r
-       push	.cur1g
-       push	dword .cur1b
+       sub	esp,48
+       movq	[esp+40],xmm1
+       movdqu	[esp+24],xmm0
+       movq	[esp+16],xmm3
+       movdqu	[esp],xmm2
 
        sar	eax,ROUND
        sar	ebx,ROUND
@@ -644,76 +540,26 @@ end if
 
        popad
 
-if (Ext = MMX)|(Ext=SSE)
-       movq	mm0,.cur1b
-       movq	mm1,.cur1r
-       movq	mm2,.scan_y1
-       movq	mm3,.cur2b
-       movq	mm4,.cur2r
-       movq	mm5,.scan_y2
-       paddd	mm0,.dc13b
-       paddd	mm1,.dc13r
-       paddd	mm2,.tex_dy13
-       paddd	mm3,.dc23b
-       paddd	mm4,.dc23r
-       paddd	mm5,.tex_dy23
-       movq	.cur1b,mm0
-       movq	.cur1r,mm1
-       movq	.scan_y1,mm2
-       movq	.cur2b,mm3
-       movq	.cur2r,mm4
-       movq	.scan_y2,mm5
-end if
-if Ext >= SSE2
-       movups	xmm0,.cur1b
-       movups	xmm1,.dc13b
-       movups	xmm2,.cur2b
-       movups	xmm3,.dc23b
-       movq	mm2,.scan_y1
-       movq	mm5,.scan_y2
-       paddd	xmm0,xmm1
-       paddd	xmm2,xmm3
-       paddd	mm2,.tex_dy13
-       paddd	mm5,.tex_dy23
-       movq	.scan_y1,mm2
-       movq	.scan_y2,mm5
-       movups	.cur1b,xmm0
-       movups	.cur2b,xmm2
-end if
-if Ext = NON
-       mov	edx,.dc13b
-       add	.cur1b,edx
-       mov	esi,.dc13g
-       add	.cur1g,esi
-       mov	edi,.dc13r
-       add	.cur1r,edi
-       mov	edx,.tex_dx13
-       add	.scan_x1,edx
-       mov	esi,.tex_dy13
-       add	.scan_y1,esi
-       mov	edx,.dz13
-       add	.zz1,edx
+       movaps	xmm0,.cur1b
+       movaps	xmm1,.cur2b
+       movq	xmm2,.scan_y1
+       movq	xmm3,.scan_y2
+       paddd	xmm0,.dc13b
+       paddd	xmm1,.dc23b
+       paddd	xmm2,.tex_dy13
+       paddd	xmm3,.tex_dy23
+       movaps	.cur1b,xmm0
+       movaps	.cur2b,xmm1
+       movq	.scan_y1,xmm2
+       movq	.scan_y2,xmm3
 
-       mov	edi,.dc23b
-       add	.cur2b,edi
-       mov	esi,.dc23g
-       add	.cur2g,esi
-       mov	edx,.dc23r
-       add	.cur2r,edx
-       mov	edi,.tex_dx23
-       add	.scan_x2,edi
-       mov	esi,.tex_dy23
-       add	.scan_y2,esi
-       mov	edx,.dz23
-       add	.zz2,edx
-end if
        add	eax,.dx13
        add	ebx,.dx23
-       inc	cx
+       add	cx,1
        cmp	cx,.y3
-       jl	.loop_2
+       jl	.f_loop_2
 
-.loop2_end:
+   .end:
        mov	esp,ebp
 ret 40
 horizontal_tex_grd_line:
@@ -726,39 +572,32 @@ horizontal_tex_grd_line:
 .z_buffer equ [ebp+54]
 .y	  equ [ebp+52]
 
-.z2	equ [ebp+48]
-.tex_x2 equ [ebp+44]
-.tex_y2 equ [ebp+40]
+.tex_x2 equ [ebp+48]
+.tex_y2 equ [ebp+44]
+.z2	equ [ebp+40]
 .r2	equ [ebp+36]
 .g2	equ [ebp+32]
 .b2	equ [ebp+28]
 
-.z1	equ [ebp+24]
-.tex_x1 equ [ebp+20]
-.tex_y1 equ [ebp+16]
+.tex_x1 equ [ebp+24]
+.tex_y1 equ [ebp+20]
+.z1	equ [ebp+16]
 .r1	equ [ebp+12]
 .g1	equ [ebp+8]
 .b1	equ [ebp+4]
 
-.x1 equ  word[ebp-2]
-.x2 equ  word[ebp-4]
-.dz equ dword[ebp-8]
-.db equ dword[ebp-12]
-.dg equ dword[ebp-16]
-.dr equ dword[ebp-20]
-.dtex_x equ dword[ebp-24]
-.dtex_y equ dword[ebp-28]
+.x1	equ   word[ebp-2]
+.x2	equ   word[ebp-4]
+.dz	equ  dword[ebp-8]
+.db	equ	  [ebp-12]
+.dg	equ  dword[ebp-16]
+.dr	equ	  [ebp-20]
+.dtex_x equ  dword[ebp-24]
+.dtex_y equ	  [ebp-28]
 
-.c_ty equ [ebp-32]
-.c_tx equ [ebp-36]
-.cb  equ  [ebp-40]
-.cg  equ  [ebp-44]
-.cr  equ  [ebp-48]
-.t_col equ [ebp-52]
+.c_tx	equ	  [ebp-32]
+.c_ty	equ	  [ebp-36]
 
-.dtex_yM equ qword[ebp-28]
-.drM equ qword[ebp-20]
-.dbM equ qword[ebp-12]
 
 	mov	ebp,esp
   ;	 sub	 esp,30
@@ -776,56 +615,14 @@ horizontal_tex_grd_line:
 
 	xchg	eax,ebx
 
-if Ext=NON
-	mov	ecx,dword .r1
-	xchg	ecx, .r2
-	mov	dword .r1, ecx
-
-	mov	ecx,dword .g1
-	xchg	ecx, .g2
-	mov	dword .g1, ecx
-
-	mov	ecx,dword .b1
-	xchg	ecx, .b2
-	mov	dword .b1, ecx
-
-	mov	ecx,dword .tex_x1
-	xchg	ecx, .tex_x2
-	mov	dword .tex_x1, ecx
-
-	mov	ecx,dword .tex_y1
-	xchg	ecx, .tex_y2
-	mov	dword .tex_y1, ecx
-
-	mov	ecx,dword .z1
-	xchg	ecx, .z2
-	mov	dword .z1, ecx
-end if
-if (Ext=MMX)
-	movq	mm0,.b1        ; b, g
-	movq	mm1,.b2
-	movq	.b1, mm1
-	movq	.b2, mm0
-	movq	mm2,.r1        ; r, y
-	movq	mm3,.r2
-	movq	.r1,mm3
-	movq	.r2,mm2
-	movq	mm4,.tex_x1    ; x, z
-	movq	mm5,.tex_x2
-	movq	.tex_x1,mm5
-	movq	.tex_x2,mm4
-
-end if
-if Ext>=SSE
        movups  xmm0,.b1
        movups  xmm1,.b2
        movups  .b1,xmm1
        movups  .b2,xmm0
-       movq    mm4,.tex_x1    ; x, z
-       movq    mm5,.tex_x2
-       movq    .tex_x1,mm5
-       movq    .tex_x2,mm4
-end if
+       movq    mm4,.tex_y1    ; x, z
+       movq    mm5,.tex_y2
+       movq    .tex_y1,mm5
+       movq    .tex_y2,mm4
 
     @@:
 	or	bx,bx
@@ -888,7 +685,7 @@ end if
 	mov    eax,.dr
 	imul   ebx
 	add    .r1,eax
-;if  Ext=NON
+
 	mov    eax,.dg
 	imul   ebx
 	add    .g1,eax
@@ -929,115 +726,50 @@ end if
 	movzx	  ecx,cx
 
 ; init current variables
-	push	  dword .tex_y1
-;if  Ext=NON
 	push	  dword .tex_x1
+	push	  dword .tex_y1
 
-	push	  dword .b1
-	push	  dword .g1
-	push	  dword .r1
-
-if Ext>=MMX
-	movq	  mm4,.cr  ; lo -> r,g
-	movq	  mm6,.cb  ; hi -> b, tex_x
-	pxor	  mm0,mm0
-end if
+	movdqu	  xmm4,.b1  ; lo -> hi b, g, r, z
+	movdqu	  xmm6,.dr  ;.tex_y1
+	pxor	  xmm0,xmm0
+	pshufd	  xmm4,xmm4,11000110b
 	mov	  ebx,.z1
       .ddraw:
 	cmp	  ebx,dword[esi]
 	jge	  @f
 	mov	  eax,.c_ty
-;  if ROUND<TEX_SHIFT
-;	 shl	    eax,TEX_SHIFT-ROUND
-;  end if
-;  if ROUND>TEX_SHIFT
-;	 shr	    eax,ROUND-TEX_SHIFT
-;  end if
-	shr	  eax,ROUND
-	shl	  Eax,TEX_SHIFT
 	mov	  edx,.c_tx   ; calc texture pixel mem addres
+	shr	  eax,ROUND
 	shr	  edx,ROUND
+	shl	  eax,TEX_SHIFT
 	add	  eax,edx
 	and	  eax,TEXTURE_SIZE   ; cutting
-	lea	  eax,[4*eax]
+	shl	  eax,2
 	add	  eax,.tex_ptr
 	mov	  dword[esi],ebx
-if    Ext = NON
-	mov	  eax,dword[eax]
- ;	mov	   .tex_col,eax
-	push	  ax
-	shl	  eax,8
-	pop	  ax
-	mov	  edx,.cr
-	sar	  edx,ROUND
-	mul	  dl	     ; al*dl
-	shr	  ax,8
-	stosb
-	ror	  eax,16
-	push	  ax
-	mov	  edx,.cg
-	sar	  edx,ROUND
-	mul	  dl
-	shr	  ax,8
-	stosb
-	pop	  ax
-	shr	  ax,8
-	mov	  edx,.cb
-	sar	  edx,ROUND
-	mul	  dl
-	shr	  ax,8
-	stosb
-	mov	  al,0xff
-	stosb
-	jmp	  .no_skip
-else
-	movd	  mm1,[eax]
-	punpcklbw mm1,mm0
-	movq	  mm3,mm4  ;.cr     ; lo -> r,g
-	movq	  mm5,mm6  ;.cb     ; lo -> b,tex_x
-	psrld	  mm3,ROUND  ;
-	psrld	  mm5,ROUND  ;
-	packssdw  mm3,mm5
-	pmullw	  mm1,mm3
-	psrlw	  mm1,8
-	packuswb  mm1,mm0
-	movd	  [edi],mm1
-end if
-       mov	  dword[esi],ebx
-if Ext = NON
-       jmp	  .no_skip
-end if
+
+	movd	  xmm1,[eax]
+	punpcklbw xmm1,xmm0
+	movdqa	  xmm3,xmm4  ;.cr     ; lo -> r,g
+	psrld	  xmm3,ROUND  ;
+	packssdw  xmm3,xmm3
+	pmullw	  xmm1,xmm3
+	psrlw	  xmm1,8
+	packuswb  xmm1,xmm0
+	movd	  [edi],xmm1
      @@:
-       add	  edi,4
-     .no_skip:
-       add	  esi,4
+       movq	  mm1,qword .c_ty
+       paddd	  xmm4,xmm6 ; r, g, b += dr, dg, db
        add	  ebx,.dz
+       paddd	  mm1,qword .dtex_y
+       add	  edi,4
+       add	  esi,4
+       movq	  qword .c_ty,mm1
 
-       mov	  eax,.dtex_x
-       add	  .c_tx, eax
-       mov	  edx,.dtex_y
-       add	  .c_ty, edx
-if Ext=NON
-       mov	  eax,.dr
-       add	  .cr,eax
-       mov	  edx,.dg
-       add	  .cg,edx
-       mov	  eax,.db
-       add	  .cb,eax
-
-else
-	paddd	   mm4,.drM
-	paddd	   mm6,.dbM
-;;	  paddd      mm7,.dtex_y      ; mm4 - b, g
-;;	  movq	     .c_tx,mm7
-				    ; mm6 - r, x
-end if				    ; mm7 - y, x
-
-       dec	ecx
+       sub	ecx,1
        jnz	.ddraw
 
   .quit_l:
-
 	mov	esp,ebp
 ret 42+20+4  ; horizontal line
 

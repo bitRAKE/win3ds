@@ -66,7 +66,7 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	movups	  [.points],xmm0
 
 
-       mov   esi,matrix
+       mov   esi,matrix_scaled
        lea   edi,[.mx]
        call  reverse_mx_3x3
 
@@ -143,7 +143,7 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	movups	 [.points+12],xmm1
 	movups	 [.points+24],xmm2
 
-       mov   esi,matrix
+       mov   esi,matrix_scaled
        lea   edi,[.mx]
        call  reverse_mx_3x3
 
@@ -223,7 +223,7 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	movups	 [.points],xmm0
 	movups	 [.points+12],xmm1
 
-       mov   esi,matrix
+       mov   esi,matrix_scaled
        lea   edi,[.mx]
        call  reverse_mx_3x3
 
@@ -413,6 +413,14 @@ write_edit_bars:
     mov      ecx,6
   @@:
     mov      dword[edi],0x00ffff00
+;    push     eax
+;    movd     [ebx],xmm7
+;    mov      [ebx],eax
+;    pshufd   xmm7,xmm7,11100001b
+;    movd     eax,xmm7
+;    mov      [ebx+4],ax
+;    pshufd   xmm7,xmm7,11100001b
+;    pop      eax
     movq     [ebx],xmm7
     add      ebx,6
     add      edi,4
@@ -583,18 +591,13 @@ bar_edge:
 ret
 
 clear_edit_buf:
-  mov	edi,[edit_buf_ptr]
-  movzx ecx,[xres_var]
-  movzx eax,[yres_var]
-  imul	ecx,eax
-;  cld
-  shr	ecx,1
-  lea	ecx,[ecx*3]
-  xor	eax,eax
- @@:
-  mov	[edi],eax
-  add	edi,4
-  sub	ecx,1
-  jnz	@b
-;  rep	 stosd
+
+    xor   eax,eax	   ; clear draw buffer
+    mov   edi,[edit_buf_ptr]
+    movzx ebx,[xres_var]
+    movzx ecx,[yres_var]
+    imul  ecx,ebx
+    shr   ecx,1
+    lea   ecx,[ecx*3]
+    call  fill_aligned
 ret

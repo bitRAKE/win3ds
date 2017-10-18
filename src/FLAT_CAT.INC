@@ -31,21 +31,21 @@ flat_triangle_z:
 
 
 .dx12	equ dword[ebp-20]
-;.dz12	 equ dword[ebp-24]
+;.dz12   equ dword[ebp-24]
 .dx13	equ dword[ebp-24]
 .dz13	equ dword[ebp-28]
 .dz12	equ dword[ebp-32]
-;.dz13	 equ dword[ebp-32]
+;.dz13   equ dword[ebp-32]
 .dx23	equ dword[ebp-36]
-;.dz13M  equ	  [ebp-40]
+;.dz13M  equ      [ebp-40]
 .dz23	equ dword[ebp-44]
 .zz1	equ dword[ebp-48]
 .zz2	equ dword[ebp-52]
-;.zz2M	 equ qword[ebp-52]
+;.zz2M   equ qword[ebp-52]
 ;.dz12M  equ qword[ebp-32]
 ;.dz23M  equ qword[ebp-44]
 ;if Ext>=MMX
-;	 emms
+;        emms
 ;end if
 	mov	ebp,esp
 
@@ -69,7 +69,7 @@ flat_triangle_z:
 	push	eax	       ; store triangle coordinates in user friendly variables
 	push	ebx
 	push	ecx
-     ;	 int3
+     ;   int3
 
 	movups	xmm0,.y3		; check if at last only fragment
 	pand	xmm0,[draw_thread_mask] ; of triangle is in visable area
@@ -86,29 +86,29 @@ flat_triangle_z:
 	or	al,al
 	jz     .ft_loop2_end
 
-     ;	  mov	   edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-     ;	  and	   edx,ebx	  ; if *all* of them are negative a sign flag is raised
-     ;	  and	   edx,ecx
-     ;	  and	   edx,eax
-     ;	  test	   edx,80008000h  ; Check both X&Y at once
-     ;	  jne	   .ft_loop2_end
+     ;    mov      edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
+     ;    and      edx,ebx        ; if *all* of them are negative a sign flag is raised
+     ;    and      edx,ecx
+     ;    and      edx,eax
+     ;    test     edx,80008000h  ; Check both X&Y at once
+     ;    jne      .ft_loop2_end
 
-       ;  cmp	   ax,SIZE_Y
-       ;  jle	   @f
-       ;  cmp	   bx,SIZE_Y
-       ;  jle	   @f
-       ;  cmp	   cx,SIZE_Y
-       ;  jge	   @f
-       ;  ror	   eax,16
-       ;  ror	   ebx,16
-       ;  ror	   ecx,16
-       ;  cmp	   ax,SIZE_X
-       ;  jle	   @f
-       ;  cmp	   bx,SIZE_X
-       ;  jle	   @f
-       ;  cmp	   cx,SIZE_X
-       ;  jle	   @f
-       ;  jmp	   .ft_loop2_end
+       ;  cmp      ax,SIZE_Y
+       ;  jle      @f
+       ;  cmp      bx,SIZE_Y
+       ;  jle      @f
+       ;  cmp      cx,SIZE_Y
+       ;  jge      @f
+       ;  ror      eax,16
+       ;  ror      ebx,16
+       ;  ror      ecx,16
+       ;  cmp      ax,SIZE_X
+       ;  jle      @f
+       ;  cmp      bx,SIZE_X
+       ;  jle      @f
+       ;  cmp      cx,SIZE_X
+       ;  jle      @f
+       ;  jmp      .ft_loop2_end
        ;@@:
 	sub	esp,64 ;52+12
 
@@ -181,16 +181,16 @@ if 0
 	imul	ecx
 
 
-;	 shl	 eax,ROUND
-;	 cdq
-;	 idiv	 ebx
+;        shl     eax,ROUND
+;        cdq
+;        idiv    ebx
 	mov	.dx13,eax
 
 
 
-;	 mov	 ax,.z2
-;	 sub	 ax,.z1
-;	 cwde
+;        mov     ax,.z2
+;        sub     ax,.z1
+;        cwde
 	mov	cx,.z3
 	sub	cx,.z1
 	movsx	ecx,cx
@@ -354,7 +354,7 @@ flat_line_z:
 .rest  equ ebp-40
 
      mov	ebp,esp
-;;     sub	  esp,4
+;;     sub        esp,4
      mov	ax,.y
      cmp	ax,.y_min
      jl 	.fl_quit
@@ -369,14 +369,21 @@ flat_line_z:
      je 	.fl_quit
      jl 	.fl_ok
 
-     xchg	ax,.x2
-     mov	.x1,ax
-     mov	edx,.z1
-     xchg	edx,.z2
-     mov	.z1,edx
+  ;   xchg       ax,.x2
+  ;   mov        .x1,ax
+  ;   mov        edx,.z1
+  ;   xchg       edx,.z2
+  ;   mov        .z1,edx
+     mov	 dx,.x2
+     mov	 .x1,dx
+     mov	 .x2,ax
+     mov	 edx,.z1
+     mov	 eax,.z2
+     mov	 .z1,eax
+     mov	 .z2,edx
    .fl_ok:
      mov	 ax,[xres_var]
- ;    sub	 eax,BSIZE_X
+ ;    sub        eax,BSIZE_X
      cmp	.x1,ax ;[xres_var] ;SIZE_X-1
      jg 	.fl_quit
      cmp	.x2,0
@@ -401,7 +408,7 @@ flat_line_z:
      mov	.x1,0
     @@:
      mov	 ax,[xres_var]
-   ;  sub	 ax,BSIZE_X
+   ;  sub        ax,BSIZE_X
      cmp	.x1,ax ;[xres_var] ;SIZE_X-1
      jl 	@f
      mov	.x2,ax ;SIZE_X
@@ -456,7 +463,7 @@ flat_line_z:
      jecxz	.draw_last
    .ddraw:
      movups	xmm3,[esi]	  ; esi -> pointer to z buffer
-     pcmpgtd	xmm3,xmm2;xmm5	  ; packed compare Z buffer
+     pcmpgtd	xmm3,xmm2;xmm5    ; packed compare Z buffer
      pmovmskb	eax,xmm3	  ; check cause if all bits are zeroed
      or 	eax,eax
      jz 	@f
@@ -486,7 +493,7 @@ end if
    .draw_last:
      movzx	ecx,word[.rest]
      jecxz	.fl_quit
-   ;  psrldq	 xmm2,12
+   ;  psrldq     xmm2,12
      movd	ebx,xmm2  ; ebx -> cur z
      mov	eax,.col
      or 	eax,0xff000000
