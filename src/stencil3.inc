@@ -219,7 +219,7 @@ stencil_line:
 .z1 equ  [ebp-12]
 .x2 equ  [ebp-16]
 .x1 equ  [ebp-20]
-.s_buff  equ [ebp-24]
+.s_buf	equ [ebp-24]
 ;     cmp	 eax,ebx
 ;     je  @f
 ;     int3
@@ -238,7 +238,7 @@ stencil_line:
      jg 	.l_quit
 
      movzx	ecx,cx
-     mov	.s_buff,esi
+     mov	.s_buf,esi
      cmp	eax,ebx
      je 	.l_quit
      jl 	.l_ok
@@ -284,7 +284,7 @@ stencil_line:
     cmp 	.x2,eax
     je		.l_quit
 ;      movzx	  edx,[xres_var]
-     mov	esi,.s_buff
+     mov	esi,.s_buf
      mov	eax,ecx  ; y
      mul	edx
      add	eax,.x1
@@ -297,12 +297,12 @@ stencil_line:
      movss	xmm2,.z1   ; cz
    .ccalc:
      movss     xmm1,xmm2
-     cmpltss   xmm1,dword[esi]
+     cmpnltss  xmm1,dword[esi]
      movd      eax,xmm1
      or        eax,eax
-     jz        .skip
+     jnz       @f
      movss     [esi],xmm2
-    .skip:
+    @@:
      add       esi,4
      addss     xmm2,.dz
      sub       ecx,1

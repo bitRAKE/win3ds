@@ -1,5 +1,7 @@
 
 edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
+			;	esi = ptr to points / verticrs list
+			;	edi = ptr to points rotated / vert rot list
 			;	edx=0 -> init, edx=1 -> submit
     .x_coord	       equ ebp-4
     .y_coord	       equ ebp-2
@@ -9,17 +11,24 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
     .index1	       equ ebp-134
     .index2	       equ ebp-138
     .index3	       equ ebp-142
+    .vert_list	       equ ebp-146
+    .vert_rot_list     equ ebp-150
 
 	push  ebp
 	mov   ebp,esp
 	sub   esp,256
 	; store both x and y coordinates
+	mov    [.vert_list],esi
+	mov    [.vert_rot_list],edi
 
 	mov    [.x_coord],eax
+	cmp    [lpipe_flag],1
+	je     @f
 	cmp    [edit_flag],2
 	je     .face
 	cmp    [edit_flag],3
 	je     .edge
+      @@:
 	or     edx,edx
 	jnz    .edit_submit
     macro .check_bar
@@ -35,14 +44,15 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
    ;	 shl	ebx,2
    ;	 add	ebx,[screen_ptr]
 	movzx  ecx,word[ecx]
-	or     cx,cx
+     ;	 or	cx,cx
+	cmp    cx,0xffff
    ;	 and	ebx,0x00ffffff
    ;	 cmp	ebx,0x00ff0000 ; is handle bar	?
     }
 
 	.check_bar
 	jz     .end
-	inc    cx
+	add    cx,1
 
 	mov    [edit_vertex_no],cx ;if vert_edit_no = 0, no vertex selected
 
@@ -58,7 +68,7 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	dec    esi
 	lea    esi,[esi*3]
 	shl    esi,2
-	add    esi,[points_rotated_ptr]
+	add    esi,[.vert_rot_list]
 	movups	 xmm0,[esi]
 	movdqu	 xmm7,[xxadd]
 	cvtdq2ps xmm7,xmm7
@@ -75,7 +85,7 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
        dec   edi
        lea   edi,[edi*3]
        shl   edi,2
-       add   edi,[points_r_ptr]
+       add   edi,[.vert_list]
        lea   ebx,[.mx]
        mov   ecx,1
        call  rotary
@@ -99,7 +109,9 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
    ;	 shl	ebx,2
    ;	 add	ebx,[screen_ptr]
 	movq   xmm0,[ecx]
-	or     cx,cx
+	mov    ecx,[ecx]
+      ;  or	cx,cx
+	cmp    ecx,-1
      }
 	.check_bar_f
 	jz     .end
@@ -186,7 +198,8 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	shl    ebx,2
 	add    ebx,[edit_buf_ptr]
 	mov    ecx,[ebx]
-	or     ecx,ecx
+   ;	 or	ecx,ecx
+	cmp    ecx,-1
      }
 	.check_bar_e
 	jz     .end
@@ -250,9 +263,17 @@ edit_init_and_submit:	;in ->	eax = coords y shl 16 + x
 	mov    esp,ebp
 	pop    ebp
 ret
+write_edit_bars_vert:
+; this proc used for vertices edit module and for closed
+; series Bezier curves edit module (many "sticked" pipes).
+;in:
+;   eax - x resolution of image
+;   ebx - y resolution of image
+;   esi - ptr vertices to display
+;   ecx - count vertices to display
+;   edi - ptr to edit buffer
+;   edx - ptr to screen buffer
 
-
-write_edit_bars:
     push     ebp
     mov      ebp,esp
     sub      esp,128
@@ -264,11 +285,24 @@ write_edit_bars:
     .edge3	equ ebp-20
     .edge2	equ ebp-24
     .edge1	equ ebp-28
-    .xresm4	equ ebp-32
-    .yresm4	equ ebp-36
+    .yresm4	equ ebp-32
+    .xresm4	equ ebp-36
+    .yres	equ ebp-40
+    .xres	equ ebp-44
+    .vert_ptr	equ ebp-48
+    .vert_count equ ebp-52
+    .edit_b_ptr equ ebp-56
+    .scr_ptr	equ ebp-60
+
+    mov      [.xres],eax
+    mov      [.yres],ebx
+    mov      [.vert_count],ecx
+    mov      [.scr_ptr],edx
+    mov      [.vert_ptr],esi
+    mov      [.edit_b_ptr],edi
 
     mov      dword[.counter],0
-    movzx    eax,word[xres_var]
+ ;   movzx    eax,word[xres_var]
     add      eax,eax
     lea      ebx,[eax*2]
     sub      ebx,24
@@ -278,47 +312,39 @@ write_edit_bars:
     mov      [.x_res2m12],eax
     lea      eax,[eax*3]
     mov      [.x_res6m36],eax
-    movzx    eax,word[xres_var]
-    movzx    ebx,word[yres_var]
+    mov      eax,[.xres]
+    mov      ebx,[.yres]
     sub      eax,4
     sub      ebx,4
     mov      [.xresm4],eax
     mov      [.yresm4],ebx
 
-    cmp      [edit_flag],2
-    je	     .edit_face
-    cmp      [edit_flag],3
-    je	     .edit_edge
-
-    mov      esi,[points_rotated_ptr]
+    mov      esi,[.vert_ptr]
   .loop:
     push     esi
     movups   xmm0,[esi]
+    movapd   xmm1,[i4x4]
     cvtps2dq xmm0,xmm0
-;    movdqu   xmm1,[xxadd]
-;    paddd    xmm0,xmm1
-    movd     eax,xmm0
-    psrldq   xmm0,4
-    movd     ebx,xmm0
-    cmp      eax,4
-    jle      .skip
-    cmp      ebx,4
-    jle      .skip
-    cmp      ebx,[.yresm4]
-    jge      .skip
-    cmp      eax,[.xresm4]
-    jge      .skip
+    movq     xmm2,[.xresm4]
+    pcmpgtd  xmm1,xmm0
+    pcmpgtd  xmm2,xmm0
+    pxor     xmm1,xmm2
+    pmovmskb eax,xmm1
+    cmp      al,0xff
+    jnz       .skip
+    movd      ebx,xmm0
+    psrldq    xmm0,4
+    movd      eax,xmm0
 
     sub      eax,3
     sub      ebx,3
-    xchg     eax,ebx
-    movzx    edx,[xres_var]
+    mov      edx,[.xres]
     mul      edx
     add      ebx,eax
     add      ebx,ebx
     lea      edi,[ebx*2]
-    add      edi,[screen_ptr]
-    add      ebx,[edit_buf_ptr]
+    add      edi,[.scr_ptr]
+    add      ebx,[.edit_b_ptr]
   ;  draw bar 6x6
   @@:
     mov      ecx,6
@@ -344,10 +370,60 @@ write_edit_bars:
   .skip:
     pop     esi
     add     esi,12
-    inc     dword[.counter]
+    add     dword[.counter],1
     mov     ecx,[.counter]
-    cmp     cx,[points_count_var]
+    cmp     ecx,[.vert_count]
     jng     .loop
+
+    mov     esp,ebp
+    pop     ebp
+ret
+write_edit_bars:
+    push     ebp
+    mov      ebp,esp
+    sub      esp,128
+
+    .counter	equ ebp-4
+    .x_res4m24	equ ebp-8
+    .x_res2m12	equ ebp-12
+    .x_res6m36	equ ebp-16
+    .edge3	equ ebp-20
+    .edge2	equ ebp-24
+    .edge1	equ ebp-28
+    .yresm4	equ ebp-32
+    .xresm4	equ ebp-36
+
+
+    mov      dword[.counter],0
+    movzx    eax,word[xres_var]
+    add      eax,eax
+    lea      ebx,[eax*2]
+    sub      ebx,24
+    add      eax,eax
+    sub      eax,12
+    mov      [.x_res4m24],ebx
+    mov      [.x_res2m12],eax
+    lea      eax,[eax*3]
+    mov      [.x_res6m36],eax
+    movzx    eax,word[xres_var]
+    movzx    ebx,word[yres_var]
+    sub      eax,4
+    sub      ebx,4
+    mov      [.xresm4],eax
+    mov      [.yresm4],ebx
+
+    cmp      [edit_flag],2
+    je	     .edit_face
+    cmp      [edit_flag],3
+    je	     .edit_edge
+
+    movzx    eax,[xres_var]
+    movzx    ebx,[yres_var]
+    movzx    ecx,[points_count_var]
+    mov      edx,[screen_ptr]
+    mov      esi,[points_rotated_ptr]
+    mov      edi,[edit_buf_ptr]
+    call     write_edit_bars_vert
     jmp     .end
 
  .edit_face:
@@ -592,7 +668,8 @@ ret
 
 clear_edit_buf:
 
-    xor   eax,eax	   ; clear draw buffer
+  ;  xor   eax,eax	    ; clear draw buffer
+    mov   eax,0xffffffff
     mov   edi,[edit_buf_ptr]
     movzx ebx,[xres_var]
     movzx ecx,[yres_var]

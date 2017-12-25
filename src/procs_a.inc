@@ -353,6 +353,23 @@ set_triangulize_rect:
 	movlps	  qword[tri_area_x2],xmm0
   .end:
 ret
+if 0
+draw_curve_derives:
+;in esi - derives list
+;   edi - screen buffer
+;   eax -
+     push  ebp
+     mov   ebp,esp
+     sub   esp,32
+
+     .d_lst  equ [ebp-4]
+
+
+
+
+
+
+end if
 
 draw_triangulize_rect:
     movups    xmm0,dqword[tri_area_x1]
@@ -368,7 +385,7 @@ draw_triangulize_rect:
     mov       [screen_width_var],ecx
     mov       [line_color],0x0000ff00
     call      write_frame
-    mov       ecx,65535
+    mov       ecx,65533
     movlps    xmm0,qword[tri_area_x1]
     movzx     edx,[xres_var]
     sub       edx,4
@@ -376,7 +393,7 @@ draw_triangulize_rect:
     sub       esi,4
     call      bar_edge
 
-    mov       ecx,65534
+    mov       ecx,65532
     movlps    xmm0,qword[tri_area_x2]
     movzx     edx,[xres_var]
     sub       edx,4
@@ -1417,8 +1434,11 @@ if 0
 ret
 end if
 normalize_object1:  ; procedure don't save registers !!
-; out xmm7 - broadcasted reciprocal of maxscale
-;     xmm0 - center
+; in:	stack 1 - vertices count to normalise
+;	stack 2 - pointer to vertices
+; out:	xmm7 - broadcasted reciprocal of maxscale
+;	xmm0 - center
+
 	.points_count equ ebp+4
 	.points_r     equ ebp+8
 

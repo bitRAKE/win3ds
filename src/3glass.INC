@@ -387,7 +387,7 @@ glass_line:
  .col_sum_g  equ [ebp-140]
  .col_sum_r  equ [ebp-144]
  .cur_col equ [ebp-160]
- .stencil_buff equ [ebp-164]
+ .stencil_buf equ [ebp-164]
 
 	mov    .y,ecx
 	packssdw xmm2,xmm2
@@ -416,7 +416,7 @@ glass_line:
 	movaps	.n2,xmm1
 	mov	.lx1,eax
 	mov	.lx2,ebx
-	mov	.stencil_buff,edx
+	mov	.stencil_buf,edx
 	movlps	.z1,xmm3
 
 	sub	ebx,eax
@@ -462,7 +462,7 @@ glass_line:
 	shl	eax,2
 	add	edi,eax
 	mov	ebx,eax
-	add	ebx,.stencil_buff
+	add	ebx,.stencil_buf
 
 
 	mov	ecx,.lx2
@@ -482,7 +482,7 @@ align 16
 	maxps	 xmm7,[the_zero]
 	movups	 .cnv,xmm7
 
-	mov	 edx,lights_aligned  ; lights - global variable
+	mov	 edx,lights_aligned  ; lights_aligned - global variable
 	xorps	 xmm1,xmm1	     ; instead global can be used .lv - light vect.
 
       .again_col:
@@ -490,7 +490,11 @@ align 16
 	mulps	  xmm7,[edx]
 	haddps	  xmm7,xmm7
 	haddps	  xmm7,xmm7
-    if 0    ; no_stencil
+    if 0
+	cmp	  [bump_flag],1   ; on/off temporaly
+				  ; depend on bump button
+	je	  @f
+	; stencil
 	movss	  xmm5,xmm2
 	movss	  xmm6,xmm2
 	addss	  xmm5,[aprox]
@@ -502,16 +506,17 @@ align 16
 	xorps	  xmm5,xmm6
 	xorps	  xmm6,xmm6
 	movd	  eax,xmm5
-	or	  eax,eax
-	jz	  @f
+	cmp	  eax,-1
+	jne	  .no_reflective
    end if
+     @@:
 	movaps	  xmm6,xmm7
 	mulps	  xmm6,xmm6
 	mulps	  xmm6,xmm6
 
 	mulps	  xmm6,xmm6
 	mulps	  xmm6,[edx+48]
-      @@:
+      .no_reflective:
 	mulps	  xmm7,[edx+16]
 	addps	  xmm7,xmm6
 	addps	  xmm7,[edx+32]

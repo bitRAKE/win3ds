@@ -540,7 +540,7 @@ end if
 	mov	 ebx,[.xy2]
 	mov	 ecx,[.xy3]
 	mov	 edx,[Zbuffer_ptr]
-     ;	 mov	  esi,[Zbuffer_ptr]
+	mov	 esi,[Zbuffer_ptr]
 	mov	 edi,[screen_ptr]
 	call  glass_tri
 	jmp   .end_draw

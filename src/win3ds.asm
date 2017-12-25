@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds17 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds18 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -29,9 +29,12 @@
 ;;	       coordinate, point light with shadow light position
 ;;	       dependent, real Phongs shading with float normal vector
 ;;	       interpolation;
+;;
 ;;	    TAB / 'ran. light' - generate three unlinear directional
 ;;	       lights (Phongs illumination);
+;;
 ;;	    F1 / 'mot. blur' - motion blur on/off;
+;;
 ;;	    F2 / 'cur object' - cyclic switching between objects (from
 ;;	       file and predefined: heart (Sanctissimi Cordis Christi)
 ;;	       and tetrahedron), also turning on edit rotary Bezier
@@ -53,54 +56,89 @@
 ;;	       in previous causes. As I wrote, switching beetwen editing
 ;;	       options by pressing F2 / cur object GUI button;
 ;;	    F3/F4(+/-) keys / 'zoom in/out' buttons - no comment;
+;;
 ;;	    F5 / 'tex. mapp.' button - choose	bumps also texture mapping
 ;;	       planar or spherical (planar according to axis X, Y, Z);
+;;
 ;;	    F6 / 'bumps' - switching between random bumps and texture
 ;;	       dependent;
+;;
 ;;	    F7 / 'texture' - select  texture: red white stripes, xored face
 ;;		also blank (witch can by used in smoothing objects edges)
 ;;		or texture from external file (X key);
+;;
 ;;	    F8 / 'save obj.' - save 3d currently shown object to file
 ;;	       "object.asc" and "object.3ds";
+;;
 ;;	    F9 / 'cur.segm.' - in Bezier rotated solid	option, also pipes
 ;;	       and rotated solids & pipes pararell - cyclic switching
 ;;	       between current segment, current segment marked by green
 ;;	       frame in two last editing options not works correct now;
+;;
 ;;	    F11 / 'run/stop' button - main rotary on/off;
+;;
 ;;	    F12 / 'rotary' - main rotary cyclic switching - around axis
 ;;	       X, Y, Z;
+;;
 ;;	    D  / 'do displ.' - do displacement mapping texture dependent;
+;;
 ;;	    T  / 'do triang.' - triangulize objects faces from teslation
 ;;	       area; it's mean divide each face inside area to four
 ;;	       smaller faces;
+;;
 ;;	    X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;
 ;;	    U  / 'rand. shd.' button - random point (spot) light position
 ;;	       and obliquity of plane on wihch shadow falls;
+;;
 ;;	    V / 'edit mesh.' button - edit option, posibility to edit
 ;;	      according to vertex, single face or edge. Use left mouse
 ;;	      button and yellow handlers;
+;;
 ;;	    W / 'set t. area' button - determine teslation area, only
 ;;	      triangles that are in this area will be teslated
 ;;	      (triangulized);
+;;
 ;;	    C / 'set t. col' - set color that will by bypassed when
 ;;	      teslation occured, options - black, white;
+;;
 ;;	    F / 'dsp. factor' - set diplacement factor, determine bumps
 ;;	      that make displacement higher or lower;
+;;
 ;;	    B / 'bezier sr.' button - select predefined object, assembled
 ;;	      using bezier patches;
+;;
 ;;	    A / 'set ap tol' button - set approximation tolerance of adding
 ;;	      near bezier vertices, some of them are redundant (on tangent
 ;;	      of bezier patches);
+;;
 ;;	    E / 'b. derives' button - draw bezier derives, selected by B
 ;;	      key;
+;;
 ;;	      't&d wh|pos' button - triangulation & displacement options
 ;;	       if set on 'posi' - only positive z cooficient vertices are
 ;;	       affected, if set on 'whol' all vertices are in triangulation
 ;;	       and displacement process affected;
+;;
 ;;	      'speed' button - toggle speed;
+;;
 ;;	      'rm unu ver' button - remove unused vertices, other words remove
-;;	       this vertices that are unused in triangles list.
+;;	       this vertices that are unused in triangles list;
+;;
+;;	      'Long pipe ' button - make long multi segment pipe, editing
+;;	       pipe - hold left mouse button on yellow bar - moving node,
+;;	       hold right mouse button and move them - rotate pipe project,
+;;	       pressing once again 'Long pipe ' menu button - render pipe;
+;;
+;;	      'Lp segs cn' menu button - determin long pipe segments count;
+;;
+;;	      'Lp Bez/Bsp'button - determine curve type long pipe based,
+;;	       options Bezier / Bspline;
+;;
+;;	      'Lp quality' - determine long pipe quality.
+;;
 ;;	    ESC - exit;
+;;
 ;;	    Right mouse button and move - setting position of texture,
 ;;		  (works in all drawing models, but is visable only in
 ;;		  texture displaying models).
@@ -225,7 +263,6 @@ start:
 
 
 
-
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [Zbuffer_ptr],eax
     shr     ebx,1
@@ -329,8 +366,8 @@ start:
      sub  ecx,1
      jnz  @b
 
-
-
+    call long_pipe_init ; init control points of long pipe
+			; dependent on segments count
     pushad
     movzx  eax,[yres_var]  ;YRES / 2
     shr    eax,1
@@ -412,7 +449,143 @@ start:
 ;;   msgLoop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 msg_loop:
+    cmp    [lpipe_flag],1 ;   long pipe cause
+    jne    .no_pipe_edit
+
+      call    rotate_long_pipe_derv   ; rotate derives, scale
+				   ; and translate on vector
+
+;      cmp  [edit_spline_derv_no]),0xffff
+;      je   @f
+;      movzx  eax,[edit_spline_vert_no]
+;      imul   eax,12
+;      add    eax,derives_rotated
+;      movlps xmm0,[eax]
+;      movlps xmm1,[edit_spline_x]
+;      addps  xmm0,xmm1
+;      movlps [eax],xmm0
+
+
+
+
+      cmp	 [edit_vertex_no],0
+      je	 @f
+      movd	 xmm0,dword[edit_end_x]
+      movd	 xmm1,dword[edit_start_x]
+      pxor	 xmm2,xmm2
+      punpcklwd  xmm0,xmm2
+      punpcklwd  xmm1,xmm2
+      psubd	 xmm0,xmm1
+
+      cvtdq2ps	 xmm0,xmm0
+
+      movzx	 eax,[edit_vertex_no]
+      sub	 eax,1
+      shl	 eax,2
+      lea	 eax,[eax*3]
+      add	 eax,long_pipe_derv_rotated
+      movlps	 xmm1,[eax]
+
+      addps	 xmm1,xmm0
+      movlps	 [eax],xmm1
+
+
+
+    @@:
+      mov    eax,[long_pipe_one_seg_c]
+      mov    ebx,[long_pipe_segs_c]
+      cmp    [lpcurve_tp],0
+      je     @f
+      lea    ebx,[ebx*3-2]
+    @@:
+      mov    ecx,long_pipe_derv_rotated
+      mov    edx,[points_rotated_ptr]
+      pushad
+      movzx  esi,[lpcurve_tp]
+      call   calc_long_pipe ; splines or bezier curves
+      popad
+;      lea   ebx,[ebx*4-1]
+      imul   eax,ebx
+   ;   lea   eax,[eax*3]
+   ;   add   eax,eax
+   ;   lea   eax,[eax*4-5]  ;-	  bspline/bezier cause
+      mov    [points_count_var],ax
+      mov    [triangles_count_var],3
+
+      xor    eax,eax	      ; clear draw buffer
+      mov    edi,[screen_ptr]
+      movzx  ebx,[xres_var]
+      movzx  ecx,[yres_var]
+      imul   ecx,ebx
+      call   fill_aligned
+
+	 ;  draw_vertices
+      mov      esi,[points_rotated_ptr]
+      movzx    ecx,[points_count_var]
+      movzx    edx,[xres_var]
+
+      pxor	xmm3,xmm3
+      movd	xmm4,[xres_vard]
+      punpcklwd xmm4,xmm3
+    .again_vertex:
+      movups	xmm0,[esi]
+      cvtps2dq	xmm0,xmm0
+      pxor	xmm3,xmm3
+      movd	xmm4,[xres_vard]
+      punpcklwd xmm4,xmm3
+      pcmpgtd  xmm4,xmm0
+      pcmpgtd  xmm3,xmm0
+      pxor     xmm3,xmm4
+      pmovmskb eax,xmm3
+      and      eax,0x000000ff
+      cmp      eax,0xff
+      jne      @f
+
+      movd     eax,xmm0
+      psrldq   xmm0,4
+      movd     ebx,xmm0
+      imul     ebx,edx
+      add      ebx,eax
+      shl      ebx,2
+      add      ebx,[screen_ptr]
+      mov      [ebx],dword 0x00ffffff
+    @@: 			;  skip vertex
+      add      esi,12
+      sub      ecx,1
+      jnz      .again_vertex
+
+
+      ; in esi - derives vertices, each derive 4 vertices,
+      ; 	each derive vertex 3xdword float
+      ;    ecx - derives count
+      ;    edi - screen buffer ptr
+      ;    eax - screen width
+      ; derives list must be scaled and translated into screen coords
+      mov   esi,long_pipe_derv_rotated
+      mov   ecx,[long_pipe_segs_c]
+      lea   ecx,[ecx*3]
+
+
+      mov   edi,[screen_ptr]
+      movzx eax,[xres_var]
+      call  draw_long_pipe_derv_lines
+      call  clear_edit_buf
+
+      movzx    eax,[xres_var]
+      movzx    ebx,[yres_var]
+      mov      ecx,[long_pipe_segs_c]
+      lea      ecx,[ecx*3+1]
+      mov      edx,[screen_ptr]
+      mov      esi,long_pipe_derv_rotated
+      mov      edi,[edit_buf_ptr]
+      call     write_edit_bars_vert  ; write handlers to derives
+
+      jmp      .no_draw
+
+  .no_pipe_edit:
+
     stdcall g_draw
+  .no_draw:
     cmp   [edit_flag],0
     je	  @f
     call  clear_edit_buf
@@ -420,7 +593,8 @@ msg_loop:
   @@:
     movzx eax,[ccounter_inc]
     ; if custom rotate
-
+    cmp   [lpipe_flag],1
+    je	  .custom
     cmp   [edit_flag],0
     je	  @f
     xor   eax,eax
@@ -444,7 +618,8 @@ msg_loop:
     jmp   .end_rot_inc
   @@:
     cmp   [rotary_flag],3
-    jne   @f
+    jne   .end_rot_inc
+  .custom:
     push  [custom_obj_angle]
     pop   eax
     and   eax,0x00ff00ff
@@ -547,11 +722,13 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
    @@:
      cmp   [wmsg],WM_LBUTTONDOWN
      jne   .next_mess345
+     cmp   [lpipe_flag],1
+     je    .edit
      cmp   [rotary_flag],3
      jne   @f
      mov   eax,[lparam]
      mov   dword[custom_rot_start_x],eax
-   @@:
+    @@:
        cmp   [edit_flag],0
        jne   .edit
        cmp   [set_tri_area],0
@@ -594,20 +771,28 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
 	add    ecx,ecx
 	add    ecx,[edit_buf_ptr]
 	movzx  ecx,word[ecx]
-	cmp    ecx,65534
+	cmp    ecx,65532
 	jne    @f
 	mov    [edit_tri_area],1
       @@:
-	cmp    ecx,65535
+	cmp    ecx,65533
 	jne    @f
 	mov    [edit_tri_area],2
-
+	jmp    .next_msg
     @@:
       .edit_mesh:
 	pop	eax
 	xor	edx,edx
+	cmp	[lpipe_flag],1
+	je	@f
+	mov	esi,[points_r_ptr]
+	mov	edi,[points_rotated_ptr]
 	call	edit_init_and_submit
-
+	jmp	.no_edit
+      @@:
+	mov	esi,long_pipe_derv
+	mov	edi,long_pipe_derv_rotated
+	call	edit_init_and_submit
 
    .no_edit:
      mov   eax,[lparam]
@@ -721,16 +906,19 @@ end if
    .next_mess345:
      cmp   [wmsg],WM_MOUSEMOVE
      jne   .next_msg
-     cmp   [rotary_flag],3
-     jne   @f
-     cmp   [custom_rot_start_x],0
+     cmp   [lpipe_flag],1
      je    @f
+     cmp   [rotary_flag],3
+     jne   .tri_rect
+   @@:
+     cmp   [custom_rot_start_x],0
+     je    .tri_rect
      emms
      movd  mm0,[lparam]
      psubw mm0,qword[custom_rot_start_x]
      psrlw mm0,2
      movd  [custom_obj_angle],mm0
-  @@:
+  .tri_rect:
      cmp   [edit_tri_area],0
      je    @f
 	mov	ebx,[lparam]
@@ -874,7 +1062,10 @@ end if
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
      jne   .rbutd
+     cmp   [lpipe_flag],1
+     je    @f
      mov   [custom_rot_start_x],0
+   @@:
      mov   [edit_tri_area],0
      cmp    [edit_vertex_no],0
      jne    @f
@@ -893,6 +1084,13 @@ end if
      movd  eax,mm0
 
      mov    edx,1
+     mov    esi,[points_r_ptr]
+     mov    edi,[points_rotated_ptr]
+     cmp    [lpipe_flag],1
+     jne    @f
+     mov    esi,long_pipe_derv
+     mov    edi,long_pipe_derv_rotated
+   @@:
      call   edit_init_and_submit
      call   calc_bumpmap_coords  ; bump , tex
      mov    [edit_vertex_no],0
@@ -901,6 +1099,10 @@ end if
      movq   [edit_face_no],mm3
      mov    dword[edit_end_x],0
      mov    dword[edit_start_x],0
+
+
+
+
    .segment_rot:
 
      mov   [seg_rot_flag_button_down],0
@@ -952,19 +1154,24 @@ end if
      call   draw_menu
   .rbutd:
     cmp   [wmsg],WM_RBUTTONDOWN
+    jne   .r_up
+    cmp   [lpipe_flag],1
     jne   @f
-
+    mov   eax,[lparam]
+    mov   dword[custom_rot_start_x],eax
+  @@:
     mov   [tex_button_pres],1
     mov   eax,[lparam]
     mov   [tex_mov_begin_x],eax
 
-  @@:
+  .r_up:
     cmp   [wmsg],WM_RBUTTONUP
     jne   @f
     mov   [tex_button_pres],0
-    jmp   .next_1
-  @@:
- .next_1:
+    cmp   [lpipe_flag],1
+    jne    @f
+    mov   [custom_rot_start_x],0
+   @@:
 
     cmp    [wmsg],WM_DESTROY
     je	   .wmdestroy
@@ -1036,7 +1243,74 @@ end if
     call  do_color_buffer
     call  init_envmap2
     jmp   .end
-   @@:
+  @@:
+    cmp   [menu_button_number],30 ; long pipe derivesv
+    jne   @f		     ; init work, depend segs cnt.
+    movzx eax,[lp_quality]
+    add   eax,1
+    shl   eax,2
+    mov   [long_pipe_one_seg_c],eax
+    jmp   .end
+
+
+  @@:
+    cmp   [menu_button_number],28 ; long pipe derivesv
+    jne   .nx_but27		  ; init work, depend segs cnt.
+    call  long_pipe_init
+
+    jmp   .end
+
+  .nx_but27:
+    cmp   [menu_button_number],27
+    jne   .nx_but7
+
+    cmp   [lpipe_flag],1
+    jne   @f
+    pushad
+    push  dword long_pipe_derv ;[derv_nodes_ptr]
+    mov   ecx,[long_pipe_segs_c]
+    lea   ecx,[ecx*3+1]
+    push  ecx
+    call  normalize_object1
+    popad
+    jmp   .end
+  @@:
+    cmp   [lpipe_flag],2
+    jne   .end
+
+       ; calculate long pipe
+       mov    esi,[points_rotated_ptr]
+       mov    ecx,[long_pipe_segs_c]
+       cmp    [lpcurve_tp],0   ; bspline or bezier long pipe ?
+       je     @f
+       lea    ecx,[ecx*3-2]
+       jmp    .bspl
+     @@:
+       sub    ecx,1
+    .bspl:
+       imul   ecx,[long_pipe_one_seg_c]
+       mov    eax,4
+       mov    edx,15.15
+       movd   xmm0,edx
+       mov    ebx,[triangles_ptr]
+       mov    edi,[points_r_ptr]
+; in:  esi  - ptr to curve vertices - middle points of pipe
+;      ecx  - curve vertices count
+;      eax  - rotary steps count as integer
+;      xmm0 - radius, lowest dword float
+;      ebx  - ptr to triangles list
+;      edi  - ptr to pipe vertices
+; out: ecx  - triangles count
+;      ebx  - vertices count
+
+       call   do_long_pipe
+       mov    [triangles_count_var],cx
+       mov    [points_count_var],bx
+       call   prepare_object
+
+    jmp   .end
+
+   .nx_but7:
     cmp   [menu_button_number],7  ; displaying models
     jne   @f
     movzx  eax,[xres_var]
@@ -1552,6 +1826,80 @@ endp
 ;*****************  Various procedures	***************
 ;*****************			***************
 ;******************************************************
+if 0
+open_next_mesh:
+  ;allocate mem, open from file and join to existing object
+  push	ebp
+  mov	ebp,esp
+  sub	esp,64
+  .FileSize equ [ebp-4]
+  .hfile    equ [ebp-8]
+  .pmem     equ [ebp-12]
+
+   mov	   [ofnnext.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
+   invoke  GetOpenFileName,ofnnext
+   or	   eax,eax
+   jz	   .cancel
+
+   invoke  CreateFile,fnamenext,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0
+   mov	   .hfile,eax
+   cmp	   eax,-1
+   je	   .failed
+   invoke  GetFileSize,.hfile,0
+   cmp	   eax,-1
+   je	   .failed
+   mov	   .FileSize,eax
+
+
+
+   cmp	   [pmem],0
+   jne	   .heap_realloc
+   invoke  GetProcessHeap
+   mov	   [hheap],eax
+   invoke  HeapAlloc,[hheap],0,.FileSize
+   jmp	   .read_file
+
+ .heap_realloc:
+   invoke  HeapReAlloc,[hheap],0,[pmem],.FileSize
+
+   .read_file:
+
+  .failed:
+
+  .cancel:
+
+
+end if
+
+long_pipe_init: ; calc long pipes control points
+		; segments count depend
+
+    cmp   [lpsegs_flag],0
+    jne   @f
+    mov   [long_pipe_segs_c],2
+    jmp   .calll
+  @@:
+    cmp   [lpsegs_flag],1
+    jne   @f
+    mov   [long_pipe_segs_c],4
+    jmp   .calll
+  @@:
+    cmp   [lpsegs_flag],2
+    jne   @f
+    mov   [long_pipe_segs_c],8
+    jmp   .calll
+  @@:
+  ;  cmp   [lpsegs_flag],2
+  ;  jne   @f
+    mov   [long_pipe_segs_c],11
+  .calll:
+    mov   esi,long_pipe_derv_init
+    mov   edi,long_pipe_derv+12
+    mov   ecx,[long_pipe_segs_c]
+    lea   ecx,[ecx*3]
+    add   ecx,1
+    call  init_long_pipe_derives
+ret
 
 prepare_object:
     pushad
@@ -1637,7 +1985,7 @@ open_texture:
    cmp	   eax,TEX_X*TEX_Y*3
    jnae    .failed
    mov	   [FileSize],eax
-   cmp	   [pmemtex],0
+   cmp	   [pmemtex],0	     ; pmemtex
    jne	   .heap_realloc
    invoke  GetProcessHeap
    mov	   [hheap],eax
@@ -1800,6 +2148,7 @@ rotate_points:
    mov	  edi,[points_rotated_ptr]
    call   rotary
 ret
+
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; g_draw - draw to screen buffer; main program proc
@@ -2186,10 +2535,12 @@ if 0	; un comment when you want stencil buffer
     movlps xmm1,[eax]
     movlps xmm2,[ebx]
 
-    movlhps xmm4,xmm4
+  ;  movlhps xmm4,xmm4
+    shufps  xmm4,xmm4,11110011b
     orps    xmm3,xmm4
-    shufps  xmm3,xmm3,11111000b
+;    shufps  xmm3,xmm3,11111000b
     movlhps xmm3,xmm5  ; xmm3 - z float pack
+    orps     xmm3,[zero_hgst_dd]
   ;  shufps  xmm3,xmm3,11000110b
 
     shufps xmm0,xmm0,11100001b
@@ -2217,7 +2568,12 @@ if 0	; un comment when you want stencil buffer
   .no_stencil:
 end if
 
-
+;    cmp [draw_flag],14
+;    jne @f
+;    cmp [vert_flag],1
+;    je  .vert_from_vert_lst  ; coordinates no from triangles list
+;			      ; but from vertices list
+;  @@:
     cmp [draw_flag],15
     jge @f
     cmp [draw_flag],9
@@ -2251,6 +2607,11 @@ end if
 	   [ThreadID3]
     mov  [hthread3],eax
     invoke  SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
+;	 invoke CreateThread,NULL,NULL,draw_th3,\
+;	    NULL,NORMAL_PRIORITY_CLASS,\
+;	    [ThreadID4]
+;    mov  [hthread4],eax
+;    invoke  SetThreadPriority,hthread4,THREAD_PRIORITY_TIME_CRITICAL
   @@:
 
     invoke SetThreadAffinityMask,[hthread0],1
@@ -2260,6 +2621,8 @@ end if
 
     invoke SetThreadAffinityMask,[hthread2],3
     invoke SetThreadAffinityMask,[hthread3],4
+;    invoke SetThreadAffinityMask,[hthread4],5
+
   @@:
     invoke ResumeThread,[hthread0]
     invoke ResumeThread,[hthread1]
@@ -2268,6 +2631,7 @@ end if
 
     invoke ResumeThread,[hthread2]
     invoke ResumeThread,[hthread3]
+;    invoke ResumeThread,[hthread4]
   @@:
     cmp [draw_flag],15	 ; phong shading
     jl	@f
@@ -2288,8 +2652,29 @@ end if
     jmp  .skip_dr
   .skip_th:
     call draw_thread
-  .skip_dr:
+;    jmp  .skip_dr
 
+;  .vert_from_vert_lst:
+if 0
+    mov      esi,[points_rotated_ptr]
+    movzx    ecx,[points_count_var]
+    movzx    edx,[xres_var]
+  @@:
+    movlps   xmm0,[esi]
+    cvtps2dq xmm0,xmm0
+    movd     eax,xmm0	; x
+    psrldq   xmm0,4
+    movd     ebx,xmm0	; y
+    imul     ebx,edx
+    add      ebx,eax
+    shl      ebx,4
+    add      ebx,[screen_ptr]
+    mov      dword[ebx],0x00ffffff
+    add      esi,12
+    sub      ecx,1
+    jnz      @b
+end if
+  .skip_dr:
     cmp    [bezier_flag],0
     je	   .no_derives
     cmp    [derive_flag],1
@@ -2465,7 +2850,6 @@ end if
    ; invoke	 MessageBox,[hwnd],STRdata,_tsc_title,MB_RTLREADING
 ;   invoke stop_ticks
 ret
-
 endp
 
 normalize_all_light_vectors:
@@ -3165,6 +3549,7 @@ include 'draw_thrd.inc'
 include 'bezier_surface.inc'
 include 'stencil3.inc'
 include '3glass.inc'
+include 'long_pipe.inc'
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
@@ -3227,7 +3612,7 @@ section '.data' data readable writeable
 
 
 
-    aprox     dd    4.1 ;100.01  ; glass it used
+    aprox     dd    234.1  ; glass it used
     tex_x_div2	dd  TEX_X / 2
     tex_y_div2	dd  TEX_Y / 2
     i3		dd  3
@@ -3249,6 +3634,7 @@ section '.data' data readable writeable
     recipr6	dd  0.1666666666666667
     f6		dd  6.0
     env_const	dd  1.05
+    two_pi	dd  6.2831853
     dot_max:	dd  1.0 ;, 1.0, 1.0, 1.0
     dot_min:	dd  0.0 ;, 0, 0, 0
     correct_tex dw  255
@@ -3308,6 +3694,52 @@ include 'tspoon_rect.txt'
 include 'tpot_rect.txt'
     tcup_rect:
 include 'tcup_rect.txt'
+if 0
+long_pipe_derv:
+Bspline_derives:
+  dd 1.0,0.0,0.0
+  dd 2.0,0.0,0.0
+  dd 3.0,0.0,0.0
+  dd 4.0,0.0,0.0
+
+  dd 1.0,1.0,0.2
+  dd 1.0,2.0,0.3
+  dd 1.0,3.0,0.4
+  dd 1.0,4.0,-0.1
+
+  dd 4.0,1.0,0.1
+  dd 4.0,2.0,0.2
+  dd 4.0,3.0,0.3
+  dd 4.0,4.0,0.2
+
+  dd 1.0,8.0,2.0
+  dd 2.0,8.0,5.0
+  dd 1.0,8.0,4.0
+  dd 1.0,8.0,2.0
+
+  dd 1.0,0.0,0.1
+  dd 2.0,0.0,0.2
+  dd 3.0,0.0,0.3
+  dd 4.0,0.0,0.4
+
+  dd 1.0,1.0,0.9
+  dd 1.0,2.0,0.8
+  dd 1.0,3.0,0.7
+  dd 1.0,4.0,-0.6
+
+  dd 4.0,1.0,0.3
+  dd 4.0,2.0,0.6
+  dd 4.0,3.0,0.3
+  dd 4.0,4.0,0.7
+
+  dd 1.0,8.0,2.0
+  dd 2.0,8.0,5.0
+  dd 1.0,8.0,4.0
+  dd 1.0,8.0,2.0
+end if
+long_pipe_segs_c      dd 4
+long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
+
 
   lights:
 
@@ -3403,6 +3835,8 @@ align 16
        dd 5.0
        dd 6.0
        dd 7.0
+i4x4:
+       dd 4, 4, 4, 4
 mask_255f:
        dd 255.0, 255.0, 255.0, 255.0
 align 16
@@ -3414,7 +3848,10 @@ mask_line:
 zero_hgst_dd:
 	   dd 0xffffffff, 0xffffffff, 0xffffffff, 0x00000000
 one_hgst_dd:
+
 	   dd 0.0, 0.0, 0.0, 1.0
+;lpipe_init_add:
+;	    dd 0,  0,  0.05,  0
 f2x4:
 	   dd 2.0, 2.0, 2.0, 2.0
 zero_lowest:
@@ -3632,7 +4069,7 @@ menu_data:
 	       dw 140
 	       db 'dr. model ',0
 	       db 18
-     draw_flag db 17
+     draw_flag db 15
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -3913,10 +4350,77 @@ speed_flag     db 0		   ; flag
 	       dw 0x48		   ;   ''
 	       dw 0
 
+	       dw 0		   ; mark if button chosen
+	       dw 258		   ; x1
+	       dw 42		    ; y1
+	       dw 340		   ; x2
+	       dw 60		   ; y2
+	       db 'Long pipe ',0   ; label
+	       db 3		   ; max flag  + 1 , if = 255, no flag
+  lpipe_flag   db 0		   ; flag
+	       dd lpipe_f     ; offset to flags description
+	       dw 27		   ; button number
+	       dw 0x48		   ;   ''
+	       dw 0
+
+	       dw 0		   ; mark if button chosen
+	       dw 258		   ; x1
+	       dw 62		    ; y1
+	       dw 340		   ; x2
+	       dw 80		   ; y2
+	       db 'Lp segs cn',0   ; label
+	       db 4		   ; max flag  + 1 , if = 255, no flag
+  lpsegs_flag  db 2		   ; flag
+	       dd lp_segs_f	   ; offset to flags description
+	       dw 28		   ; button number
+	       dw 0x49		   ;   ''
+	       dw 0
+
+
+
+	       dw 0		   ; mark if button chosen
+	       dw 258		   ; x1
+	       dw 82		    ; y1
+	       dw 340		   ; x2
+	       dw 100		    ; y2
+	       db 'Lp Bez/Bsp',0   ; label
+	       db 2		   ; max flag  + 1 , if = 255, no flag
+  lpcurve_tp   db 0		   ; flag
+	       dd lp_cv_type_f	   ; offset to flags description
+	       dw 29		   ; button number
+	       dw 0x49		   ;   ''
+	       dw 0
+
+	       dw 0		   ; mark if button chosen
+	       dw 258		   ; x1
+	       dw 102		     ; y1
+	       dw 340		   ; x2
+	       dw 120		    ; y2
+	       db 'Lp quality',0   ; label
+	       db 4		   ; max flag  + 1 , if = 255, no flag
+  lp_quality   db 0		   ; flag
+	       dd lp_qual	 ; offset to flags description
+	       dw 30		   ; button number
+	       dw 0x49		   ;   ''
+	       dw 0
+
 
 
 	       dw -1  ; <- end flag
 
+lp_cv_type_f:
+     db 'Bezr',0
+     db 'Bspl',0
+
+lp_segs_f:
+     db ' 2  ',0
+     db ' 4  ',0
+     db ' 8  ',0
+     db ' 11 ',0
+lpipe_f:
+     db 'off ',0
+     db 'edit',0
+     db 'calc',0
 speed_f:
      db 'idle',0
      db 'full',0
@@ -3932,6 +4436,7 @@ bezier_f:
      db 'pot ',0
      db 'cup ',0
      db 'spoo',0
+lp_qual:
 approx_toler_f:
 d_factor_f:
      db '1   ',0
@@ -3986,6 +4491,10 @@ run_st_f:
     edit_edge_no    dd 0
     edit_tri_area   db 0
     displ_transparent_col dd 0x00ffffff
+;    edit_spline_vert_no   dw 0xffff ;edit Bspline/Bezier curve vars
+;    edit_spline_x:	    dd 0.0
+;    edit_spline_y	   dd 0.0
+
 align 16
     tri_area_x1     dd 7.0  ; triangulize area
     tri_area_y1     dd 7.0
@@ -4001,19 +4510,33 @@ align 16
     rect    RECT
     ofn     OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
     ofntex  OPENFILENAME sizeof.OPENFILENAME,0,0,filter_tex,0,0,0,fnametex,260 ;MAXSIZE
+    ofnnext  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fnamenext,260 ;MAXSIZE
     wc WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
     ps PAINTSTRUCT
+    ;Bspline_derives:
+    long_pipe_derv_init:
+       dd 1.0,0.0,0.0
+    long_pipe_derv:
+       rd 1024	 ; mem for control points of
+		 ; long pipe
+    long_pipe_derv_rotated rd 1024
 
-      ; single pipe points count
+
+
+    Bsplines_vertices	rb 65536
+
     ThreadID0	dd ?
     ThreadID1	dd ?
     ThreadID2	dd ?
     ThreadID3	dd ?
+    ThreadID4	dd ?
+
 
     hthread0	    rd 1
     hthread1	    rd 1
     hthread2	    rd 1
     hthread3	    rd 1
+    hthread4	    rd 1
     whole_xres	    dw ?
     whole_yres	    dw ?
   xres_vard:
@@ -4080,6 +4603,7 @@ align 16
     file_ext_flag    db ?   ; 0 - 3ds, 1 - asc
     fname     rb     260 ;MAXSIZE
     fnametex  rb     260
+    fnamenext rb     260
     BytesRead dd ?
     hfile     dd ?
     hfiletex  dd ?

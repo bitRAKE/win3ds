@@ -13,6 +13,14 @@ vec_z equ 8
 ;---------------------- out : none ------------------------
 
 make_vector_r:
+    if Ext >= SSE
+	movups xmm0,[edi]
+	movups xmm1,[esi]
+	subps  xmm0,xmm1
+	movhlps xmm1,xmm0
+	movlps [ebx],xmm0
+	movss  [ebx+8],xmm1
+    else
 	fninit
 	fld	dword[edi]		  ;edi+x3d
 	fsub	dword[esi]		  ;esi+x3d
@@ -25,6 +33,7 @@ make_vector_r:
 	fld	dword[edi+8]
 	fsub	dword[esi+8]
 	fstp	dword[ebx+vec_z]
+    end if
 
 ret
 
@@ -169,6 +178,24 @@ ret
 ;--------------------------- ebx - pointer to result vector
 ;---------------------- out : none
 cross_product:
+    if Ext >= SSE
+      movups  xmm0,[esi]
+      movups  xmm1,[esi]
+      movups  xmm2,[edi]
+      movups  xmm3,[edi]
+      shufps  xmm0,xmm0,00001001b
+      shufps  xmm1,xmm1,00010010b
+      shufps  xmm2,xmm2,00010010b
+      shufps  xmm3,xmm3,00001001b
+      mulps   xmm0,xmm2
+      mulps   xmm1,xmm3
+      subps   xmm0,xmm1
+      movhlps xmm1,xmm0
+      movlps  [ebx],xmm0
+      movss   [ebx+8],xmm1
+    else
+
+
 	fninit
 	fld	dword [esi+vec_y]
 	fmul	dword [edi+vec_z]
@@ -190,6 +217,7 @@ cross_product:
 	fmul	dword [edi+vec_x]
 	fsubp	;st1 ,st
 	fstp	dword [ebx+vec_z]
+    end if
 ret
 ;----------------------- in: ------------------------------
 ;---------------------------- edi - pointer to vector -----

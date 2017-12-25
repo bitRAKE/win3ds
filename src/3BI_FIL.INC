@@ -710,7 +710,7 @@ align 16
 	add	 edi,4
 	add	 esi,4
 	addps	 xmm0,.dn
-	addss	 xmm2,.dtx
+	addps	 xmm2,.dtx
 	sub	 ecx,1
 	jnz	 .ddraw
 
