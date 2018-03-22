@@ -1,5 +1,5 @@
 ; Glass like rendering triangle by Maciej Guba.
-; http://macgub.hekko.pl, macgub3@wp.pl
+; http://macgub.vxm.pl, macgub3@wp.pl
 
 ROUND2 equ 10
 glass_tri:
@@ -479,7 +479,8 @@ align 16
 	haddps	 xmm7,xmm7
 	rsqrtps  xmm7,xmm7
 	mulps	 xmm7,xmm0
-	maxps	 xmm7,[the_zero]
+	andps	 xmm7,[abs_z_coof]  ; calc absolute z coeficient value
+      ;  maxps	  xmm7,[the_zero]
 	movups	 .cnv,xmm7
 
 	mov	 edx,lights_aligned  ; lights_aligned - global variable
@@ -490,17 +491,13 @@ align 16
 	mulps	  xmm7,[edx]
 	haddps	  xmm7,xmm7
 	haddps	  xmm7,xmm7
-    if 0
-	cmp	  [bump_flag],1   ; on/off temporaly
-				  ; depend on bump button
-	je	  @f
+    if 1
 	; stencil
 	movss	  xmm5,xmm2
 	movss	  xmm6,xmm2
 	addss	  xmm5,[aprox]
 	subss	  xmm6,[aprox]
-      ; Stencil buffer for now not work as I expected,
-      ; moreover - it not work at all.
+      ; Stencil buffer for now work as I expected :D
 	cmpnltss  xmm5,dword[ebx]
 	cmpnltss  xmm6,dword[ebx]
 	xorps	  xmm5,xmm6

@@ -1,6 +1,6 @@
 ; drawing single Bezier curve procedures
 ; author : Maciej Guba aka macgub
-; web    : http://macgub.hekko.pl
+; web	 : http://macgub.vxm.pl
 draw_curve:
 ;in   esi - ptr to Bezier point list
     .Bez_cur_ptr equ [ebp-4]
@@ -9,7 +9,7 @@ draw_curve:
     sub   esp,64
 
     mov .Bez_cur_ptr, esi
-if 0 ;  Ext >= AVX
+if 0 ;	Ext >= AVX
     fninit
     fld1
     fidiv	  [maxcountervar]
@@ -337,14 +337,14 @@ calc_voxelAVX:
   vmovaps	ymm4,ymm0
   vmulps	ymm4,ymm4,ymm4
   vmulps	ymm7,ymm3,ymm4
- ; vmovaps       [a1],ymm3
+ ; vmovaps	 [a1],ymm3
   vmulps	ymm4,ymm4,[const3]
   vmulps	ymm6,ymm4,[t1]
- ; vmovaps       [b1],ymm4
+ ; vmovaps	 [b1],ymm4
   vmulps	ymm0,ymm0,[const3]
   vmulps	ymm1,ymm1,ymm1
   vmulps	ymm5,ymm0,ymm1
- ; vmovaps       [c1],ymm0
+ ; vmovaps	 [c1],ymm0
   vmulps	ymm1,ymm1,[t1]
   vmovaps	ymm4,ymm1
 
@@ -430,10 +430,10 @@ calc_abcd:
 
  movaps   xmm0,[const1]
  movaps   xmm1,[t1]
- subps	  xmm0,xmm1				    ;   a  = (1-t)^3
- movaps   xmm7,xmm0				    ;   b  = 3*(1-t)^2*t
- movaps   xmm6,xmm0				    ;   c  = 3*(1-t)*t^2
- mulps	  xmm6,xmm6				    ;   d  = t^3
+ subps	  xmm0,xmm1				    ;	a  = (1-t)^3
+ movaps   xmm7,xmm0				    ;	b  = 3*(1-t)^2*t
+ movaps   xmm6,xmm0				    ;	c  = 3*(1-t)*t^2
+ mulps	  xmm6,xmm6				    ;	d  = t^3
  mulps	  xmm7,xmm6
  movaps   [a1],xmm7
  mulps	  xmm6,[const3]
@@ -549,10 +549,10 @@ ret
 
 calc_abcd1:
 
- fninit 				 ;   a  = (1-t)^3
- fld1					 ;   b  = 3*(1-t)^2*t
- fsub  [t]				 ;   c  = 3*(1-t)*t^2
- fld   st				 ;   d  = t^3
+ fninit 				 ;   a	= (1-t)^3
+ fld1					 ;   b	= 3*(1-t)^2*t
+ fsub  [t]				 ;   c	= 3*(1-t)*t^2
+ fld   st				 ;   d	= t^3
  fmul  st,st0
  fmulp
  fstp  [a]

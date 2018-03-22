@@ -1,6 +1,6 @@
 
 ;  rotary about arbitrary vector implemented by Maciej Guba,
-;  macgub3@wp.pl , http://macgub.hekko.pl
+;  macgub3@wp.pl , http://macgub.vxm.pl
 ;  ebx - normalized vector 3 dwords, each dword coefficient
 ;  esi - cosinus and sinus of angle
 ;  edi - desired matrix
@@ -212,7 +212,7 @@ end if
    mov	 esi,.Bpoints_ptr
    mov	 edi,.rot_points_ptr
    pushad
-   call  mul_matrix
+   call  rotary   ; mul_matrix
    popad
    pop	 eax
 
@@ -696,7 +696,7 @@ save_pipe:	  ; Make object (Bezier pipe) - make vector using every
    mov	 edi,.rot_points_ptr
    lea	 esi,.cur_point        ;.b_curve_points_ptr
    pushad
-   call  mul_matrix
+   call  rotary  ;mul_matrix
    popad
 
    mov	  edi,.rot_points_ptr
@@ -1073,7 +1073,7 @@ save_pipe_rot_solid:
    mov	 edi,.rot_points_ptr
    lea	 esi,.cur_point        ;.b_curve_points_ptr
    pushad
-   call  mul_matrix
+   call  rotary ; mul_matrix
    popad
 
    mov	  edi,.rot_points_ptr
@@ -1375,7 +1375,7 @@ if BROTSOLIDS>0
    mov	 esi,.Bpoints_ptr
    mov	 edi,.rot_points_ptr
    pushad
-   call  mul_matrix
+   call  rotary  ;mul_matrix
    popad
    pop	 eax
 

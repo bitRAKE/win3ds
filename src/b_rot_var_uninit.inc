@@ -27,6 +27,7 @@
     include  'b_curve_var_uninit.inc'
     Bcounter	dw ?
     Bbmi      BITMAPINFOHEADER
+    align 16
     Bbuffer:
        rd BXRES*BYRES
     Bpoints:	      ; buffer for single bezier curve
@@ -55,9 +56,9 @@ if 0
     Bix1_axis:
 		dw 100
     Biy1_axis	  dw 100
-;    iz1_axis     dw 0
+;    iz1_axis	  dw 0
     Bix2_axis:
 		dw 30
     Biy2_axis	  dw 30
- ;   iz2_axis     dw 0
+ ;   iz2_axis	  dw 0
  end if

@@ -1,6 +1,6 @@
-; Real Phong's shading implemented if flat assembler
+; Real Phongs shading implemented if flat assembler
 ; by Maciej Guba.
-; http://macgub.hekko.pl
+; http://macgub.vxm.pl
 
 ROUND2 equ 10
 real_phong_tri_z:
@@ -479,9 +479,9 @@ align 16
 	mov	 edx,lights_aligned    ; lights - global variable
 	xorps	 xmm1,xmm1     ; instead global can be used .lv - light vect.
       @@:
-	movaps	  xmm6,[edx+16]
+   ;	 movaps    xmm6,[edx+16]
 	movaps	  xmm5,[edx]
-	movaps	  xmm3,[edx+48]
+   ;	 movaps    xmm3,[edx+48]
 	andps	  xmm5,[zero_hgst_dd]  ; global
 
 	mulps	 xmm5,.cnv  ;.lv  ; last dword should be zeroed
@@ -498,9 +498,9 @@ align 16
 
 	mulps	 xmm7,xmm7
 	mulps	 xmm7,xmm7
-	mulps	 xmm5,xmm6
+	mulps	 xmm5,[edx+16]	;xmm6
 	mulps	 xmm7,xmm7
-	mulps	 xmm7,xmm3
+	mulps	 xmm7,[edx+48]	 ;xmm3
 
 	addps	 xmm5,xmm7
 	minps	 xmm5,[mask_255f]   ; global

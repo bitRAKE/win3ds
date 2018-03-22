@@ -1349,6 +1349,8 @@ blur_screen:
 	 movzx	    ecx,[xres_var]  ;SIZE_X
 	 xor	    eax,eax
 	 rep	    stosd
+;	  add	     edi,16
+;	  and	     edi,-16
 	 movzx	    ecx,[xres_var]  ;SIZE_X
 	 movzx	    ebx,[yres_var]  ;SIZE_X
 	 sub	    ebx,4
@@ -1363,12 +1365,12 @@ blur_screen:
      .blr:
      @@:
 	 movaps     xmm0,[edi+ebx*4]
-	 movaps     xmm1,[esi];[edi-ebx*4]
+     ;	  movaps     xmm1,[esi];[edi-ebx*4]
 	 movaps     xmm2,[edi-16]
-	 movaps     xmm3,[edi+16]
+     ;	  movaps     xmm3,[edi+16]
 
-	 pavgb	    xmm0,xmm1
-	 pavgb	    xmm2,xmm3
+	 pavgb	    xmm0,[esi]
+	 pavgb	    xmm2,[edi+16]
 	 pavgb	    xmm0,xmm2
 
 	 psubusb    xmm0,xmm5  ; importand if fire
@@ -2122,6 +2124,7 @@ do_color_buffer:	 ; do color buffer for Gouraud, flat shading
     .env_done:
 	 mov	 esp,ebp
 	 pop	 ebp
+
 ret
 
 

@@ -5,13 +5,11 @@ Bdraw_all:
      mov   ebp,esp
      sub   esp,64
 
-
-
      mov   ecx,BXRES * BYRES
-     cld
      mov   eax,0xff1f1f1f
      mov   edi,Bbuffer
-     rep   stosd
+     call  fill_aligned
+
 
      mov   [global_points_counter],0
 
@@ -34,11 +32,13 @@ Bdraw_all:
 
      mov   eax,[Bix1_axis]   
      mov   cl,253
+     mov   esi,0x0000ffff
      pushad
      call  Bputpixel
      popad
 
      mov   eax,[Bix2_axis]
+     mov   esi,0x0000ffff
      mov   cl,254
      pushad
      call  Bputpixel
@@ -74,6 +74,7 @@ Bdraw_all:
    @@:				    ; derives start and end
      mov  eax,dword[esi]
      pushad
+     mov   esi,0x00ff0000
      call  Bputpixel
      popad
      add   esi,4
@@ -122,10 +123,13 @@ Bdraw_all:
      pop    ebp
 ret
 Bputpixel:
+; in: eax - x + y shl 16
+;     cl  - markup
+;     esi - color 0x00rrggbb
   emms
-  mov	  ebx,(BYRES-5)*65536+BXRES-5
+  mov	  ebx,(BYRES-5) shl 16 +BXRES-5
   movd	  mm0,ebx
-  mov	  ebx,5*65536+5
+  mov	  ebx,5 shl 16 +5
   movd	  mm1,ebx
   movd	  mm2,eax
   pmaxsw  mm2,mm1
@@ -141,15 +145,17 @@ Bputpixel:
   add	 eax,Bbuffer
 
   mov	  edi,eax	       ; draw line handle
+  and	  esi,0x00ffffff
   mov	  al,cl 	       ; cl -> crucial point number
   shl	  eax,24
-  cmp	  cl,253
-  jae	  .axis
-  or	  eax,0x00ff0000
-  jmp	  .draw
- .axis:
-  or	  eax,0x0000ffff
- .draw:
+  or	  eax,esi
+;  cmp	   cl,253
+;  jae	   .axis
+;  or	   eax,0x00ff0000
+;  jmp	   .draw
+; .axis:
+;  or	   eax,0x0000ffff
+; .draw:
   sub	  edi,2*BXRES*4+20
   mov	  ecx,5
   cld
@@ -169,6 +175,44 @@ Bputpixel:
 
   emms
 ret
+NextMdraw_all:
+
+;in  eax - dword value to fill,
+;    ecx - area size in dwords
+;    edi - mem adress
+;    addres must be aligned
+     mov   ecx,BXRES * BYRES
+     mov   eax,0xff1f1f1f
+     mov   edi,Bbuffer
+     call  fill_aligned
+
+ ;    movq   xmm0,[NextMxadd]  ; x, y, z
+ ;    packssdw xmm0,xmm0
+;     psrlw   xmm0,1
+;     mov     ebx,((BYRES shr 1) shl 16) + (BXRES shr 1)
+;     movd    xmm1,ebx
+;     paddusw xmm0,xmm1
+     mov     eax,[NextMxadd]  ;xmm0
+     mov     cl,1
+     mov     esi,0x0000ffff
+     call    Bputpixel	; write bar on Bbuffer area
+     mov     ax,[NextMzadd]
+     shl     eax,16
+     mov     ax,5
+     mov     cl,2
+     mov     esi,0x00ff00ff
+     call    Bputpixel	; write bar on Bbuffer area
+     mov     ax,[NextScale]
+     shl     eax,16
+     mov     ax,(BXRES-10)
+     mov     cl,3
+     mov     esi,0x00ffff00
+     call    Bputpixel	; write bar on Bbuffer area
+
+
+ret
+
+
 Binit_derives:
    rdtsc
    mov	[rand_seed],ax

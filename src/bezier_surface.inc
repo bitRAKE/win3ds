@@ -1,6 +1,6 @@
 ; Calculating Bezier surfaces;
 ; Implemented in Flat assembler by Maciej Guba,
-; http://macgub.hekko.pl
+; http://macgub.vxm.pl
 ; Requires SSE3
 ; I use this equation:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+

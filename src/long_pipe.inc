@@ -2,7 +2,7 @@
 
 ; Calculating Bspline/Bezier curve procedures
 ; author : Maciej Guba aka macgub
-; web	 : http://macgub.hekko.pl
+; web	 : http://macgub.vxm.pl
 
 
 
@@ -694,7 +694,7 @@ do_long_pipe:
   mov	edi,.xedi
   mov	ecx,1
   lea	ebx,.mx
-  call	mul_matrix
+  call	rotary	;mul_matrix
   mov	 esi,.xesi
   mov	 edi,.xedi
   movups xmm0,[edi]  ; translate point by vector [esi]

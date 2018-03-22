@@ -1,11 +1,12 @@
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+	       ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds18 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds19 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
-;; web	 :  www.macgub.hekko.pl
+;; web	 :  www.macgub.vxm.pl - if this site not works, search the web
+;;	    for keyword 'macgub'.
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any particular 3d graphic library.
 ;; Written from scratch in pure assembler. Thanks to all, who was
@@ -120,12 +121,12 @@
 ;;	       affected, if set on 'whol' all vertices are in triangulation
 ;;	       and displacement process affected;
 ;;
-;;	      'speed' button - toggle speed;
+;;	    S / 'speed' button - toggle speed;
 ;;
 ;;	      'rm unu ver' button - remove unused vertices, other words remove
 ;;	       this vertices that are unused in triangles list;
 ;;
-;;	      'Long pipe ' button - make long multi segment pipe, editing
+;;	    P / 'Long pipe ' button - make long multi segment pipe, editing
 ;;	       pipe - hold left mouse button on yellow bar - moving node,
 ;;	       hold right mouse button and move them - rotate pipe project,
 ;;	       pressing once again 'Long pipe ' menu button - render pipe;
@@ -135,7 +136,18 @@
 ;;	      'Lp Bez/Bsp'button - determine curve type long pipe based,
 ;;	       options Bezier / Bspline;
 ;;
-;;	      'Lp quality' - determine long pipe quality.
+;;	      'Lp quality' - determine long pipe quality;
+;;
+;;	    N - load new mesh (old will be abandoned);
+;;
+;;	    M - load new mesh and join it to the old;
+;;
+;;	      'NextM edit' menu button - edit next (earliest loaded joined)
+;;	       mesh and: blue bar determines X,Y position, violet bar
+;;	       determines Z position, yelllow bar deterines scale of new
+;;	       loaded freshly new part of mesh, move bars with mouse and
+;;	       its left button, in violet and yellow bars cause only vertiical
+;;	       move is allowed;
 ;;
 ;;	    ESC - exit;
 ;;

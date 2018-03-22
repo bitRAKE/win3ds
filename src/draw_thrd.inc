@@ -515,8 +515,9 @@ end if
 	andps  xmm2,[zero_hgst_dd]
 	movups xmm3,[lights_aligned]
 	andps  xmm3,[zero_hgst_dd]
-	lea    ecx,.zz3f
-	movups xmm4,[ecx]
+      ;  lea	ecx,.zz3f
+	movups xmm4,.zz3f  ;[ecx]
+	shufps xmm4,xmm4,11000110b
 	andps  xmm4,[zero_hgst_dd]
    ;	 shufps xmm4,xmm4,11000110b
 ; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
@@ -738,7 +739,8 @@ end if
 	mov	dword[eax],-1
 
 	jmp   .end_draw
-  .ggrd_line:		     ;****Gouraud line****
+  .ggrd_line:;****Gouraud line****
+
 	fninit
 	push   word .y_max
 	push   .y_min

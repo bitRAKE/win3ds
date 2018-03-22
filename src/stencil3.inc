@@ -47,7 +47,15 @@ stencil_tri:
 	mov	.y1,eax 	   ; store triangle coordinates in user friendly variables
 	mov	.y2,ebx
 	mov	.y3,ecx
+
+    ;	mov	edx,100.11
+    ;	movd	xmm0,edx
+    ;	shufps	xmm0,xmm0,11100000b
+
 	movaps	.z1,xmm0
+    ;	 mov	 dword .z1,edx
+    ;	 mov	 .z2,edx
+    ;	 mov	 .z3,edx
 	mov	.s_buff,esi
 
 	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
@@ -78,6 +86,7 @@ stencil_tri:
 	subss	 xmm1,.z1
 	divss	 xmm1,xmm2
 	movss	 .dz12,xmm1
+     ;	mov	 .dz12, dword 0.11
 
   .dx12_done:
 	mov	bx,.y3	     ; calc delta 13
@@ -101,6 +110,7 @@ stencil_tri:
 	subss	 xmm1,.z1
 	divss	 xmm1,xmm2
 	movss	 .dz13,xmm1
+    ;	 mov  .dz13, dword 0.11
 
     .dx13_done:
 	mov	bx,.y3	     ; calc delta 23
@@ -127,6 +137,7 @@ stencil_tri:
 
     .dx23_done:
 	mov	edx,.z1
+
 	mov	.zz1,edx
 	mov	.zz2,edx
 	movsx	eax,word .x1
@@ -141,7 +152,11 @@ stencil_tri:
 	pushad
 	sar	ebx,ROUND2
 	sar	eax,ROUND2
+     ;	 movq	 xmm0,.zz1
 	movlps	xmm0,.zz1
+   ;	 mov	 edx,0.11
+   ;	 movd	 xmm0,edx
+   ;	 shufps  xmm0,xmm0,11100000b
 	mov	esi,.s_buff
 
 	call	stencil_line
@@ -227,10 +242,10 @@ stencil_line:
      push	ebp
      mov	ebp,esp
      sub	esp,64
-     cmp	eax,0
-     jg 	@f
-
-   @@:
+  ;   cmp	 eax,0
+  ;   jg	 @f
+  ;
+  ; @@:
      or 	cx,cx
      jl 	.l_quit
 
@@ -257,7 +272,7 @@ stencil_line:
      mov	.x2,ebx
 
      sub	ebx,eax
-     shufps	xmm0,xmm0,11100001b
+     movss	xmm0,.z2
      cvtsi2ss	xmm1,ebx
      subss	xmm0,.z1
      divss	xmm0,xmm1
@@ -280,9 +295,9 @@ stencil_line:
      mov	.x2,edx
 
     @@:
-    mov 	eax,.x1
-    cmp 	.x2,eax
-    je		.l_quit
+ ;   mov	 eax,.x1
+ ;   cmp	 .x2,eax
+ ;   je 	 .l_quit
 ;      movzx	  edx,[xres_var]
      mov	esi,.s_buf
      mov	eax,ecx  ; y
@@ -297,11 +312,11 @@ stencil_line:
      movss	xmm2,.z1   ; cz
    .ccalc:
      movss     xmm1,xmm2
-     cmpnltss  xmm1,dword[esi]
+     cmpltss   xmm1,dword[esi]
      movd      eax,xmm1
-     or        eax,eax
-     jnz       @f
-     movss     [esi],xmm2
+     cmp       eax,-1
+     jnz	@f
+     movss     dword[esi],xmm2
     @@:
      add       esi,4
      addss     xmm2,.dz
