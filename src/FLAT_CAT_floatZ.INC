@@ -461,7 +461,7 @@ if (Ext=SSE2)|(Ext=SSE3)
      xchg	esi,edi
      maskmovdqu xmm2,xmm0	  ; actualize z buffer
      xchg	esi,edi
-else if Ext>=SSE4.1
+else	if Ext>=SSE4.1
      movups	xmm6,[edi]
      pblendvb	xmm6,xmm7	  ; draw color
      movups	[edi],xmm6

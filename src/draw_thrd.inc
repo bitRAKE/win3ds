@@ -68,8 +68,10 @@ draw_thread:	; in: eax - thread number; 0 - first thread
     je	   @f
     cmp    [draw_flag],15  ; phong shd
     jge    .ph
+  ;  cmp    [draw_flag],18
+  ;  je     @f
   ;  cmp    [draw_flag],16  ; phong shd + tex bil filtering
-  ;  je      @f
+  ;  je     .ph
 
     cmp    [draw_flag],14
     je	   .draw_vertices
@@ -135,16 +137,7 @@ draw_thread:	; in: eax - thread number; 0 - first thread
    ; jmp    .skip_div
   @@:
   .skip_div:
-;    mov  esi,mvincit
-;    mov  edi,mv
-;    mov  ecx,65536/4
-;   @@:
-;    mov  eax,[esi]
-;    mov  [edi],eax
-;    add  esi,3
-;    add  edi,4
-;    sub  ecx,1
-;    jnz  @b
+
 
 
 
@@ -288,7 +281,10 @@ end if
     je	  .r_ph_bi_tex
     cmp   [draw_flag],17
     je	  .glass
-
+    cmp   [draw_flag],18
+    je	  .glass_tex
+    cmp   [draw_flag],19
+    je	  .glass_tex
 
 
 
@@ -549,6 +545,79 @@ end if
 
 
 
+   .glass_tex:	     ; glass like + texture + real Phong
+
+	mov    esi,.first_p_index
+	add    esi,[points_normals_rotated_ptr]
+	movups xmm0,[esi]
+	andps  xmm0,[zero_hgst_dd]
+	mov    eax,.second_p_index
+	add    eax,[points_normals_rotated_ptr]
+	movups xmm1,[eax]
+	andps  xmm1,[zero_hgst_dd]
+	mov    ebx,.third_p_index
+	add    ebx,[points_normals_rotated_ptr]
+	movups xmm2,[ebx]
+	andps  xmm2,[zero_hgst_dd]
+	movups xmm3,[lights]
+	andps  xmm3,[zero_hgst_dd]
+	movups xmm4,.zz3f
+	andps  xmm4,[zero_hgst_dd]
+	shufps xmm4,xmm4,11000110b
+; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
+	pxor	   xmm6,xmm6
+	movq	   xmm5,.y_max
+	punpcklwd  xmm5,xmm6
+	pshufd	   xmm5,xmm5,10110001b
+ if 1
+	mov    eax, .third_p_index	; bump map coords
+	cdq
+	idiv   [i3]
+	add    eax,[tex_points_ptr]
+	push   dword[eax]
+
+	mov    eax, .second_p_index	 ; bump map coords
+	cdq
+	idiv   [i3]
+	add    eax,[tex_points_ptr]
+	push   dword[eax]
+
+	mov    eax, .first_p_index	; bump map coords
+	cdq
+	idiv   [i3]
+	add    eax,[tex_points_ptr]
+	push   dword[eax]
+  end if
+   ;	 push	dword 1 shl 16 + 1
+   ;	 push	dword 511 shl 16 + 1
+   ;	 push	dword 256  shl 16 + 511
+	movdqu xmm6,[esp]
+	add    esp,12
+     ;	 pshufd xmm6,xmm6,11000110b
+
+
+
+
+	movzx	   edx,[xres_var]
+	movd	   xmm7,edx
+	pshufd	   xmm7,xmm7,00111111b
+	pand	   xmm6,[zero_hgst_dd]
+	por	   xmm6,xmm7
+
+	mov	 eax,[.xy1]
+	mov	 ebx,[.xy2]
+	mov	 ecx,[.xy3]
+	mov	 edx,texmap
+	mov	 esi,[Zbuffer_ptr]
+	mov	 edi,[screen_ptr]
+	cmp	 [draw_flag],19
+	je	 @f
+	call	 glass_tex_tri
+	jmp	 .end_draw
+     @@:
+	call	 glass_tex_tri_sl
+	jmp	 .end_draw
+
 
        .real_phong:		   ;****Phong shading****
 
@@ -739,6 +808,7 @@ end if
 	mov	dword[eax],-1
 
 	jmp   .end_draw
+if 0
   .ggrd_line:;****Gouraud line****
 
 	fninit
@@ -805,7 +875,7 @@ end if
 	call	smooth_line	; draw only one edge
 
     jmp   .end_draw
-
+end if
 
 
 
@@ -1553,8 +1623,6 @@ end if
 	push   ecx
 	push   esi
 
-	push   word .y_max
-	push   .y_min
 	movzx  eax,word[esi]
 	movzx  ebx,word[esi+2]
 	imul   eax,[i12]
@@ -1591,12 +1659,12 @@ end if
 	add	edx,[points_rotated_ptr]
 	movups	xmm1,[ecx]
 	movups	xmm0,[edx]
+	movss	xmm3,[ecx+8]
+	movss	xmm2,[edx+8]
 	cvtps2dq xmm1,xmm1
 	cvtps2dq xmm0,xmm0
 	packssdw xmm1,xmm1
 	packssdw xmm0,xmm0
-	pshuflw   xmm1,xmm1,10010011b ; x1, y1, z1 coords as word
-	pshuflw   xmm0,xmm0,10010011b ; x2, y2, z2 coords as word
 
 	mov	edi,[screen_ptr]
 	mov	esi,[Zbuffer_ptr]
@@ -1604,21 +1672,24 @@ end if
 	pxor	  xmm5,xmm5
 	punpcklbw xmm7,xmm5   ; unpack colors from bytes to words
 	punpcklbw xmm6,xmm5
-	pshuflw   xmm7,xmm7,00011011b
-	pshuflw   xmm6,xmm6,00011011b
+	punpcklwd xmm6,xmm5
+	punpcklwd xmm7,xmm5
+	pslldq	  xmm6,4
+	pslldq	  xmm7,4
+	movd	  eax,xmm0
+	movd	  ebx,xmm1
+	cvtdq2ps  xmm0,xmm6
+	cvtdq2ps  xmm1,xmm7
+	orps	  xmm0,xmm2
+	orps	  xmm1,xmm3
+	ror	  eax,16
+	ror	  ebx,16
+	mov	  cx,[xres_var]
+	shl	  ecx,16
+	mov	  cx,[yres_var]
 
-	sub    esp,16
-	movq   [esp+8],xmm7	    ; color params
-	movq   [esp+2],xmm1	    ; coords
-	add    esp,4
 
-
-	sub	esp,16
-	movq	[esp+8],xmm6	  ; color params
-	movq	[esp+2],xmm0   ; coords
-	add	esp,4
-
-	call	smooth_line	; draw only one edge
+	call	smooth_line_f	  ; draw  edge
 
 	pop   esi
 	pop   ecx

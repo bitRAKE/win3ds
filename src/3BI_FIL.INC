@@ -611,7 +611,7 @@ r_phg_bf_line_z:
 
 	mov	ecx,.lx2
 	sub	ecx,.lx1
-	movaps	xmm0,.n1
+   ;	 movaps  xmm0,.n1
 	movaps	xmm2,.tx1
       ;  xorps	 xmm1,xmm1
 align 16
@@ -621,31 +621,48 @@ align 16
 	movd	 eax,xmm7
 	or	 eax,eax
 	jnz	 .skip
+	xorps	 xmm5,xmm5
 	movhlps  xmm7,xmm2
 	movss	 [esi],xmm7
-	movaps	 xmm7,xmm0
+	movaps	 xmm7,.n1  ;xmm0
 	mulps	 xmm7,xmm7 ; normalize
 	haddps	 xmm7,xmm7
 	haddps	 xmm7,xmm7
 	rsqrtps  xmm7,xmm7
-	mulps	 xmm7,xmm0
+	mulps	 xmm7,.n1   ;xmm0
 	movaps	 .cnv,xmm7
 
 	movaps	 xmm6,xmm2
-	movaps	 xmm5,.lv
 	minps	 xmm6,[tex_m2]	;    float  TEX_X-2,TEX_Y-2
-	mulps	 xmm5,.cnv  ;.lv  ; last dword should be zeroed
 	cvttps2dq xmm7,xmm6
-	haddps	 xmm5,xmm5
 	cvtdq2ps xmm4,xmm7
-	haddps	 xmm5,xmm5
 	subps	 xmm6,xmm4
-	mulps	 xmm5,xmm5
 	movlps	 .xf,xmm6
-	mulps	 xmm5,[mask_255f]
+     ;	  movaps   xmm5,.lv
+	mov	 eax,lights_aligned   ; global
+     align 16
+      @@:
+	movaps	 xmm0,[eax] ; calc multple lights
+	mulps	 xmm0,.cnv  ;.lv  ; last dword should be zeroed
+	haddps	 xmm0,xmm0
+	haddps	 xmm0,xmm0
+   ;	 andps	  xmm0,[abs_val]  ;calc absolute value
+	maxps	 xmm0,[the_zero]
+	movaps	 xmm1,xmm0
+	mulps	 xmm0,[eax+16]
+	mulps	 xmm1,xmm1
+	mulps	 xmm1,xmm1
+	mulps	 xmm1,xmm1
+	mulps	 xmm1,xmm1
+	mulps	 xmm1,[eax+48]
+	addps	 xmm0,xmm1
+	maxps	 xmm5,xmm0
+	add	 eax,64
+	cmp	 eax,lights_aligned_end
+	jnz	 @b
+	minps	 xmm5,[mask_255f]
+
 	  ; texture coords work
-
-
 	movd	 eax,xmm7
 	psrldq	 xmm7,4
 	movd	 ebx,xmm7
@@ -709,8 +726,11 @@ align 16
      .skip:
 	add	 edi,4
 	add	 esi,4
+      ;  addps	  xmm0,.dn
+	movaps	 xmm0,.n1     ; cur normal
 	addps	 xmm0,.dn
 	addps	 xmm2,.dtx
+	movaps	 .n1,xmm0
 	sub	 ecx,1
 	jnz	 .ddraw
 

@@ -48,14 +48,14 @@ stencil_tri:
 	mov	.y2,ebx
 	mov	.y3,ecx
 
-    ;	mov	edx,100.11
-    ;	movd	xmm0,edx
-    ;	shufps	xmm0,xmm0,11100000b
+    ;   mov     edx,100.11
+    ;   movd    xmm0,edx
+    ;   shufps  xmm0,xmm0,11100000b
 
 	movaps	.z1,xmm0
-    ;	 mov	 dword .z1,edx
-    ;	 mov	 .z2,edx
-    ;	 mov	 .z3,edx
+    ;    mov     dword .z1,edx
+    ;    mov     .z2,edx
+    ;    mov     .z3,edx
 	mov	.s_buff,esi
 
 	 mov	  edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
@@ -86,7 +86,7 @@ stencil_tri:
 	subss	 xmm1,.z1
 	divss	 xmm1,xmm2
 	movss	 .dz12,xmm1
-     ;	mov	 .dz12, dword 0.11
+     ;  mov      .dz12, dword 0.11
 
   .dx12_done:
 	mov	bx,.y3	     ; calc delta 13
@@ -110,7 +110,7 @@ stencil_tri:
 	subss	 xmm1,.z1
 	divss	 xmm1,xmm2
 	movss	 .dz13,xmm1
-    ;	 mov  .dz13, dword 0.11
+    ;    mov  .dz13, dword 0.11
 
     .dx13_done:
 	mov	bx,.y3	     ; calc delta 23
@@ -152,11 +152,11 @@ stencil_tri:
 	pushad
 	sar	ebx,ROUND2
 	sar	eax,ROUND2
-     ;	 movq	 xmm0,.zz1
+     ;   movq    xmm0,.zz1
 	movlps	xmm0,.zz1
-   ;	 mov	 edx,0.11
-   ;	 movd	 xmm0,edx
-   ;	 shufps  xmm0,xmm0,11100000b
+   ;     mov     edx,0.11
+   ;     movd    xmm0,edx
+   ;     shufps  xmm0,xmm0,11100000b
 	mov	esi,.s_buff
 
 	call	stencil_line
@@ -235,22 +235,22 @@ stencil_line:
 .x2 equ  [ebp-16]
 .x1 equ  [ebp-20]
 .s_buf	equ [ebp-24]
-;     cmp	 eax,ebx
+;     cmp        eax,ebx
 ;     je  @f
 ;     int3
 ;   @@:
      push	ebp
      mov	ebp,esp
      sub	esp,64
-  ;   cmp	 eax,0
-  ;   jg	 @f
+  ;   cmp        eax,0
+  ;   jg         @f
   ;
   ; @@:
      or 	cx,cx
-     jl 	.l_quit
+     jle	.l_quit
 
      cmp	cx,[yres_var]
-     jg 	.l_quit
+     jge	.l_quit
 
      movzx	ecx,cx
      mov	.s_buf,esi
@@ -263,7 +263,7 @@ stencil_line:
    .l_ok:
 
      cmp	ax,[xres_var]
-     jg 	.l_quit
+     jge	.l_quit
      cmp	bx,0
      jle	.l_quit
 
@@ -288,17 +288,18 @@ stencil_line:
      addss	xmm2,.z1
      movss	.z1,xmm2
      mov	dword .x1,0
-;      movzx	  edx,[xres_var]
-    @@:
+     movzx	edx,[xres_var]
+     sub	edx,1
+   @@:
      cmp	.x2,edx
-     jle	@f
+     jl 	@f
      mov	.x2,edx
 
     @@:
- ;   mov	 eax,.x1
- ;   cmp	 .x2,eax
- ;   je 	 .l_quit
-;      movzx	  edx,[xres_var]
+ ;   mov         eax,.x1
+ ;   cmp         .x2,eax
+ ;   je          .l_quit
+     movzx	edx,[xres_var]
      mov	esi,.s_buf
      mov	eax,ecx  ; y
      mul	edx

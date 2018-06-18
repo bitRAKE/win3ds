@@ -19,4 +19,5 @@ Greeting and thanks to:
 - Unknowns for intial 3ds models;
 - J. Burkardt for Bezier tea artefact models;
 - tthsqe for multithreads example code;
+- Morgan McGuire for graphics articles;
 - many others...

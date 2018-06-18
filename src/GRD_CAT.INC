@@ -741,7 +741,11 @@ gouraud_line_z:
       movdqu	xmm2,.dc_r
       shufps	xmm2,xmm2,11000110b
 
+   ;   movd      xmm7,ebx    ;;
+   ;   movd      xmm6,.dz    ;;
    .ddraw:
+   ;   movd      xmm5,[esi]  ;;
+   ;   pcmpgtd   xmm5,xmm7   ;;
      cmp	ebx,dword[esi]
      jge	@f
      mov	dword[esi],ebx
@@ -750,10 +754,15 @@ gouraud_line_z:
      pshufd	xmm0,xmm0,11000110b
      packssdw	xmm0,xmm0
      packuswb	xmm0,xmm0
-     movd	[edi],xmm0
+   ;   movd       xmm4,[edi] ;;
+   ;   pand       xmm5,xmm4  ;;
+   ;   por        xmm5,xmm0  ;;
+      movd	 [edi],xmm0
+
    @@:
      add	esi,4
      add	edi,4
+   ;  paddd      xmm7,xmm6   ;;''
      add	ebx,.dz
      paddd	xmm1,xmm2
      sub	ecx,1

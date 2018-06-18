@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds19 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds20 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -14,7 +14,7 @@
 ;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
 ;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
 ;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
-;; tthsqe, J. Burkardt and others...
+;; tthsqe, J. Burkardt, Morgan McGuire and others...
 ;;
 ;; Program needs SSE3 extension.
 ;;
@@ -29,7 +29,7 @@
 ;;	       textured lines), flat with float single precision Z
 ;;	       coordinate, point light with shadow light position
 ;;	       dependent, real Phongs shading with float normal vector
-;;	       interpolation;
+;;	       interpolation... ;
 ;;
 ;;	    TAB / 'ran. light' - generate three unlinear directional
 ;;	       lights (Phongs illumination);
@@ -212,7 +212,6 @@ section '.text' code readable executable
 ;; start and message loop
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 start:
-
     invoke GetModuleHandle,0
     mov [wc.hInstance],eax
     invoke LoadIcon,0,IDI_APPLICATION
@@ -274,7 +273,7 @@ start:
     mov     [lbuffer_ptr],eax
 
 
-
+    shl     ebx,2  ; in Z buffer , also slices buffer
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [Zbuffer_ptr],eax
     shr     ebx,1
@@ -332,6 +331,25 @@ start:
     mov [Mbmi.biClrUsed],0
     mov [Mbmi.biClrImportant],0
 
+      mov  [bmiheader.biSize],sizeof.BITMAPINFOHEADER
+			movzx  eax,[xres_var]
+			mov  [bmiheader.biWidth],eax 
+			movzx  eax,[yres_var]
+			neg  eax 
+			mov  [bmiheader.biHeight],eax 
+			mov  [bmiheader.biPlanes],1 
+			mov  [bmiheader.biBitCount],32 
+			mov  [bmiheader.biCompression],BI_RGB 
+			movzx  eax,[xres_var]
+			movzx  ebx,[yres_var]
+			imul  eax,ebx
+			lea  eax,[4*eax+16] 
+			mov  [bmiheader.biSizeImage],eax 
+			mov  [bmiheader.biXPelsPerMeter],0 
+			mov  [bmiheader.biYPelsPerMeter],0 
+			mov  [bmiheader.biClrUsed],0 
+			mov  [bmiheader.biClrImportant],0 
+		     invoke  CreateDIBSection,0,bmiheader,0,screen_ptr,0,0
 
 
     mov   [rect.left],0
@@ -366,7 +384,6 @@ start:
     invoke GetDC,[hwnd]
     mov [hdc],eax
     invoke ShowWindow,[hwnd],SW_SHOW
-
 
     ; fix bezier rect files
      mov   ebx,tspoon_rect
@@ -678,11 +695,23 @@ msg_loop:
 
     movzx  eax,[xres_var]
     movzx  ebx,[yres_var]
-
+;    rdtsc
+;    push   eax
+;    invoke StretchDIBits,[hdc],0,30,eax,ebx,0,0,eax,ebx,[screenDIB_ptr],bmi,0,SRCCOPY
+;    pop    ebx
+;    rdtsc
+;    sub    eax,ebx
+;    push   eax
+;    rdtsc
+;    push   eax
     invoke StretchDIBits,[hdc],0,30,eax,ebx,0,0,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
-
-
-;    call draw_menu
+;    pop    ebx
+;    rdtsc
+;    sub    eax,ebx   ;  eax - dib,   ebx - vitual
+;    pop    ebx
+;int3
+  ;  invoke BitBlt,[hdc],0,30,eax,ebx,[screen_ptr],bmi,0,SRCCOPY
+ ;    call draw_menu
     movzx    eax,[whole_xres]
     mov      ecx,eax
     sub      eax,MXRES
@@ -2679,6 +2708,8 @@ local .shd_vertices rd	12
     mov   ecx,1
     call  blur_screen
   .no_blur:
+    cmp   [draw_flag],9
+    je	  @f
     cmp   [draw_flag],10
     je	  @f
     cmp   [draw_flag],15
@@ -2692,6 +2723,10 @@ local .shd_vertices rd	12
     movzx ecx,[xres_var]
     movzx ebx,[yres_var]
     imul  ecx,ebx
+    cmp   [draw_flag],19
+    jne   @f
+    shl   ecx,2  ; slices need more memory
+   @@:
     call  fill_aligned
 
   .rotate:
@@ -3030,9 +3065,8 @@ end if
 
 
 if 1	; un comment when you want stencil buffer
-
      cmp    [draw_flag],17    ; glass render
-     jne    .no_stencil
+     jnge    .no_stencil
      mov    esi,[triangles_ptr]
      movzx  ecx,[triangles_count_var]
   .again_stencil_tri:
@@ -3079,8 +3113,15 @@ if 1	; un comment when you want stencil buffer
     movd     ebx,xmm1
     movd     ecx,xmm2
     movaps   xmm0,xmm3
+    cmp      [draw_flag],19
+    je	     @f
     mov      esi,[Zbuffer_ptr]
     call     stencil_tri
+    jmp      .next_stc
+  @@:
+    mov      edi,[Zbuffer_ptr]
+    call     slices_tri
+  .next_stc:
     pop      ecx
     pop      esi
     add      esi,6
@@ -3096,6 +3137,7 @@ end if
 ;    je  .vert_from_vert_lst  ; coordinates no from triangles list
 ;			      ; but from vertices list
 ;  @@:
+; jmp  .skip_th
     cmp [draw_flag],15
     jge @f
     cmp [draw_flag],9
@@ -3117,6 +3159,7 @@ end if
     invoke  SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
     cmp [draw_flag],15	 ; phong shading
     jl	@f
+if 1
     invoke CreateThread,NULL,NULL,draw_th2,\
 	   NULL,NORMAL_PRIORITY_CLASS,\
 	   [ThreadID2]
@@ -3124,11 +3167,13 @@ end if
     invoke  SetThreadPriority,hthread2,THREAD_PRIORITY_TIME_CRITICAL
 
 ;    mov  eax,draw_th3
+
     invoke CreateThread,NULL,NULL,draw_th3,\
 	   NULL,NORMAL_PRIORITY_CLASS,\
 	   [ThreadID3]
     mov  [hthread3],eax
     invoke  SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
+end if
 ;	 invoke CreateThread,NULL,NULL,draw_th3,\
 ;	    NULL,NORMAL_PRIORITY_CLASS,\
 ;	    [ThreadID4]
@@ -3140,26 +3185,28 @@ end if
     invoke SetThreadAffinityMask,[hthread1],2
     cmp [draw_flag],15	 ; phong shading
     jl	@f
-
+if 1
     invoke SetThreadAffinityMask,[hthread2],3
     invoke SetThreadAffinityMask,[hthread3],4
 ;    invoke SetThreadAffinityMask,[hthread4],5
-
+end if
   @@:
     invoke ResumeThread,[hthread0]
     invoke ResumeThread,[hthread1]
     cmp [draw_flag],15	 ; phong shading
     jl	@f
-
+if 1
     invoke ResumeThread,[hthread2]
     invoke ResumeThread,[hthread3]
+end if
 ;    invoke ResumeThread,[hthread4]
   @@:
     cmp [draw_flag],15	 ; phong shading
     jl	@f
-
+if 1
     invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0  ;TRUE,0
     jmp    .close_h
+end if
    @@:
     invoke  WaitForMultipleObjectsEx,2,hthread0,1,-1,0
   .close_h:
@@ -3167,12 +3214,14 @@ end if
     invoke CloseHandle,hthread1
     cmp [draw_flag],15	 ; phong shading
     jl	@f
-
+if 1
     invoke CloseHandle,hthread2
     invoke CloseHandle,hthread3
+end if
    @@:
     jmp  .skip_dr
   .skip_th:
+    mov  eax,1
     call draw_thread
 ;    jmp  .skip_dr
 
@@ -4113,7 +4162,8 @@ include 'two_tex.inc'
 include 'grd_tex.inc'
 include '3R_PHG.INC'
 include '3bi_fil.inc'
-include 'grd_line.inc'
+;include '3bi_filavx.inc'
+include 'grd_line_f.inc'
 include 'tex_line.inc'
 include 'line.inc'
 include  'shd3.inc'
@@ -4132,7 +4182,10 @@ include 'draw_thrd.inc'
 include 'bezier_surface.inc'
 include 'stencil3.inc'
 include '3glass.inc'
+include '3glass_tex.inc'
 include 'long_pipe.inc'
+include '3glass_tex_slices.inc'
+include 'stencil3_slices.inc'
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
@@ -4171,7 +4224,8 @@ section '.data' data readable writeable
 	.ph    TCHAR	 'Real Phongs Shading                 '
 	.btp   TCHAR	 'Tex. with bilinear filtering + Phong'
 	.gls   TCHAR	 'Glass like rendering                '
-
+	.gls_t TCHAR	 'Glass + texture mapping rendering   '
+	.wtr   TCHAR	 'Weighted transparency               '
     File_ptr	 dd ?
     File_tex_ptr dd ?
     EndFile	 dd ?
@@ -4199,7 +4253,7 @@ section '.data' data readable writeable
 
 
 
-    aprox     dd   5.1	; glass it used
+  ;  aprox     dd   5.1  ; glass it used
     tex_x_div2	dd  TEX_X / 2
     tex_y_div2	dd  TEX_Y / 2
     i3		dd  3
@@ -4408,6 +4462,13 @@ long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
   lights_aligned_end:
 
  align 16
+     aprox:	     dd 1.1, 1.1, 1.1, 1.1
+     slices_factor1: dd 0.53, 0.53, 0.53, 0.5
+     slices_factor2: dd 0.3, 0.3, 0.3, 0.3
+     slices_factor3: dd 0.14, 0.14, 0.14, 0.14
+     slices_factor4: dd 0.07, 0.07, 0.07, 0.07
+     slices_factor5: dd 0.01, 0.01, 0.01, 0.01
+
     minimum0:
        dw   0,0,0,0,0,0,0,0
     maximum255:
@@ -4438,9 +4499,8 @@ align 16
        dd 7.0
 i4x4:
        dd 4, 4, 4, 4
-mask_255f:
-       dd 255.0, 255.0, 255.0, 255.0
 align 16
+word_max_f: times 4 dd 65535.0
 test_ph:
   dd 110, 390,110,390
 mask_line:
@@ -4460,15 +4520,26 @@ zero_lowest:
 draw_thread_mask:
 	   dw 0xffff, 0x0000, 0xffff, 0x0000
 	   dw 0xffff, 0x0000, 0xffff, 0x0000
-the_zero:
-	   dd 0, 0, 0, 0
+
 abs_mask:
 	    dd 0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff
 abs_z_coof: dd -1, -1,	0x7fffffff, -1
 correct_tex_x4f:
 	   dd 255.0, 255.0, 255.0, 255.0
+align 32
+the_zero:
+	   dd 0, 0, 0, 0, 0, 0, 0, 0
 tex_m2:
 	   dd 510.0, 510.0, 510.0, 510.0
+	   dd 510.0, 510.0, 510.0, 510.0
+mask_255f:
+	    dd 255.0, 255.0, 255.0, 255.0
+	    dd 255.0, 255.0, 255.0, 255.0
+tex_fact:   dd 4,2048,4,2048
+tex_bi_add: dd 0,0,TEX_X*4,TEX_X*4
+tex_bi_shufb db 0,1,8,9,2,3,10,11,4,5,12,13,6,7,14,15
+word_max:    dd  65535,65535,65535,65535,65535,65535,65535,65535
+
 the_one:
 	   dd 1.0, 1.0
 
@@ -4514,8 +4585,10 @@ dw 17,16,18
 dw 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
 dw 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
 ; crux next layer
-dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,42,44
-dw 42,43,44, 46,50,44, 44,45,46
+;dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,42,44
+;dw 42,43,44, 46,50,44, 44,45,46
+ dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,44,46, 45,44,46, 41,42,44
+ dw 42,43,44
 ;border cordis
 dw 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
 dw 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
@@ -4669,8 +4742,8 @@ menu_data:
 	       dw 85		   ; x2
 	       dw 140
 	       db 'dr. model ',0
-	       db 18
-     draw_flag db 14
+	       db 20
+     draw_flag db 18
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -5165,6 +5238,7 @@ align 16
     edit_end_y	    dw ?
 
     screen_ptr	    dd ?
+    screenDIB_ptr   dd ?
     Zbuffer_ptr     dd ?
     line_buffer_var dd ?
     heap_start_ptr  dd ?
@@ -5189,6 +5263,7 @@ align 16
     bssurface_derv_unpacked    rb 9148
     bez_patch_count	       dw ?
     bez_nodes_count	       dw ?
+    bmiheader		       BITMAPINFOHEADER
 
 
 

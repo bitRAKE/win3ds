@@ -1,7 +1,7 @@
-	       ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds19 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds20 - *.3ds / *.asc files viewer + demonstration of
 ;;	    several graphics effects + tiny based on Bezier curves
 ;;	    3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -14,7 +14,7 @@
 ;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
 ;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
 ;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
-;; tthsqe, J. Burkardt and others...
+;; tthsqe, J. Burkardt, Morgan McGuire and others...
 ;;
 ;; Program needs SSE3 extension.
 ;;
@@ -29,7 +29,7 @@
 ;;	       textured lines), flat with float single precision Z
 ;;	       coordinate, point light with shadow light position
 ;;	       dependent, real Phongs shading with float normal vector
-;;	       interpolation;
+;;	       interpolation... ;
 ;;
 ;;	    TAB / 'ran. light' - generate three unlinear directional
 ;;	       lights (Phongs illumination);
@@ -164,3 +164,4 @@
 ;;				       and this one is no exception."
 ;;							Pierre Bezier
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+

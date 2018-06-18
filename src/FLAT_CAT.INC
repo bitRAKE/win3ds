@@ -53,13 +53,51 @@ flat_triangle_z:
       .sort2:
 	cmp	ax,bx
 	jle	.sort1
+      if 0
+	movd	 xmm0,eax
+	movd	 xmm2,eax
+	movd	 xmm1,ebx
+	movsx	 eax,word .z1
+	movsx	 ebx,word .z2
+	movd	 xmm3,eax
+	movd	 xmm4,ebx
+	movlhps  xmm0,xmm3
+	movlhps  xmm1,xmm4
+	movdqa	 xmm2,xmm0
+	pcmpgtw  xmm0,xmm1
+	pshuflw  xmm0,xmm0,0
+	pshufd	 xmm0,xmm0,0
+     ;	 pandn	  xmm0,xmm0
+	movdqa	 xmm3,xmm0     ; xmm0 - mask
+	pandn	 xmm3,xmm3     ; xmm3 - not mask
+	movdqa	 xmm4,xmm3
+	movdqa	 xmm5,xmm0
+	pand	 xmm2,xmm0
+	pand	 xmm3,xmm1
+	por	 xmm3,xmm2    ; xmm3 - greater
+	por	 xmm4,xmm1
+	por	 xmm0,xmm5
+	pand	 xmm0,xmm4
+
+	movd	 eax,xmm0  ;	now eax and ebx  will be sorted
+	movd	 ebx,xmm3
+   ;	 psrldq   xmm0,14
+   ;	 psrldq   xmm3,14
+    ;	pshufd	  xmm0,xmm0,01001011b
+    ;	pshufd	  xmm3,xmm3,01001011b
+    ;	 push	  .z3
+    ;	 movd	  .z1,xmm0
+    ;	 movd	  .z2,xmm3
+    ;	 pop	  .z3
+
+
+
+      end if
+
 	xchg	eax,ebx
 	mov	edx,.z1
 	ror	edx,16
 	mov	.z1,edx
-    ;	 mov	 dx,.z1
-    ;	 xchg	 dx,.z2
-    ;	 mov	 .z1,dx
       .sort1:
 	cmp	bx,cx
 	jle	.sort3
