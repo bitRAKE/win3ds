@@ -282,9 +282,9 @@ end if
     cmp   [draw_flag],17
     je	  .glass
     cmp   [draw_flag],18
-    je	  .glass_tex
-    cmp   [draw_flag],19
-    je	  .glass_tex
+    jge    .glass_tex
+;    cmp   [draw_flag],19
+;    je    .glass_tex
 
 
 
@@ -610,6 +610,13 @@ end if
 	mov	 edx,texmap
 	mov	 esi,[Zbuffer_ptr]
 	mov	 edi,[screen_ptr]
+;	 cmp	  [draw_flag],20
+;	 jne	  @f
+;	 movd	  xmm7,[slices_counter_ptr]
+;	 mov	  esi,[slices_ptrs_buff_ptr]
+;	 call	  glass_tex_tri_sl_var
+;	 jmp	  .end_draw
+      @@:
 	cmp	 [draw_flag],19
 	je	 @f
 	call	 glass_tex_tri
@@ -1687,10 +1694,10 @@ end if
 	mov	  cx,[xres_var]
 	shl	  ecx,16
 	mov	  cx,[yres_var]
-
+     ;	 movlps    xmm2,[trans]
 
 	call	smooth_line_f	  ; draw  edge
-
+     ;	 call  grd_line_inter_trans
 	pop   esi
 	pop   ecx
 	pop   ebp

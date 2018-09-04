@@ -1,4 +1,61 @@
+do_variable_slices_ptr_buff:
+; Procedure match every screen pixel with ptr, wich describes
+; its depth history. If dword ptr = byte cnt = 0, not depth
+; history, pixel has background color.
+; in:  esi - counter buff
+;      edi - ptr buff
+;      eax - voxels depth history buff
+;      ecx - count of all screen pixels
+       jecxz  .end
+     .again:
+       movzx  edx,byte[esi]
+       or     edx,edx
+       jz     .zero
+       mov    [edi],eax
+       shl    edx,2
+       add    eax,edx
+       jmp    .u_cnts
+     .zero:
+       mov    [edi],dword 0
+     .u_cnts:
+       add    esi,1
+       add    edi,4
+       sub    ecx,1
+       jnz    .again
+    .end:
+ret
 
+count_transparent_voxels:
+; in:
+;    edi - ptr to slices_cnt buffer
+;          this buff describes how many
+;          slices has every rendered pixel
+;    eax - size x of screen
+;    ebx - size y of scr
+; out:
+;    ecx - count of all transparent voxels
+     push  ebp
+   ;  int3
+     mul   ebx
+     xor   ebp,ebp
+     shr   eax,2
+     add   eax,1
+     mov   esi,eax
+   @@:
+     movzx eax,byte[edi]
+     movzx ebx,byte[edi+1]
+     movzx ecx,byte[edi+2]
+     movzx edx,byte[edi+3]
+     add   ebp,eax
+     add   ebp,ebx
+     add   ebp,ecx
+     add   ebp,edx
+     add   edi,4
+     sub   esi,1
+     jnz   @b
+     mov   ecx,ebp
+     pop   ebp
+ret
 
 remove_unused_vertices:
 ; in:
@@ -14,28 +71,28 @@ remove_unused_vertices:
     mov   ebp,esp
     sub   esp,32
 
-  .triangles_ptr	   equ [ebp-4]
-  .points_ptr		   equ [ebp-8]
-  .triangles_count	   equ [ebp-12]
-  .points_count 	   equ [ebp-16]
+  .triangles_ptr           equ [ebp-4]
+  .points_ptr              equ [ebp-8]
+  .triangles_count         equ [ebp-12]
+  .points_count            equ [ebp-16]
   .new_vert_with_old_i_ptr equ [ebp-20]
 ;  .new_tri_list_ptr        equ [ebp-24]
-  .points_new_cnt	   equ [ebp-28]
+  .points_new_cnt          equ [ebp-28]
 
-  mov	.triangles_ptr,eax
-  mov	.points_ptr,ebx
-  mov	.triangles_count,ecx
-  mov	.points_count,edx
+  mov   .triangles_ptr,eax
+  mov   .points_ptr,ebx
+  mov   .triangles_count,ecx
+  mov   .points_count,edx
 
   movzx   eax,[points_count_var]
-  mul	  [i14]
-  add	  eax,65536
+  mul     [i14]
+  add     eax,65536
   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-  or	  eax,eax
-  jnz	  @f
+  or      eax,eax
+  jnz     @f
   int3
  @@:
-  mov	 .new_vert_with_old_i_ptr,eax
+  mov    .new_vert_with_old_i_ptr,eax
 
 ;  movzx   eax,[triangles_count_var]
 ;  mul     [i6]
@@ -54,39 +111,39 @@ remove_unused_vertices:
 ; from zm=0 to points_count do - check if in triangles list
 ; is zm, if yes, write this vertex with old index zm to .new_vert list
 
-  mov	dword .points_new_cnt,0
-  mov	edi,.new_vert_with_old_i_ptr
-  xor	eax,eax
-  mov	edx,.triangles_count
-  lea	edx,[edx*3]
+  mov   dword .points_new_cnt,0
+  mov   edi,.new_vert_with_old_i_ptr
+  xor   eax,eax
+  mov   edx,.triangles_count
+  lea   edx,[edx*3]
  .find_index:
-  mov	esi,.triangles_ptr
-  xor	ecx,ecx
+  mov   esi,.triangles_ptr
+  xor   ecx,ecx
  .find:
-  cmp	ax,[esi]
-  je	.vert_exist
-  add	esi,2
-  add	ecx,1
-  cmp	ecx,edx
-  jnz	.find
-  jmp	.loop_e ; vertex not exist in triangles list
+  cmp   ax,[esi]
+  je    .vert_exist
+  add   esi,2
+  add   ecx,1
+  cmp   ecx,edx
+  jnz   .find
+  jmp   .loop_e ; vertex not exist in triangles list
 
  .vert_exist:
-  mov	 ebx,eax
-  shl	 ebx,2
-  lea	 ebx,[ebx*3]
-  add	 ebx,.points_ptr
+  mov    ebx,eax
+  shl    ebx,2
+  lea    ebx,[ebx*3]
+  add    ebx,.points_ptr
   movups xmm0,[ebx]
   movlps  [edi],xmm0
   movhlps xmm0,xmm0
   movss   [edi+8],xmm0
-  mov	 [edi+12],ax
-  add	 edi,14
-  add	 dword .points_new_cnt,1
+  mov    [edi+12],ax
+  add    edi,14
+  add    dword .points_new_cnt,1
  .loop_e:
-  add	 eax,1
-  cmp	 eax,.points_count
-  jnz	 .find_index
+  add    eax,1
+  cmp    eax,.points_count
+  jnz    .find_index
 
 ; in the list pointed by .new_vert..._ptr are new
 ; vertices and its old index, list pointed by .triangles_ptr
@@ -122,17 +179,17 @@ remove_unused_vertices:
  @@:
   movups xmm0,[esi]
   movups [edi],xmm0
-  add	 esi,14
-  add	 edi,12
-  sub	 ecx,1
-  jnz	 @b
+  add    esi,14
+  add    edi,12
+  sub    ecx,1
+  jnz    @b
 
   invoke  VirtualFree ,.new_vert_with_old_i_ptr,0 , MEM_RELEASE
 
-  mov	ecx,.points_new_cnt
+  mov   ecx,.points_new_cnt
 
-  mov	esp,ebp
-  pop	ebp
+  mov   esp,ebp
+  pop   ebp
 ret
 
 
@@ -181,24 +238,24 @@ if 0
      sub   esp,128
  ;    add   ebp,16
  ;    and   ebp,0xfffffff0
-	 .edges_ptr	 equ [ebp-4]
-	 .triangles_ptr  equ dword[ebp-8]
-	 .edges_count	 equ [ebp-12]
-	 .vertices_ptr	 equ dword[ebp-16]
-	 .ypsylon	 equ dword[ebp-20]
-	 .edges_viewed	 equ dword[ebp-24]
-	 .rest_edges	 equ dword[ebp-28]
-	 .edge_found	 equ dword[ebp-32]
-	 .first_index	 equ dword[ebp-36]  ; index shared by both edges
+         .edges_ptr      equ [ebp-4]
+         .triangles_ptr  equ dword[ebp-8]
+         .edges_count    equ [ebp-12]
+         .vertices_ptr   equ dword[ebp-16]
+         .ypsylon        equ dword[ebp-20]
+         .edges_viewed   equ dword[ebp-24]
+         .rest_edges     equ dword[ebp-28]
+         .edge_found     equ dword[ebp-32]
+         .first_index    equ dword[ebp-36]  ; index shared by both edges
 
-	 .1sec_index	 equ dword[ebp-40]  ; second ind. shared by both ed.
-	 .2sec_index	 equ dword[ebp-44]  ; sec. ind. of longer edge
-	 .ed_1st_len	 equ dword[ebp-48]  ; longer edge lenght
-	 .ed_2cond_len	 equ dword[ebp-52]  ; shorter edge lenght
-	 .third_index	 equ dword[ebp-56]  ; "big" triangle 3rd index
-	 .tri_count	 equ dword[ebp-60]
-	 .offset1	 equ dword[ebp-64]
-	 .tri_counter	 equ dword[ebp-68]
+         .1sec_index     equ dword[ebp-40]  ; second ind. shared by both ed.
+         .2sec_index     equ dword[ebp-44]  ; sec. ind. of longer edge
+         .ed_1st_len     equ dword[ebp-48]  ; longer edge lenght
+         .ed_2cond_len   equ dword[ebp-52]  ; shorter edge lenght
+         .third_index    equ dword[ebp-56]  ; "big" triangle 3rd index
+         .tri_count      equ dword[ebp-60]
+         .offset1        equ dword[ebp-64]
+         .tri_counter    equ dword[ebp-68]
 
      mov   .edges_ptr,eax
      mov   .triangles_ptr,ebx
@@ -247,10 +304,10 @@ if 0
     .lsw:
      mov      edx,[eax]
      movzx    ebx,dx
-     mov      .first_index,ebx	 ; .first_index -> shared index
+     mov      .first_index,ebx   ; .first_index -> shared index
      shr      edx,16
-     mov      .1sec_index,edx	 ; .1sec_index -> index of longer edge
-     movzx    ebx,word[esi+2]	 ; .2sec_index -> index of shorter edge
+     mov      .1sec_index,edx    ; .1sec_index -> index of longer edge
+     movzx    ebx,word[esi+2]    ; .2sec_index -> index of shorter edge
      mov      .2sec_index,ebx
      jmp      .calc_uv
     .msw:
@@ -263,7 +320,7 @@ if 0
      movzx    ebx,word[esi]
      mov      .2sec_index,ebx
    ;  int3
-    .calc_uv:			 ; calc unit vectors
+    .calc_uv:                    ; calc unit vectors
      mov      edx,.first_index
      mov      ebx,.1sec_index
      mov      edi,.2sec_index
@@ -320,7 +377,7 @@ if 0
      pmovmskb  edx,xmm1
      and      edx,0x0000000f
      cmp      edx,0x0000000f ; if equal unity vectors are pararell
-			     ; and edges collinear
+                             ; and edges collinear
     ; jz       .search_index
      jnz      .end_loop_s_index
      movss    xmm0,.ed_1st_len
@@ -329,7 +386,7 @@ if 0
      pmovmskb  edx,xmm0
      and      edx,0x0000000f
      cmp      edx,0x0000000f
-     jnz      @f		   ; no exchange
+     jnz      @f                   ; no exchange
      push     .ed_1st_len
      push     .ed_2cond_len
      pop      .ed_1st_len
@@ -376,16 +433,16 @@ if 0
      cmp     [edi+ebx],dx
      je      .second_found
      sub     .tri_counter,1
-     jnz     .search_edge	       ;.end_loop_search
-     jmp     .end_loop_s_index	 ;search_edge
+     jnz     .search_edge              ;.end_loop_search
+     jmp     .end_loop_s_index   ;search_edge
     .second_found:
      add     ebx,.offset1
-     cmp     ebx,2	     ; offset 0 and 2 first&1sec index
+     cmp     ebx,2           ; offset 0 and 2 first&1sec index
      jne     @f
      movzx   edx,word[edi+4]
      jmp     .th_ind_found
     @@:
-     cmp     ebx,4	     ; offset 0 and 4
+     cmp     ebx,4           ; offset 0 and 4
      jne     @f
      movzx   edx,word[edi+2]
      jmp     .th_ind_found
@@ -397,7 +454,7 @@ if 0
      mov     [edi],dx
      mov     edx,.first_index
      mov     [edi+2],dx
-     mov     edx,.1sec_index	  ;;;
+     mov     edx,.1sec_index      ;;;
      mov     [edi],dx
 
      mov     edi,.tri_count
