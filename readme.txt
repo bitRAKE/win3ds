@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds21 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds22 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -111,7 +111,8 @@
 ;;
 ;;          A / 'set ap tol' button - set approximation tolerance of adding
 ;;            near bezier vertices, some of them are redundant (on tangent
-;;            of bezier patches);
+;;            of bezier patches), this value is used also in removing
+;;            redundend vertices option;
 ;;
 ;;          E / 'b. derives' button - draw bezier derives, selected by B
 ;;            key;
@@ -136,7 +137,8 @@
 ;;            'Lp Bez/Bsp'button - determine curve type long pipe based,
 ;;             options Bezier / Bspline;
 ;;
-;;            'Lp quality' - determine long pipe quality;
+;;            'Lp quality' - determine long pipe quality (traiangles count
+;;             per segment;
 ;;
 ;;          N - load new mesh (old will be abandoned);
 ;;
@@ -144,16 +146,24 @@
 ;;
 ;;            'NextM edit' menu button - edit next (earliest loaded joined)
 ;;             mesh and: blue bar determines X,Y position, violet bar
-;;             determines Z position, yelllow bar deterines scale of new
+;;             determines Z position, yellow bar determies scale of new
 ;;             loaded freshly new part of mesh, move bars with mouse and
 ;;             its left button, in violet and yellow bars cause only vertiical
 ;;             move is allowed;
+;;
+;;            'Rm red ver' button - removing redundand vertices, according
+;;             to aproximation tolerancy value;
+;;
+;;            'Draw norm.' button - drawing faces and vertices normal vectors;
+;;
 ;;
 ;;          ESC - exit;
 ;;
 ;;          Right mouse button and move - setting position of texture,
 ;;                (works in all drawing models, but is visable only in
 ;;                texture displaying models).
+;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;          After run program shows dialog to open file.
 ;;          Choose file in 3ds or asc format and ...admire. ;)
@@ -163,4 +173,5 @@
 ;;                                    "No work is ever complete,
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+

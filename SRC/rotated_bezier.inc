@@ -49,9 +49,16 @@ Bdraw_all:
      movzx  ebx,word[Biy1_axis]
      movzx  ecx,word[Bix2_axis]
      movzx  edx,word[Biy2_axis]
-     mov    [screen_width_var],BXRES
-     mov    [lbuffer_ptr],Bbuffer
-     call   linea
+     emms
+     mov    esi,BXRES
+     movd   mm2,esi
+ ;    mov    [screen_width_var],BXRES
+ ;    mov    [lbuffer_ptr],Bbuffer
+     mov    esi,Bbuffer
+     movd   mm1,esi
+     mov    esi,0x0000ff00
+     movd   mm3,esi
+     call   lineaa
      popad
 
      mov   esi,Biderives	; draw derives -> lines
@@ -62,8 +69,8 @@ Bdraw_all:
      movzx  ebx,word[esi+2]
      movzx  ecx,word[esi+4]
      movzx  edx,word[esi+6]
-     mov    [screen_width_var],BXRES
-     call   linea
+   ;  mov    [screen_width_var],BXRES
+     call   lineaa
      popad
      add    esi,8
      loop   @b

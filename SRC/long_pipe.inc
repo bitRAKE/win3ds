@@ -438,9 +438,14 @@ draw_long_pipe_derv_lines:
 ; derives list must be scaled and translated into screen coords
 
    pushad
-   mov	    [line_color],0x0000ff00
-   mov	    [lbuffer_ptr],edi
-   mov	    [screen_width_var],eax
+   emms
+ ;  mov      [line_color],0x0000ff00
+ ;  mov      [lbuffer_ptr],edi
+ ;  mov      [screen_width_var],eax
+   movd     mm2,eax
+   movd     mm1,edi
+   mov	    eax,0x0000ff00
+   movd     mm3,eax
  .aagain:
    push     ecx
    movlps   xmm0,[esi]
@@ -467,7 +472,7 @@ draw_long_pipe_derv_lines:
    psrldq   xmm0,4
    movd     edx,xmm0
    pushad
-   call     linea
+   call     lineaa
    popad
   @@:
    pop	    ecx

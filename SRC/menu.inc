@@ -80,40 +80,50 @@ write_text:
       popad
 ret
 write_frame:
-    ; global variables :
+    ; mm1 - buffer ptr
+    ; mm2 - width
+    ; mm3 - color
     ;	[screen_width_var] - width
     ;	[lbuffer_ptr]	   - pointer/handle to scr buffer
     ;	[line_color]	   - color
      ; eax - x2 shl 16 + x1
      ; ebx - y2 shl 16 + y1
+
      .x2 equ word [ebp-2]
      .x1 equ word [ebp-4]
      .y2 equ word [ebp-6]
      .y1 equ word [ebp-8]
      push   ebp
      mov    ebp,esp
+   ;  emms
      push   eax
      push   ebx
      movzx  eax,.x1
      movzx  ebx,.y1
      movzx  ecx,.x2
      movzx  edx,.y1
-     call  linea
+;     movd     mm1,[screen_ptr]
+   ;  movd     mm0,[Zbuffer_ptr]
+;     movzx    esi,[xres_var]
+;     movd     mm2,esi
+;     mov      esi,0x0000ff00
+;     movd     mm3,esi
+     call  lineaa
      movzx  eax,.x1
      movzx  ebx,.y1
      movzx  ecx,.x1
      movzx  edx,.y2
-     call  linea
+     call  lineaa
      movzx  eax,.x1
      movzx  ebx,.y2
      movzx  ecx,.x2
      movzx  edx,.y2
-     call  linea
+     call  lineaa
      movzx  eax,.x2
      movzx  ebx,.y1
      movzx  ecx,.x2
      movzx  edx,.y2
-     call  linea
+     call  lineaa
      mov   esp,ebp
      pop   ebp
 

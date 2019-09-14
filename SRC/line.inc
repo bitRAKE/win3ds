@@ -1,9 +1,13 @@
 ; Line drawing procedure by Pablo Reda.
-
+; Some changes by Maciej Guba.
 ;******************************************* 
-linea:	; eax=x1 ebx=y1 ecx=x2 edx=y2
+lineaa:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
+	    ; mm1  - screen buffer
+	    ; mm2  - screen width
+	    ; mm3  - color 0x00rrggbb
+	    ; mm4  - screen size in bytes
 
-
+  ;	 paddd mm4,mm1
 	cmp ebx,edx
 	je horizontal 
 	jg .noswap 
@@ -36,8 +40,6 @@ linea:	; eax=x1 ebx=y1 ecx=x2 edx=y2
 	add ebx,1 
 	cmp ebx,edx 
 	jle .lineas
-    ;	 mov esp,ebp
-    ;	 ret 4
 	ret
 
 horizontal:  ; eax=x1 ebx=y1 ecx=x2 
@@ -49,20 +51,25 @@ horizontal:  ; eax=x1 ebx=y1 ecx=x2
 	jnz .nn
 	add ecx,1 
 .nn:
-	imul ebx,[screen_width_var] ;edi
+	push edx
+	movd  edx,mm2
+	imul ebx,edx	; mm2 - screen_width_var
+	pop  edx
 	add eax,ebx
-    ;	 lea edi,[eax*4]
-    ;	 add  edi,[line_buffer_var]  ; bit more universal
-	mov edi,[lbuffer_ptr]
+	movd  edi,mm1	; mm1 - line_buffer_var
 	lea edi,[edi+eax*4]
-	push  eax
-
-	mov eax,[line_color]  ;0x0000ff00
-
 .l:
-	mov dword [edi],eax
+   ;	 movd mm7,edi
+   ;	 movd mm6,edi
+   ;	 pcmpgtd mm7,mm1
+   ;	 pcmpgtd mm6,mm4
+   ;	 pxor	mm6,mm7
+   ;	 movd	eax,mm6
+   ;	  or	 eax,eax
+   ;	 jz	@f
+	movd [edi],mm3	; mm3 - color
+  ;    @@:
 	add edi,4
 	sub ecx,1
 	jnz .l
-	pop  eax
-	ret 
+	ret

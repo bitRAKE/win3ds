@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds21 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds22 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -111,7 +111,8 @@
 ;;
 ;;          A / 'set ap tol' button - set approximation tolerance of adding
 ;;            near bezier vertices, some of them are redundant (on tangent
-;;            of bezier patches);
+;;            of bezier patches), this value is used also in removing
+;;            redundend vertices option;
 ;;
 ;;          E / 'b. derives' button - draw bezier derives, selected by B
 ;;            key;
@@ -136,7 +137,8 @@
 ;;            'Lp Bez/Bsp'button - determine curve type long pipe based,
 ;;             options Bezier / Bspline;
 ;;
-;;            'Lp quality' - determine long pipe quality;
+;;            'Lp quality' - determine long pipe quality (traiangles count
+;;             per segment;
 ;;
 ;;          N - load new mesh (old will be abandoned);
 ;;
@@ -144,10 +146,16 @@
 ;;
 ;;            'NextM edit' menu button - edit next (earliest loaded joined)
 ;;             mesh and: blue bar determines X,Y position, violet bar
-;;             determines Z position, yelllow bar deterines scale of new
+;;             determines Z position, yellow bar determies scale of new
 ;;             loaded freshly new part of mesh, move bars with mouse and
 ;;             its left button, in violet and yellow bars cause only vertiical
 ;;             move is allowed;
+;;
+;;            'Rm red ver' button - removing redundand vertices, according
+;;             to aproximation tolerancy value;
+;;
+;;            'Draw norm.' button - drawing faces and vertices normal vectors;
+;;
 ;;
 ;;          ESC - exit;
 ;;
@@ -267,15 +275,15 @@ start:
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      mov     [slices_counter_ptr],eax
      pop     ebx
-     shl     ebx,2
+     shl     ebx,2       ;dbg
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
    @@:
 
     mov     [screen_ptr],eax
-    mov     [line_buffer_var],eax
-    mov     [lbuffer_ptr],eax
+ ;   mov     [line_buffer_var],eax
+ ;   mov     [lbuffer_ptr],eax
     invoke   VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov      [slices_ptrs_buff_ptr],eax
 
@@ -290,6 +298,11 @@ start:
     shr     ebx,1
     invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     mov     [shd_buffer_ptr],eax
+
+
+    mov    eax,65536  ; mem for long pipe size determines with Lp variables
+    invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+    mov   [long_pipe_vert_ptr],eax  ; mem for long pipe vertices
 
 
     mov   [bmi.biSize],sizeof.BITMAPINFOHEADER
@@ -340,22 +353,22 @@ start:
 
       mov  [bmiheader.biSize],sizeof.BITMAPINFOHEADER
                         movzx  eax,[xres_var]
-                        mov  [bmiheader.biWidth],eax 
+                        mov  [bmiheader.biWidth],eax
                         movzx  eax,[yres_var]
-                        neg  eax 
-                        mov  [bmiheader.biHeight],eax 
-                        mov  [bmiheader.biPlanes],1 
-                        mov  [bmiheader.biBitCount],32 
-                        mov  [bmiheader.biCompression],BI_RGB 
+                        neg  eax
+                        mov  [bmiheader.biHeight],eax
+                        mov  [bmiheader.biPlanes],1
+                        mov  [bmiheader.biBitCount],32
+                        mov  [bmiheader.biCompression],BI_RGB
                         movzx  eax,[xres_var]
                         movzx  ebx,[yres_var]
                         imul  eax,ebx
-                        lea  eax,[4*eax+16] 
-                        mov  [bmiheader.biSizeImage],eax 
-                        mov  [bmiheader.biXPelsPerMeter],0 
-                        mov  [bmiheader.biYPelsPerMeter],0 
-                        mov  [bmiheader.biClrUsed],0 
-                        mov  [bmiheader.biClrImportant],0 
+                        lea  eax,[4*eax+16]
+                        mov  [bmiheader.biSizeImage],eax
+                        mov  [bmiheader.biXPelsPerMeter],0
+                        mov  [bmiheader.biYPelsPerMeter],0
+                        mov  [bmiheader.biClrUsed],0
+                        mov  [bmiheader.biClrImportant],0
                      invoke  CreateDIBSection,0,bmiheader,0,screen_ptr,0,0
 
 
@@ -514,16 +527,6 @@ msg_loop:
       call    rotate_long_pipe_derv   ; rotate derives, scale
                                    ; and translate on vector
 
-;      cmp  [edit_spline_derv_no]),0xffff
-;      je   @f
-;      movzx  eax,[edit_spline_vert_no]
-;      imul   eax,12
-;      add    eax,derives_rotated
-;      movlps xmm0,[eax]
-;      movlps xmm1,[edit_spline_x]
-;      addps  xmm0,xmm1
-;      movlps [eax],xmm0
-
 
 
 
@@ -551,11 +554,8 @@ msg_loop:
 
 
     @@:
-;      mov    eax,6553600  ; mem for long pipe size determines with Lp variables
-;      invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-         mov    edx,[points_rotated_ptr]
-      mov    [long_pipe_vert_ptr],edx  ;points_rotated_ptr]
-;      mov    edx,eax
+
+      mov    edx,[long_pipe_vert_ptr]
       mov    eax,[long_pipe_one_seg_c]
       mov    ebx,[long_pipe_segs_c]   ;segments count
       cmp    [lpcurve_tp],0
@@ -769,7 +769,8 @@ msg_loop:
     invoke DispatchMessage,msg
     jmp msg_loop
 
-error:
+.error:
+;    call error
     invoke MessageBox,NULL,_error,NULL,MB_ICONERROR+MB_OK
 
 end_loop:
@@ -799,8 +800,15 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
    @@:
      cmp     [wmsg],WM_LBUTTONDOWN
      jne     .next_mess345
-
-
+   ;  cmp     [derive_flag],0
+   ;  jne     .no_edit_derives
+ ;    cmp     [ed_bpatch_derive_on],1
+ ;    jne     .no_edit_derives
+   ;  push    [lparam]
+   ;  pop     dword[ed_bpatch_derives_x_start]
+   ;  mov     word[ed_bpatch_derive_on],1
+   ;  jmp     .next_mess345
+  .no_edit_derives:
      cmp     [NextMed_flag],0   ; next mesh edition routines
      jne     @f
      mov     eax,[lparam]
@@ -862,8 +870,6 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
        cmp   [set_tri_area],0
        jne   .no_edit
     ; jmp   .no_edit
-
-
      .edit:
         mov     ebx,[lparam]
         emms
@@ -958,13 +964,31 @@ proc WindowProc uses ebx esi edi, hwnd,wmsg,wparam,lparam
      shl   ebx,16
      mov   bx,[esi+8]
      sub   bx,2
-     mov   [screen_width_var],MXRES
-     mov   [lbuffer_ptr],menu_screen
-     mov   [line_color],0x0000ff00
+     emms
+     push  edx
+     mov   edx,MXRES
+     movd  mm2,edx
+     mov   edx,menu_screen
+     movd  mm1,edx
+     mov   edx,0x0000ff00
+     movd  mm3,edx
+     pop   edx
+
+   ;  mov   [screen_width_var],MXRES
+   ;  mov   [lbuffer_ptr],menu_screen
+   ;  mov   [line_color],0x0000ff00
 
 
 
      pushad
+ ;    emms
+ ;    movd     mm1,[screen_ptr]
+ ;  ;  movd     mm0,[Zbuffer_ptr]
+ ;    movzx    esi,[xres_var]
+ ;    movd     mm2,esi
+ ;    mov      esi,0x0000ff00
+ ;    movd     mm3,esi
+
      call  write_frame
      popad
      mov   word[esi],1      ;mark button chosen
@@ -1054,8 +1078,13 @@ end if
 
 
    .next_mess345:
-     cmp   [wmsg],WM_MOUSEMOVE
-     jne   .next_msg
+     cmp     [wmsg],WM_MOUSEMOVE
+     jne     .next_msg
+     cmp     [derive_flag],0    ; edit bezier patch
+     jne     @f
+     push    [lparam]
+     pop     dword[ed_bpatch_derives_x_end]
+    @@:
 if 1
      cmp     [NextMed_flag],0   ; next mesh edition routines
      jne     .l_pipe
@@ -1259,6 +1288,7 @@ end if
   .next_msg:
      cmp   [wmsg],WM_LBUTTONUP
      jne   .rbutd
+     mov   [ed_bpatch_derive_on],0
      mov   [NextMotion],0   ; next mesh x y
      cmp   [lpipe_flag],1
      je    @f
@@ -1421,7 +1451,7 @@ end if
 
       cmp   [tolerancy_flag],0
       jne   @f
-      mov   eax,0.009
+      mov   eax,0.00009
       jmp   .rem_redu
     @@:
       cmp   [tolerancy_flag],1
@@ -1431,12 +1461,55 @@ end if
     @@:
       cmp   [tolerancy_flag],2
       jne   @f
-      mov   eax,0.00009
+      mov   eax,0.009
       jmp   .rem_redu
-
+         @@:
+      cmp   [tolerancy_flag],3
+      jne   @f
+      mov   eax,0.02
+      jmp   .rem_redu
+         @@:
+      cmp   [tolerancy_flag],4
+      jne   @f
+      mov   eax,0.03
+      jmp   .rem_redu
+    @@:
+      cmp   [tolerancy_flag],5
+      jne   @f
+      mov   eax,0.04
+      jmp   .rem_redu
+                  @@:
+      cmp   [tolerancy_flag],6
+      jne   @f
+      mov   eax,0.1
+      jmp   .rem_redu
    .rem_redu:
    pushad
       call   remove_redundant_vert
+if 0
+;        eax - approximation tolerancy of triangle vect
+;              (as dword float)
+;        ebx - vertices list ptr
+;        esi - triangles list ptr
+;        edi - vertex normal vectors ptr
+;        ecx - vertices count  - integer
+;        edx - triangles count - integer
+;        xmm0 -approximation toleranc of normal vector
+;               as dwoord float
+
+         mov   ebx,0.0009
+         movd  xmm0,ebx
+         mov   ebx,[points_r_ptr]
+         mov   esi,[triangles_ptr]
+         mov   edi,[points_normals_ptr]
+         movzx ecx,[points_count_var]
+         movzx edx,[triangles_count_var]
+         call  merge_triangles
+       ;  mov   [points_count_var],dx
+
+end if
+
+
       call   init_triangles_normals2
       call   init_point_normals
       call   calc_bumpmap_coords
@@ -1547,6 +1620,34 @@ end if
      @@:
        sub    ecx,1
     .bspl:
+
+
+       ; memory work
+       pushad
+       xor     eax,eax
+       call    free_mem_for_tp1
+       mov     ebx,[long_pipe_segs_c]
+       mov     ecx,8   ; triangles per one turn
+       imul    ebx,ecx
+      ; int3
+       mov     ecx,[long_pipe_one_seg_c]
+       imul    ebx,ecx
+       movzx   ecx,[lp_quality]
+       add     ecx,2
+       movzx   edx,[lpcurve_tp]
+       add     edx,1
+       imul    edx,edx
+       imul    ebx,ecx
+       imul    ebx,edx
+       mov     [triangles_count_var],65500
+       mov     [points_count_var],65500
+       xor     eax,eax
+       call    alloc_mem_for_tp1
+       popad
+
+
+
+       ; calc long pipe
        imul   ecx,[long_pipe_one_seg_c]
        mov    eax,4       ; rotary count per one turn
        mov    edx,15.15   ; radius
@@ -1865,31 +1966,90 @@ end if
     call  normalize_object1
     popad
 
-if 1
+
 ;     unpack list
     ;  bssurface_derv_unpacked
 
      mov   ebx,[derv_rect_ptr]   ;  ;derives_indexes
      mov   edi,bssurface_derv_unpacked
+     mov   edx,bssurface_derv_unpacked_c     ; copy
      mov   esi,[derv_nodes_ptr]   ;derives_vertices
      movzx ecx,[bez_patch_count]
      shl   ecx,4
-  @@:
+     push  ebp  ; ebp temporaly use
+     xor   ebp,ebp
+;     push   ebp
+;     mov    ebp,esp
+;     .added equ dword[ebp-4]
+;     push   dword,0
+  .loop_ed_bpatch:
      movzx   eax,word[ebx]
+     cmp     ebp,0
+     jne     @f
+     cmp     [derive_flag],0        ; bezier editing patch code
+     jne     @f
+     cmp     [ed_bpatch_derive_on],1
+     jne     @f
+     movzx   eax,[ed_bpatch_derive_no]
+     cmp     ax,bx
+     jne     @f
+     movd    xmm0,[ed_bpatch_derives_x_start]
+     movd    xmm1,[ed_bpatch_derives_x_end]
+     psubw   xmm1,xmm0
+     punpcklwd  xmm1,[the_zero]
+     cvtdq2ps   xmm1,xmm1
+  ;   movzx      eax,[ed_bpatch_derive_no]
+     imul       eax,[i12]
+     add        eax,[derv_nodes_ptr]
+     movlps     xmm0,[eax]
+     addps      xmm0,xmm1
+     movlps     [eax],xmm0
+     mov        ebp,1
+ @@:
+
+
+
+
+
      imul    eax,[i12]
      add     eax,esi
      movups  xmm0,[eax]
+     movlps  [edx],xmm0
      movlps  [edi],xmm0
      movhlps xmm0,xmm0
      movss   [edi+8],xmm0
+     movss   [edx+8],xmm0
      add     edi,12
+     add     edx,12
      add     ebx,2
      sub     ecx,1
-     jnz     @b
+     jnz     .loop_ed_bpatch
 
+
+     pop     ebp
+if 0
+     cmp     [derive_flag],0        ; bezier editing patch code
+     jne     @f
+     movd    xmm0,[ed_bpatch_derives_x_start]
+     movd    xmm1,[ed_bpatch_derives_x_end]
+     psubw   xmm1,xmm0
+     punpcklwd  xmm1,[the_zero]
+     cvtdq2ps   xmm1,xmm1
+
+
+     movzx      eax,[ed_bpatch_derive_no]
+     imul       eax,[i12]
+     add        eax,bssurface_derv_unpacked_c
+     movlps     xmm0,[eax]
+     addps      xmm0,xmm1
+     movlps     [eax],xmm0
+ @@:
+
+     jmp     .next_mess345
 end if
+;  add to copy edition coordinates
 
-
+;.....
 
 
 ;       esi - ptr  -> x11, y11, z11 .... x44, y44, z44 ; dword
@@ -1903,7 +2063,7 @@ end if
      mov    [points_count_var],0
      mov    [triangles_count_var],0
 
-     mov   esi,bssurface_derv_unpacked   ;bssurface_derives
+     mov   esi,bssurface_derv_unpacked_c   ;bssurface_derives
      mov   edi,[points_r_ptr]
      mov   ebx,[triangles_ptr]
      push  ebp
@@ -2108,7 +2268,7 @@ end if
     jne   @f
     mov   [displac_div],60000
   @@:
-   jmp    .end
+;   jmp    .end
   .next1:
 ;    cmp   [menu_button_number],31  ; load next mesh
 ;    jne   .next2
@@ -2629,6 +2789,15 @@ rotate_normals:
    movzx  ecx,[points_count_var]
    lea    ebx,[matrix]
    call   rotary
+
+   cmp    [normals_flag],1
+   jne    @f
+   mov    esi,[triangles_normals_ptr]           ; rotate normals
+   mov    edi,[triangles_normals_rotated_ptr]
+   movzx  ecx,[triangles_count_var]
+   lea    ebx,[matrix]
+   call   rotary
+ @@:
    pop ebp
 ret
 
@@ -2708,6 +2877,7 @@ rotate_points:
 
  @@:
 ret
+
 th_peel0:
   mov  eax,0
   call peel
@@ -2990,7 +3160,7 @@ local .transparent_voxels_count dd ?
     je    @f
     cmp   [draw_flag],10
     je    @f
-    cmp   [draw_flag],15
+    cmp   [draw_flag],13 ;5
     jge   @f
     mov   eax,5000*65536    ; make background in Zbuffer
     jmp   .m_back
@@ -3007,6 +3177,18 @@ local .transparent_voxels_count dd ?
    @@:
     call  fill_aligned
 
+
+
+    cmp   [draw_flag],15
+    ; real phong with slices cause
+    jne   @f
+    mov   edi,[slices_ptrs_buff_ptr]
+   ; i use temporaly this buff as stencil buff
+    movzx ecx,[xres_var]
+    movzx ebx,[yres_var]
+    imul  ecx,ebx
+    call  fill_aligned
+   @@:
   .rotate:
 
    fninit
@@ -3403,7 +3585,8 @@ end if
     invoke   VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
     or       eax,eax
     jnz      @f
-    int3
+   ; int3
+    invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
   @@:
     mov      [voxels_depth_ptr],eax
 
@@ -3476,6 +3659,8 @@ end if
      jmp    .no_stencil
 
  .no_peel:
+     cmp    [draw_flag],21
+     jge    .no_stencil
      cmp    [draw_flag],17    ; glass render
      jnge    .no_stencil
      mov    esi,[triangles_ptr]
@@ -3537,11 +3722,17 @@ end if
 ;    jmp      .next_stc
 ;  @@:
     cmp      [draw_flag],19
-    je       @f
-    mov      esi,[Zbuffer_ptr]
+    je       .slic
+    cmp      [draw_flag],15
+    jne      @f
+    mov      esi,[slices_ptrs_buff_ptr]
     call     stencil_tri
     jmp      .next_stc
   @@:
+    mov      esi,[Zbuffer_ptr]
+    call     stencil_tri
+    jmp      .next_stc
+  .slic:
     mov      edi,[Zbuffer_ptr]
     call     slices_tri
   .next_stc:
@@ -3560,7 +3751,7 @@ end if
 ;    je  .vert_from_vert_lst  ; coordinates no from triangles list
 ;                             ; but from vertices list
 ;  @@:
- ;  jmp  .skip_th   ;dbg
+ ; jmp  .skip_th   ;dbg
     cmp [draw_flag],20
     je  .skip_dr
     cmp [draw_flag],15
@@ -3652,30 +3843,22 @@ end if
   ;  mov    ecx,[trans_voxels_count]
 
 ;  .vert_from_vert_lst:
-if 0
-    mov      esi,[points_rotated_ptr]
-    movzx    ecx,[points_count_var]
-    movzx    edx,[xres_var]
-  @@:
-    movlps   xmm0,[esi]
-    cvtps2dq xmm0,xmm0
-    movd     eax,xmm0   ; x
-    psrldq   xmm0,4
-    movd     ebx,xmm0   ; y
-    imul     ebx,edx
-    add      ebx,eax
-    shl      ebx,4
-    add      ebx,[screen_ptr]
-    mov      dword[ebx],0x00ffffff
-    add      esi,12
-    sub      ecx,1
-    jnz      @b
-end if
+
   .skip_dr:
     cmp    [draw_flag],20
     jne    @f
     invoke  VirtualFree, [voxels_depth_ptr] , 0,  MEM_RELEASE
   @@:
+    cmp    [normals_flag],1
+    jne    @f
+    call   draw_triangles_normals
+  @@:
+    cmp    [normals_flag],2
+    jne    @f
+    call   draw_vertices_normals
+  @@:
+
+
     cmp    [bezier_flag],0
     je     .no_derives
     cmp    [derive_flag],1
@@ -3821,8 +4004,8 @@ end if
     .xsegmin equ [cur_seg_max_rot+12]
     .ysegmin equ [cur_seg_max_rot+16]
 
-    movzx     eax,[xres_var]
-    mov       [screen_width_var],eax ;,XRES
+;    movzx     eax,[xres_var]
+;    mov       [screen_width_var],eax ;,XRES
 
 
 
@@ -3839,8 +4022,20 @@ end if
     shl      ebx,16
     mov      bx,.ysegmax
 
-    push     [screen_ptr]
-    pop      [lbuffer_ptr]
+  ;  push     [screen_ptr]
+  ;  pop      [lbuffer_ptr]
+
+
+     movd     mm1,[screen_ptr]
+  ;  movd     mm0,[Zbuffer_ptr]
+     movzx    esi,[xres_var]
+     movd     mm2,esi
+     mov      esi,0x0000ff00
+     movd     mm3,esi
+
+
+
+
     call     write_frame
 
 
@@ -3915,7 +4110,8 @@ end if ; abandon text above
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+   ;  int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
    @@:
      mov     [points_r_ptr],eax
 if 0
@@ -3925,7 +4121,8 @@ if 0
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+   ;  int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
    @@:
      mov     [shadow_vertices_ptr],eax
 
@@ -3937,7 +4134,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     ;int3
+      invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
    @@:
      mov     [triangles_ptr],eax
 
@@ -3958,7 +4156,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  ;   int3
    @@:
      mov     [shadow_vertices_ptr],eax
 
@@ -3969,7 +4168,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  ;   int3
    @@:
      mov     [edges_ptr],eax
 
@@ -3980,9 +4180,23 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   ;  int3
    @@:
      mov     [triangles_normals_ptr],eax
+
+
+     movzx   eax,[triangles_count_var]
+     imul    eax,[i12]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   ;  int3
+   @@:
+     mov     [triangles_normals_rotated_ptr],eax
+
+
 
 
 
@@ -3991,7 +4205,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  ;   int3
    @@:
      mov     [points_normals_ptr],eax
 
@@ -4000,7 +4215,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   ;  int3
    @@:
      mov     [points_normals_rotated_ptr],eax
 
@@ -4010,7 +4226,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   ;  int3
    @@:
      mov     [points_rotated_ptr],eax
 
@@ -4020,7 +4237,8 @@ end if
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or  eax,eax
      jnz @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  ;   int3
    @@:
      mov     [tex_points_ptr],eax
 ret
@@ -4084,6 +4302,15 @@ end if
    jnz     @f
 ;   int3
  @@:
+
+   mov     ebx,[triangles_normals_rotated_ptr]
+   invoke  VirtualFree, ebx , 0,  MEM_RELEASE
+   or      eax,eax
+   jnz     @f
+;   int3
+ @@:
+
+
 
    mov     ebx,[points_normals_ptr]
    invoke  VirtualFree, ebx , 0,  MEM_RELEASE
@@ -4487,9 +4714,17 @@ draw_menu:
     xor    eax,eax
     call   fill_aligned
 
-    mov    [screen_width_var],MXRES
-    mov    [lbuffer_ptr],menu_screen
-    mov    [line_color],0x0000ff00
+;    mov    [screen_width_var],MXRES
+;    mov    [lbuffer_ptr],menu_screen
+;    mov    [line_color],0x0000ff00
+ ;   emms
+ ;   mov    esi,MXRES
+ ;   movd   mm2,esi
+ ;   mov    esi,menu_screen
+ ;   movd   mm1,esi
+ ;   mov    esi,0x0000ff00
+ ;   movd   mm3,esi
+
     mov    esi,menu_data
   .lab:
     push  esi
@@ -4501,6 +4736,17 @@ draw_menu:
     shl   ebx,16
     mov   bx,[esi+8]
     push  esi
+
+    emms
+    mov    esi,MXRES
+    movd   mm2,esi
+    mov    esi,menu_screen
+    movd   mm1,esi
+    mov    esi,0x0000ff00
+    movd   mm3,esi
+
+
+
     call  write_frame
     pop   esi
 
@@ -4579,21 +4825,22 @@ include 'grd_cat.inc'
 include 'tex_cat.inc'
 include 'flat_cat.inc'
 if Ext >= AVX
-  include 'flat_cat_floatZavx.inc'
+  include 'flat_cat_floatzavx.inc'
 else
-  include 'flat_cat_floatZ.inc'
+  include 'flat_cat_floatz.inc'
 end if
-include '3DMATH.INC'
+include '3dmath.inc'
 include 'procs_a.inc'
 include 'procs_b.inc'
 include 'bump_cat.inc'
 include 'bump_tex.inc'
 include 'two_tex.inc'
 include 'grd_tex.inc'
-include '3R_PHG.INC'
+include '3r_phg_col.inc'
+include '3r_phg_col_stencil.inc'
 include '3bi_fil.inc'
 ;include '3bi_filavx.inc'
-include 'grd_line_f.inc'
+include 'grd_line.inc'
 include 'tex_line.inc'
 include 'line.inc'
 include  'shd3.inc'
@@ -4615,11 +4862,13 @@ include '3glass.inc'
 include '3glass_tex.inc'
 include 'long_pipe.inc'
 include '3glass_tex_slices.inc'
-include '3slices_counter.INC'
-include '3stencil_slices.INC'
-include '3stencil_slices_var.INC'
-include '3glass_tex_slices_var.INC'
-;include 'grd_line_inter_trans.inc'
+include '3slices_counter.inc'
+include '3stencil_slices.inc'
+include '3stencil_slices_var.inc'
+include '3glass_tex_slices_var.inc'
+;include 'line_grd_trans.inc'
+;include 'ray_shadow.inc'
+include 'normals.inc'
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
@@ -4639,6 +4888,7 @@ section '.data' data readable writeable
   fakebitmap   dd  0,0,0,0
     .end TCHAR 0
     _error     TCHAR     'Startup failed.',0
+    _error_mem TCHAR     'Memory fail.',0
     _tsc_title TCHAR     'Clocks number',0
     sh_model   TCHAR     'Shadow + spot light                 '
         .fl    TCHAR     'Flat Shading                        '
@@ -4885,7 +5135,7 @@ long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
     .light_c_min:                   ;   +32
                  dd   30.0, 41.0, 30.0, 0.0
     .light_c_max:                   ;   +48
-                 dd   255.0, 255.0, 5.0, 0.0
+                 dd   255.0, 255.0, 5.0, 1.0
 
 
 ;      dd   -0.5,-0.5,-1.0
@@ -4973,6 +5223,8 @@ align 16
 word_max_f: times 4 dd 65535.0
 test_ph:
   dd 110, 390,110,390
+mask_65535f:
+      times 4 dd 65535.0
 mask_line:
            dq 0xffffffff00ffffff
            dq 0xffffffffffffffff
@@ -4990,7 +5242,7 @@ zero_lowest:
 draw_thread_mask:
            dw 0xffff, 0x0000, 0xffff, 0x0000
            dw 0xffff, 0x0000, 0xffff, 0x0000
-
+epsilon:   times 4 dd 0.0000001
 abs_mask:
             dd 0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff
 abs_z_coof: dd -1, -1,  0x7fffffff, -1
@@ -5010,9 +5262,9 @@ tex_fact:   dd 4,2048,4,2048
 tex_bi_add: dd 0,0,TEX_X*4,TEX_X*4
 tex_bi_shufb db 0,1,8,9,2,3,10,11,4,5,12,13,6,7,14,15
 word_max:    dd  65535,65535,65535,65535,65535,65535,65535,65535
-
+big_number:   times 4 dd 999999.0
 the_one:
-           dd 1.0, 1.0
+           dd 1.0, 1.0, 1.0 ,1.0
 
 filter     TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
                    'asc objects (*.asc)',0,'*.asc',0,\
@@ -5047,33 +5299,33 @@ dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
     hrt_points_count = ($-hrt_points)/6
 dd -1
     hrt_triangles:
+;crux
+;dw 22,21,23, 24,23,21, 25,24,14, 14,24,18, 18,24,20, 19,18,20, 16,15,18
+;dw 17,16,18
+; crux next layer
+; dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,44,46, 45,44,46, 41,42,44
+; dw 42,43,44
+; border crux
+;dw 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
+;dw 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
+;dw 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
+;dw 14,40,51
+
+;cordis
 dw 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
 dw 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
-;crux
-dw 22,21,23, 24,23,21, 25,24,14, 14,24,18, 18,24,20, 19,18,20, 16,15,18
-dw 17,16,18
 ;cordis next layer
 dw 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
 dw 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
-; crux next layer
-;dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,42,44
-;dw 42,43,44, 46,50,44, 44,45,46
- dw 47,48,49, 49,50,47, 50,51,40, 50,40,44, 50,44,46, 45,44,46, 41,42,44
- dw 42,43,44
 ;border cordis
 dw 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
 dw 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
 dw 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
-;border crux
-dw 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
-dw 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
-dw 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
-dw 14,40,51
 ;crown
-dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
-dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
+;dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
+;dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 ;thorns
-dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
+;dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
         hrt_triangles_count = (($-hrt_triangles)/6)
 dd -1
 
@@ -5214,7 +5466,7 @@ menu_data:
                dw 140
                db 'dr. model ',0
                db 21
-     draw_flag db 20
+     draw_flag db 16   ; 14 - only nodes (vertices) dbg
                dd -1
                dw 7
                dw VK_SPACE
@@ -5235,7 +5487,7 @@ menu_data:
 
                dw 0
                dw 2                ; x1
-               dw 162               ; y1
+               dw 162              ; y1
                dw 85               ; x2
                dw 180
                db 'texture   ',0
@@ -5248,7 +5500,7 @@ menu_data:
 
                dw 0
                dw 2                ; x1
-               dw 182               ; y1
+               dw 182              ; y1
                dw 85               ; x2
                dw 200
                db 'save obj. ',0
@@ -5261,7 +5513,7 @@ menu_data:
 
                dw 0
                dw 2                ; x1
-               dw 202               ; y1
+               dw 202              ; y1
                dw 85               ; x2
                dw 220
                db 'run / stop',0
@@ -5274,7 +5526,7 @@ menu_data:
 
                dw 0
                dw 2                ; x1
-               dw 222               ; y1
+               dw 222              ; y1
                dw 85               ; x2
                dw 240
                db 'cur.segm. ',0
@@ -5299,11 +5551,11 @@ menu_data:
 ;               dw 0
 
                dw 0
-               dw 130                ; x1
+               dw 130             ; x1
                dw 2               ; y1
-               dw 212               ; x2
+               dw 212             ; x2
                dw 20
-               db 'do displ. ',0      ; displacement
+               db 'do displ. ',0  ; displacement
                db 2
                db 0
                dd -1
@@ -5312,16 +5564,16 @@ menu_data:
                dw 0
 
                dw 0
-               dw 130                ; x1
+               dw 130              ; x1
                dw 22               ; y1
-               dw 212               ; x2
+               dw 212              ; x2
                dw 40
                db 'do triang.',0
                db 2
                db 0
                dd -1
                dw 14
-               dw 0x54          ; T
+               dw 0x54             ; T
                dw 0
 
                dw 0
@@ -5361,7 +5613,7 @@ end if
                db 'edit mesh.',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
     edit_flag  db 0                ; flag
-               dd edit_f          ; offset to flags description
+               dd edit_f           ; offset to flags description
                dw 17               ; button number
                dw 0x56             ; key 1    'V'
                dw 0                ; key 2 if '0' - none
@@ -5381,9 +5633,9 @@ end if
                dw 0
 
                dw 0           ; set displacement transparent color
-               dw 130                ; x1
-               dw 122                ; y1
-               dw 212                ; x2
+               dw 130         ; x1
+               dw 122         ; y1
+               dw 212         ; x2
                dw 140
                db 'set t. col',0
                db 2
@@ -5426,7 +5678,7 @@ end if
                dw 212              ; x2
                dw 200              ; y2
                db 'set ap tol',0   ; label
-               db 3              ; max flag  + 1 , if = 255, no flag
+               db 7              ; max flag  + 1 , if = 255, no flag
 tolerancy_flag db 1                ; flag
                dd approx_toler_f   ; offset to flags description
                dw 22               ; button number
@@ -5438,7 +5690,7 @@ tolerancy_flag db 1                ; flag
                dw 202              ; y1
                dw 212              ; x2
                dw 220              ; y2
-               db 'b. derives',0   ; label
+               db 'b.der.edit',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
 derive_flag    db 1                ; flag
                dd on_of_f          ; offset to flags description
@@ -5478,39 +5730,39 @@ td_wp_flag     db 0                ; triangulation & displacement flag
 speed_flag     db 0                ; flag
                dd speed_f          ; offset to flags description
                dw 25               ; button number
-               dw 0x53               ;   'S'
+               dw 0x53             ;   'S'
                dw 0
 
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
-               dw 22                ; y1
+               dw 22               ; y1
                dw 340              ; x2
                dw 40               ; y2
                db 'rm unu ver',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
                db 0                ; flag
-               dd -1             ; offset to flags description
+               dd -1               ; offset to flags description
                dw 26               ; button number
                dw 0x48             ;   ''
                dw 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
-               dw 42                ; y1
+               dw 42               ; y1
                dw 340              ; x2
                dw 60               ; y2
                db 'Long pipe ',0   ; label
                db 3                ; max flag  + 1 , if = 255, no flag
   lpipe_flag   db 0                ; flag
-               dd lpipe_f     ; offset to flags description
+               dd lpipe_f          ; offset to flags description
                dw 27               ; button number
                dw 0x50             ;   'P'
                dw 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
-               dw 62                ; y1
+               dw 62               ; y1
                dw 340              ; x2
                dw 80               ; y2
                db 'Lp segs cn',0   ; label
@@ -5525,9 +5777,9 @@ speed_flag     db 0                ; flag
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
-               dw 82                ; y1
+               dw 82               ; y1
                dw 340              ; x2
-               dw 100               ; y2
+               dw 100              ; y2
                db 'Lp Bez/Bsp',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
   lpcurve_tp   db 0                ; flag
@@ -5538,13 +5790,13 @@ speed_flag     db 0                ; flag
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
-               dw 102                ; y1
+               dw 102              ; y1
                dw 340              ; x2
-               dw 120               ; y2
+               dw 120              ; y2
                db 'Lp quality',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lp_quality   db 0                ; flag
-               dd lp_qual        ; offset to flags description
+               dd lp_qual          ; offset to flags description
                dw 30               ; button number
                dw 0x49             ;   ''
                dw 0
@@ -5559,7 +5811,7 @@ speed_flag     db 0                ; flag
  NextMed_flag  db 1                ; flag
                dd on_of_f          ; offset to flags description
                dw 31               ; button number
-               dw 0x16               ;   ''
+               dw 0x16             ;   ''
                dw 72
 
                dw 0                ; mark if button chosen
@@ -5568,16 +5820,33 @@ speed_flag     db 0                ; flag
                dw 340              ; x2
                dw 160              ; y2
                db 'Rm red ver',0   ; label   ; next mesh edit
-               db 255               ; max flag  + 1 , if = 255, no flag
+               db 255              ; max flag  + 1 , if = 255, no flag
                db 0                ; flag
                dd -1               ; offset to flags description
                dw 32               ; button number
-               dw 0x49                ;   ''
+               dw 0x49             ;   ''
+               dw 0
+
+               dw 0                ; mark if button chosen
+               dw 258              ; x1
+               dw 162              ; y1
+               dw 340              ; x2
+               dw 180              ; y2
+               db 'Draw norm.',0   ; label
+               db 3                ; max flag  + 1 , if = 255, no flag
+  normals_flag db 0                ; flag
+               dd normals_f        ; offset to flags description
+               dw 33               ; button number
+               dw 0x49
                dw 0
 
 
-               dw -1  ; <- end flag
 
+               dw -1  ; <- end flag
+normals_f:
+     db 'off ',0
+     db 'tri.',0
+     db 'vert',0
 lp_cv_type_f:
      db 'Bezr',0
      db 'Bspl',0
@@ -5613,6 +5882,10 @@ d_factor_f:
      db '2   ',0
      db '3   ',0
      db '4   ',0
+     db '5   ',0
+     db '6   ',0
+     db '7   ',0
+
 displac_f:
      db 'whit',0
      db 'blck',0
@@ -5660,6 +5933,8 @@ run_st_f:
     edit_face_no    dq 0
     edit_edge_no    dd 0
     edit_tri_area   db 0
+    edit_bezier_x   dw 0
+    edit_bezier_y   dw 0
     displ_transparent_col dd 0x00ffffff
 ;    edit_spline_vert_no   dw 0xffff ;edit Bspline/Bezier curve vars
 ;    edit_spline_x:         dd 0.0
@@ -5674,6 +5949,16 @@ align 16
     min_work_y      dw 6
     max_work_x      dw 2000
     max_work_y      dw 2000
+    ed_bpatch_derives_x_start: dw 0   ; bezier patch edition
+    ed_bpatch_derives_y_start  dw 0
+    ed_bpatch_derives_x_end:   dw 0
+    ed_bpatch_derives_y_end    dw 0
+    ed_bpatch_derive_no        dw 2  ; number
+    ed_bpatch_derive_on        dw 0  ; 0 - off, 1 - on
+
+
+    markshd dd ?
+
 ;    mv:
 ;    file '512x512.raw'
     msg     MSG
@@ -5721,19 +6006,22 @@ align 16
     edit_start_y    dw ?
     edit_end_x      dw ?
     edit_end_y      dw ?
+    edit_derives_x_start dw ?
+    edit_derives_y_stsrt dw ?
 
     screen_ptr      dd ?
     screenDIB_ptr   dd ?
     Zbuffer_ptr     dd ?
-    line_buffer_var dd ?
+ ;   line_buffer_var dd ?
     heap_start_ptr  dd ?
-    lbuffer_ptr     dd ?
+  ;  lbuffer_ptr     dd ?
     points_r_ptr    dd ?
     triangles_ptr   dd ?
     edges_ptr       dd ?
     shd_buffer_ptr  dd ?
     edit_buf_ptr    dd ?
     triangles_normals_ptr      dd ?
+    triangles_normals_rotated_ptr dd ?
     points_normals_ptr         dd ?
     points_normals_rotated_ptr dd ?
     points_rotated_ptr         dd ?
@@ -5746,9 +6034,11 @@ align 16
     long_pipe_vert_ptr         dd ?
     slices_counter_ptr         dd ?
     slices_ptrs_buff_ptr       dd ?
+    slices_ptr                 dd ?
     voxels_depth_ptr           dd ?
     derv_nodes_rot             rb 9148
     bssurface_derv_unpacked    rb 9148
+    bssurface_derv_unpacked_c  rb 9148
     bez_patch_count            dw ?
     bez_nodes_count            dw ?
     bmiheader                  BITMAPINFOHEADER
@@ -5831,19 +6121,6 @@ align 16
 
     hrt_points_r:
        rb 65536
- ;  texmap:
- ;  mv:
- ;     rb 65538
-
-
-    col1:
-                   dd ?
-    col2           dd ?
-    col3           dd ?
-;    zz1:
-;                   dw ?
-;    zz2            dw ?
-;    zz3            dw ? ;-> don't change order
 
     vectors rb 24
     angles  rb 24
@@ -5853,12 +6130,11 @@ include  'b_rot_var_uninit.inc'
 
 
 section '.idata' import data readable writeable
-    library kernel32,'KERNEL32',\user32,'USER32',\gdi32,'GDI32',\winmm,'WINMM',\
-    comdlg32,'COMDLG32'    ;   timing,'timing.dll'
+
+    library kernel32,'KERNEL32',user32,'USER32',gdi32,'GDI32',winmm,'WINMM', comdlg32,'COMDLG32'    ;   timing,'timing.dll'
     include '\include\api\kernel32.inc'
     include '\include\api\user32.inc'
     include '\include\api\gdi32.inc'
     include '\include\api\comdlg32.inc'
- ;   include 'timing.inc'
-;    import winmm,timeGetTime,'timeGetTime'
+
 
