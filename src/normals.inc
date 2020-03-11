@@ -16,7 +16,7 @@ draw_triangles_normals:
     pshufd  xmm4,xmm4,01000100b
     psubd   xmm4,[i4x4]
     movaps  .up_res,xmm4
-    movzx   ecx,[triangles_count_var]
+    mov     ecx,[triangles_count_var]
     mov     ebx,[triangles_ptr]
     mov     edi,[triangles_normals_rotated_ptr]
     emms
@@ -24,15 +24,15 @@ draw_triangles_normals:
     push    ecx
     push    edi
     push    ebx
-    movzx   edx,word[ebx]
+    mov     edx,dword[ebx]
     imul    edx,[i12]
     add     edx,[points_rotated_ptr]
     movups  xmm0,[edx]
-    movzx   edx,word[ebx+2]
+    mov     edx,dword[ebx+4]
     imul    edx,[i12]
     add     edx,[points_rotated_ptr]
     movups  xmm1,[edx]
-    movzx   edx,word[ebx+4]
+    mov     edx,dword[ebx+8]
     imul    edx,[i12]
     add     edx,[points_rotated_ptr]
     movups  xmm2,[edx]
@@ -83,7 +83,7 @@ draw_triangles_normals:
  ;   pop     esi
     pop     ecx
     add     edi,12
-    add     ebx,6
+    add     ebx,12
  ;   add     esi,12
     sub     ecx,1
     jnz     .next
@@ -99,7 +99,7 @@ draw_vertices_normals:
     .up_res equ [ebp-16]
     .norm_height equ [ebp-32]
 
-    movzx   ecx,[points_count_var]
+    mov     ecx,[points_count_var]
     mov     edi,[points_normals_rotated_ptr]
     mov     esi,[points_rotated_ptr]
     mov     eax,30.0   ; lenght of normal vect

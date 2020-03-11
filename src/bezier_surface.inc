@@ -1,13 +1,14 @@
 ; Calculating Bezier surfaces;
 ; Implemented in Flat assembler by Maciej Guba,
 ; http://macgub.vxm.pl
+; If site not works try search the web for keyword 'macgub'.
 ; Requires SSE3
 ; I use this equation:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
 ;        +3*(1-s)^2*s*(x21*a+x22*b+x23*c+x24*d)+
 ;        +3*(1-s)*s^2*(x31*a+x32*b+x33*c+x34*d)+
 ;        +s^3*(x41*a+x42*b+x43*c+x44*d)
-;
+; y(s,t) and z(s,t) similar...
 ;  a = (1-t)^3
 ;  b = 3*(1-t)^2*t
 ;  c = 3*(1-t)*t^2
@@ -345,24 +346,24 @@ calc_bezier_surface:
  .oop1:
    mov    ecx,.cs
   @@:
-   mov    ax,bx
-   mov    [esi],ax
-   add    ax,1
-   mov    [esi+10],ax
-   mov    [esi+4],ax
+   mov    eax,ebx
+   mov    [esi],eax
+   add    eax,1
+   mov    [esi+20],eax
+   mov    [esi+8],eax
    add    eax,.cs
-   mov    [esi+2],ax
-   mov    [esi+6],ax
-   add    ax,1
-   mov    [esi+8],ax
-   add    esi,12
-   add    bx,1
+   mov    [esi+4],eax
+   mov    [esi+12],eax
+   add    eax,1
+   mov    [esi+16],eax
+   add    esi,24
+   add    ebx,1
    add    .tri_count,2
    sub    ecx,1
    jnz    @b
-   add    bx,1
+   add    ebx,1
 
-   sub    dx,1
+   sub    edx,1
    jnz    .oop1
 
 
@@ -371,8 +372,9 @@ calc_bezier_surface:
 ;   pop      edi
 
    mov       ebx,.tri_count
-   imul      ebx,[i6]
+   imul      ebx,[i12]
    pop       ecx
+;   add       ecx,ecx
    add       ebx,ecx
   ; ebx - end of computed triangles list ptr
   ; edi - end of calculated vertices ptr

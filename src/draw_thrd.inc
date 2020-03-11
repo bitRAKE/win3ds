@@ -9,21 +9,21 @@ draw_th1:
   mov eax,1
   call draw_thread
   invoke SendMessage,hwnd,WM_FINISH,0,0
-  invoke ExitThread,1
+  invoke ExitThread,0  ;1
 ret
 
 draw_th2:
   mov  eax,2
   call draw_thread
   invoke SendMessage,hwnd,WM_FINISH,0,0
-  invoke ExitThread,2
+  invoke ExitThread,0  ;2
 ret
 
 draw_th3:
   mov  eax,3
   call draw_thread
   invoke SendMessage,hwnd,WM_FINISH,0,0
-  invoke ExitThread,3
+  invoke ExitThread,0  ;3
 ret
 
 
@@ -142,13 +142,13 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
 
 
     mov   esi,[triangles_ptr]            ; draw triangles
-    movzx ecx,[triangles_count_var]
+    mov   ecx,[triangles_count_var]
   .draw_triangle:
     push  ecx
     fninit
-    movzx edx,word[esi]
-    movzx eax,word[esi+2]
-    movzx ebx,word[esi+4]
+    mov   edx,dword[esi]
+    mov   eax,dword[esi+4]
+    mov   ebx,dword[esi+8]
     shl   edx,2
     shl   eax,2
     shl   ebx,2
@@ -281,12 +281,11 @@ end if
     je    .r_ph_bi_tex
     cmp   [draw_flag],17
     je    .glass
- ;   cmp   [draw_flag],21
- ;   je    .r_phg_ray_shd
     cmp   [draw_flag],18
     jge    .glass_tex
 ;    cmp   [draw_flag],19
 ;    je    .glass_tex
+
 
 
 
@@ -795,86 +794,7 @@ end if
 
 
 
-  .draw_dots:
-        mov     edi,[screen_ptr]
-        mov     eax,[.xy1]
 
-;        mov     edx,[yres_var]
-        cmp     ax,[yres_var]  ; SIZE_X
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        movzx   ebx,ax
-        ror     eax,16
-
-   ;     mov     edx,[xres_var]
-        cmp     ax,[xres_var] ;dx ;SIZE_X
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        movzx   ebx,ax
-        movzx   edx,[xres_var] ;SIZE_X
-        ror     eax,16
-        cwde
-        mul     edx
-        add     eax,ebx
-        shl     eax,2
-        add     eax,edi
-        mov     dword[eax],-1
-;------------------
-        mov     eax,[.xy2]
- ;       mov     edx,[yres_var]
-        cmp     ax,[yres_var] ;dx ;SIZE_Y
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        ror     eax,16
-;        mov     edx,[xres_var]
-        cmp     ax,[xres_var] ;dx ;SIZE_X
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        movzx   ebx,ax
-        movzx   edx,[xres_var];SIZE_X
-        ror     eax,16
-
-        cwde
-        mul     edx
-        add     eax,ebx
-        shl     eax,2
-        add     eax,edi
-        mov     dword[eax],-1
-
-        mov     eax,[.xy3]
-      ;  mov     edx,[yres_var]
-        cmp     ax,[yres_var] ;dx ;SIZE_Y
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        ror     eax,16
-
-    ;    mov     edx,[xres_var]
-        cmp     ax,[xres_var] ;dx ;SIZE_X
-        jge     .end_draw
-        or      ax,ax
-        jle     .end_draw
-
-        movzx   ebx,ax
-     ;   mov     edx,SIZE_X
-        ror     eax,16
-        cwde
-        mul     edx
-        add     eax,ebx
-        shl     eax,2
-        add     eax,edi
-        mov     dword[eax],-1
-
-        jmp   .end_draw
 if 0
   .ggrd_line:;****Gouraud line****
 
@@ -1474,11 +1394,15 @@ end if
 
 
 
+
+
+
+
    .end_draw:
 
     popad
     pop   esi
-    add   esi,6
+    add   esi,12
     pop    ecx
     sub    ecx,1
     jnz    .draw_triangle
@@ -1486,13 +1410,9 @@ end if
 
  .draw_edges:
 
-   ; jmp   .flat_line
+
     cmp   [draw_flag],9
     je    .grd_line
-   ; cmp   [draw_flag],10
-   ; je    .flat_draw_float
-   ; cmp   [draw_flag],14
-   ; je    .draw_dots
     cmp   [draw_flag],11
     je    .env_line
     cmp   [draw_flag],12
@@ -1509,8 +1429,8 @@ end if
   .dr_edge:
     push  ecx
     push  esi
-    movzx ebx,word[esi]
-    movzx eax,word[esi+2]
+    mov   ebx,dword[esi]
+    mov   eax,dword[esi+4]
     imul  ebx,[i12]
     imul  eax,[i12]
     mov   ecx,eax
@@ -1539,7 +1459,7 @@ end if
     cmp      eax,0xff
     jne     .end_dr_ed
 
-if 1
+if 0
 
         add    ecx,[points_normals_rotated_ptr]
         add    edx,[points_normals_rotated_ptr]
@@ -1580,8 +1500,10 @@ if 1
     ;    orps       xmm0,xmm6
         orps       xmm1,xmm6
 end if
-     movzx    ebx,[xres_var]
-     mov      [screen_width_var],ebx ;,XRES
+;     movzx    ebx,[xres_var]
+;     mov      [screen_width_var],ebx ;,XRES
+     mov      ebx,0x0000ff00
+     movd     mm3,ebx    ; color
      movd     eax,xmm7
      movzx    ebx,ax
      shr      eax,16
@@ -1595,11 +1517,12 @@ end if
      movd     mm0,[Zbuffer_ptr]
      movzx    esi,[xres_var]
      movd     mm2,esi
+
      call     lineaa          ; line grd trans
    .end_dr_ed:
      pop  esi
      pop  ecx
-     add  esi,4
+     add  esi,8
      sub  ecx,1
      jnz  .dr_edge
 
@@ -1614,8 +1537,8 @@ end if
         push  ecx
         push  esi
         push  ebp
-        movzx ebx,word[esi]
-        movzx eax,word[esi+2]
+        mov   ebx,dword[esi]
+        mov   eax,dword[esi+4]
         imul  ebx,[i12]
         imul  eax,[i12]
         add   ebx,[points_normals_rotated_ptr]
@@ -1631,8 +1554,8 @@ end if
         cvtps2dq xmm0,xmm0
         packssdw xmm0,xmm0
         movd     [esp],xmm0  ; tex env coords
-        movzx    eax,word[esi]
-        movzx    ebx,word[esi+2]
+        mov      eax,dword[esi]
+        mov      ebx,dword[esi+4]
         imul     eax,[i12]
         imul     ebx,[i12]
         add      eax,[points_rotated_ptr]
@@ -1668,7 +1591,7 @@ end if
         pop     ebp
         pop     esi
         pop     ecx
-        add     esi,4
+        add     esi,8
         sub     ecx,1
         jnz     .edge_env_loop
 
@@ -1682,14 +1605,14 @@ end if
         push   ecx
         push   esi
         push   ebp
-        movzx  eax,word[esi]
-        movzx  ebx,word[esi+2]
+        mov    eax,dword[esi]
+        mov    ebx,dword[esi+4]
         shl    eax,2
         shl    ebx,2
         add    eax,[tex_points_ptr]
         add    ebx,[tex_points_ptr]
         push   dword[eax]
-        movzx  eax,word[esi]
+        mov    eax,dword[esi]
         imul   eax,[i12]
         add    eax,[points_rotated_ptr]
         movups xmm0,[eax]
@@ -1701,7 +1624,7 @@ end if
         push   cx
         push   eax
         push   dword[ebx]
-        movzx  ebx,word[esi+2]
+        mov    ebx,dword[esi+4]
         imul   ebx,[i12]
         add    ebx,[points_rotated_ptr]
         movups xmm0,[ebx]
@@ -1720,7 +1643,7 @@ end if
         pop     ebp
         pop     esi
         pop     ecx
-        add     esi,4
+        add     esi,8
         sub     ecx,1
         jnz     .tex_loop
         jmp    .the_end
@@ -1732,8 +1655,8 @@ end if
   .dr_grd:
     push  ecx
     push  esi
-    movzx ebx,word[esi]
-    movzx eax,word[esi+2]
+    mov   ebx,dword[esi]
+    mov   eax,dword[esi+4]
     imul  ebx,[i12]
     imul  eax,[i12]
     mov   ecx,eax
@@ -1816,7 +1739,7 @@ end if
    .end_dr_grd:
      pop  esi
      pop  ecx
-     add  esi,4
+     add  esi,8
      sub  ecx,1
      jnz  .dr_grd
 
@@ -1824,7 +1747,7 @@ end if
 
     .draw_vertices:
         mov      esi,[points_rotated_ptr]
-        movzx    ecx,[points_count_var]
+        mov      ecx,[points_count_var]
         movzx    edx,[xres_var]
 
         pxor      xmm3,xmm3

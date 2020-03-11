@@ -61,7 +61,7 @@ Bdraw_all:
      call   lineaa
      popad
 
-     mov   esi,Biderives	; draw derives -> lines
+     mov   esi,Biderives        ; draw derives -> lines
      mov   ecx,BSEGMENTS*2
   @@:
      pushad
@@ -77,8 +77,8 @@ Bdraw_all:
 
 
      mov  esi,Biderives
-     xor  ecx,ecx		    ; draw red sqares
-   @@:				    ; derives start and end
+     xor  ecx,ecx                   ; draw red sqares
+   @@:                              ; derives start and end
      mov  eax,dword[esi]
      pushad
      mov   esi,0x00ff0000
@@ -94,7 +94,7 @@ Bdraw_all:
 
 
 
-     xor   edx,edx		    ; draw segments of bezier curves
+     xor   edx,edx                  ; draw segments of bezier curves
      mov   esi,Biderives
      mov   .ptr,Bpoints
   .next_seg:
@@ -120,7 +120,7 @@ Bdraw_all:
    @@:
 
      popad
-   ;000000000000  add	 .ptr,BSTEPS * 12
+   ;000000000000  add    .ptr,BSTEPS * 12
      pop    edx
      add    edx,1
      cmp    edx,BSEGMENTS
@@ -134,51 +134,51 @@ Bputpixel:
 ;     cl  - markup
 ;     esi - color 0x00rrggbb
   emms
-  mov	  ebx,(BYRES-5) shl 16 +BXRES-5
-  movd	  mm0,ebx
-  mov	  ebx,5 shl 16 +5
-  movd	  mm1,ebx
-  movd	  mm2,eax
+  mov     ebx,(BYRES-5) shl 16 +BXRES-5
+  movd    mm0,ebx
+  mov     ebx,5 shl 16 +5
+  movd    mm1,ebx
+  movd    mm2,eax
   pmaxsw  mm2,mm1
   pminsw  mm2,mm0
 
-  movd	 eax,mm2
-  mov	 edx,BXRES
+  movd   eax,mm2
+  mov    edx,BXRES
   movzx  ebx,ax
-  shr	 eax,16
-  mul	 edx
-  add	 eax,ebx
-  shl	 eax,2
-  add	 eax,Bbuffer
+  shr    eax,16
+  mul    edx
+  add    eax,ebx
+  shl    eax,2
+  add    eax,Bbuffer
 
-  mov	  edi,eax	       ; draw line handle
-  and	  esi,0x00ffffff
-  mov	  al,cl 	       ; cl -> crucial point number
-  shl	  eax,24
-  or	  eax,esi
-;  cmp	   cl,253
-;  jae	   .axis
-;  or	   eax,0x00ff0000
-;  jmp	   .draw
+  mov     edi,eax              ; draw line handle
+  and     esi,0x00ffffff
+  mov     al,cl                ; cl -> crucial point number
+  shl     eax,24
+  or      eax,esi
+;  cmp     cl,253
+;  jae     .axis
+;  or      eax,0x00ff0000
+;  jmp     .draw
 ; .axis:
-;  or	   eax,0x0000ffff
+;  or      eax,0x0000ffff
 ; .draw:
-  sub	  edi,2*BXRES*4+20
-  mov	  ecx,5
+  sub     edi,2*BXRES*4+20
+  mov     ecx,5
   cld
-  rep	  stosd
-  add	  edi,BXRES*4-20
-  mov	  ecx,5
-  rep	  stosd
-  add	  edi,BXRES*4-20
-  mov	  ecx,5
-  rep	  stosd
-  add	  edi,BXRES*4-20
-  mov	  ecx,5
-  rep	  stosd
-  add	  edi,BXRES*4-20
-  mov	  ecx,5
-  rep	  stosd
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
 
   emms
 ret
@@ -202,19 +202,19 @@ NextMdraw_all:
      mov     eax,[NextMxadd]  ;xmm0
      mov     cl,1
      mov     esi,0x0000ffff
-     call    Bputpixel	; write bar on Bbuffer area
+     call    Bputpixel  ; write bar on Bbuffer area
      mov     ax,[NextMzadd]
      shl     eax,16
      mov     ax,5
      mov     cl,2
      mov     esi,0x00ff00ff
-     call    Bputpixel	; write bar on Bbuffer area
+     call    Bputpixel  ; write bar on Bbuffer area
      mov     ax,[NextScale]
      shl     eax,16
      mov     ax,(BXRES-10)
      mov     cl,3
      mov     esi,0x00ffff00
-     call    Bputpixel	; write bar on Bbuffer area
+     call    Bputpixel  ; write bar on Bbuffer area
 
 
 ret
@@ -222,23 +222,23 @@ ret
 
 Binit_derives:
    rdtsc
-   mov	[rand_seed],ax
-   mov	esi,Biderives
-   mov	ecx,BSEGMENTS*4
+   mov  [rand_seed],ax
+   mov  esi,Biderives
+   mov  ecx,BSEGMENTS*4
  @@:
    push  ecx
 
-   xor	 ecx,ecx
-   mov	 edx,BXRES-1
+   xor   ecx,ecx
+   mov   edx,BXRES-1
    call  random
-   mov	 word[esi],ax
+   mov   word[esi],ax
 
-   xor	 ecx,ecx
-   mov	 edx,BYRES-1
+   xor   ecx,ecx
+   mov   edx,BYRES-1
    call  random
-   mov	 word[esi+2],ax
+   mov   word[esi+2],ax
 
-   add	 esi,4
-   pop	 ecx
+   add   esi,4
+   pop   ecx
    loop  @b
 ret

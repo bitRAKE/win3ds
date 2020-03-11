@@ -1,3 +1,283 @@
+
+tri_fc_th0:
+  xor    eax,eax
+  call   tri_fc_th
+  invoke SendMessage,hthread0 ,WM_FINISH,0,0
+  invoke ExitThread,0
+ret
+
+tri_fc_th1:
+  mov    eax,1
+  call   tri_fc_th
+  invoke SendMessage,hthread1 ,WM_FINISH,0,0
+  invoke ExitThread,1
+ret
+
+tri_fc_th2:
+  mov    eax,2
+  call   tri_fc_th
+  invoke SendMessage,hthread2 ,WM_FINISH,0,0
+  invoke ExitThread,2
+ret
+
+tri_fc_th3:
+  mov    eax,3               ;hwnd
+  call   tri_fc_th
+  invoke SendMessage,hthread3,WM_FINISH,0,0
+  invoke ExitThread,3
+ret
+tri_fc_th:
+;   in: eax - th id
+;
+   emms
+   mov      edi,[new_tri_ptr]  ; mem buffer
+   mov      ecx,[triangles_count_var]
+   mov      ebx,[triangles_count_var]
+   and      ebx,0011b
+   shr      ecx,2
+   mov      edx,ecx
+   imul     edx,eax
+   imul     edx,[i12]
+   cmp      eax,3
+   jne      @f
+   add      ecx,ebx
+ @@:
+   mov      esi,[triangles_ptr]
+   add      esi,edx
+   shl      edx,2
+   add      edi,edx
+
+   ; do new triangles list
+  .look_for:
+   push     ecx
+
+   mov      ecx,3
+  .search:    ; search through edges list
+   push     ecx
+   cmp      ecx,3
+   jne      @f
+   movq     mm0,[esi]
+   movq     mm1,[esi]
+   pshufw   mm1,mm1,01001110b
+   jmp      .do
+ @@:
+   cmp      ecx,2
+   jne      @f
+   movq     mm0,[esi+4]
+   movq     mm1,[esi+4]
+   pshufw   mm1,mm1,01001110b
+   jmp      .do
+ @@:
+   movdqu   xmm0,[esi]
+   pshufd   xmm0,xmm0,00001000b
+   movdq2q  mm0,xmm0
+   movdq2q  mm1,xmm0
+   pshufw   mm1,mm1,01001110b
+ .do:
+   mov      ebx,[edges_ptr]
+   xor      edx,edx      ; edx - edges counter == index
+   mov      ecx,[edges_count]
+  @@:
+   movq     mm2,mm0
+   movq     mm3,mm1
+   pcmpeqd  mm2,[ebx]
+   pcmpeqd  mm3,[ebx]
+   pmovmskb eax,mm2
+   cmp      eax,0xff
+   je       .found
+   pmovmskb eax,mm3
+   cmp      eax,0xff
+   je       .found
+   add      edx,1
+   add      ebx,8
+   sub      ecx,1
+   jnz      @b
+  ; pop      ecx
+  ; jmp      .next
+  ; int3    ; sth not ok
+
+  .found:
+   add      edx,[points_count_var]
+   mov      [edi],edx  ; index
+   add      edi,4
+   pop      ecx
+   sub      ecx,1
+   jnz      .search
+
+   sub      edi,12
+   movd     mm4,[edi]  ;   (x)mm4 - (x)mm6   ->  indexes
+   movd     mm5,[edi+4]
+   movd     mm6,[edi+8]
+   movd     xmm4,[esi]
+   movd     xmm5,[esi+4]
+   movd     xmm6,[esi+8]
+
+   movd     [edi],xmm4     ; indexes in new triangles list
+   movd     [edi+4],mm4
+   movd     [edi+8],mm6
+
+   movd     [edi+12],mm4
+   movd     [edi+16],mm5
+   movd     [edi+20],mm6
+
+   movd     [edi+24],mm4
+   movd     [edi+28],xmm5
+   movd     [edi+32],mm5
+
+   movd     [edi+36],mm6
+   movd     [edi+40],mm5
+   movd     [edi+44],xmm6
+   add      edi,48
+  .next:
+   pop      ecx
+   add      esi,12
+   sub      ecx,1
+   jnz      .look_for
+
+ret
+
+
+triangulize_all_faces:
+; in:
+;  uses global variables that describes triangles, vertices and edges
+;  eax - thread id
+; out:
+;  sets new global variables that describes triangles and vertices,
+;  but edges parameters should be computed externally.
+   push ebp
+   mov  ebp,esp
+   sub  esp,100
+   and  ebp,0xfffffff0
+   .new_vert_ptr equ [ebp-4]
+   .new_tri_ptr  equ [ebp-8]
+   .new_edge_ptr equ [ebp-12]
+   .th_no        equ [ebp-16]
+   .end_tri      equ [ebp-20]
+   mov    .th_no,eax
+   mov    eax,[edges_count]
+   add    eax,[points_count_var]
+   add    eax,10
+   shl    eax,2
+   lea    eax,[eax*3]
+
+   invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   mov    .new_vert_ptr,eax
+   mov    esi,[points_r_ptr]
+   mov    edi,eax
+   mov    ecx,[points_count_var]
+ @@:
+   movups xmm0,[esi]
+   movups [edi],xmm0
+   add    esi,12
+   add    edi,12
+   loop   @b
+
+
+   mov      esi,[edges_ptr]
+   mov      ecx,[edges_count]
+   mov      eax,0.5
+   movd     xmm0,eax
+   shufps   xmm0,xmm0,0
+ .calc_mid_vert:
+   mov      eax,[esi]
+   mov      ebx,[esi+4]
+   shl      eax,2
+   shl      ebx,2
+   lea      eax,[eax*3]
+   lea      ebx,[ebx*3]
+   add      eax,[points_r_ptr]
+   add      ebx,[points_r_ptr]
+   movups   xmm1,[eax]
+   movups   xmm2,[ebx]
+   subps    xmm1,xmm2
+   mulps    xmm1,xmm0
+   addps    xmm2,xmm1
+   movups   [edi],xmm2
+   add      esi,8
+   add      edi,12
+   sub      ecx,1
+   jnz      .calc_mid_vert
+
+   mov      eax,[triangles_count_var]
+   add      eax,10
+   shl      eax,4
+   lea      eax,[eax*3]
+   invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   mov      .new_tri_ptr,eax
+   mov      [new_tri_ptr],eax
+
+
+   invoke CreateThread,NULL,NULL,tri_fc_th0,\
+           NULL,NORMAL_PRIORITY_CLASS,\
+           [ThreadID0]
+    mov    [hthread0],eax
+    invoke SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
+
+    invoke CreateThread,NULL,NULL,tri_fc_th1,\
+           NULL,NORMAL_PRIORITY_CLASS,\
+           [ThreadID1]
+    mov    [hthread1],eax
+    invoke SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
+
+    invoke CreateThread,NULL,NULL,tri_fc_th2,\
+           NULL,NORMAL_PRIORITY_CLASS,\
+           [ThreadID2]
+    mov    [hthread2],eax
+    invoke SetThreadPriority,hthread2,THREAD_PRIORITY_TIME_CRITICAL
+
+    invoke CreateThread,NULL,NULL,tri_fc_th3,\
+           NULL,NORMAL_PRIORITY_CLASS,\
+           [ThreadID3]
+    mov    [hthread3],eax
+    invoke SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
+
+    invoke SetThreadAffinityMask,[hthread0],[thread_array]
+    invoke SetThreadAffinityMask,[hthread1],[thread_array+4]
+    invoke SetThreadAffinityMask,[hthread2],[thread_array+8]
+    invoke SetThreadAffinityMask,[hthread3],[thread_array+12]
+
+    invoke ResumeThread,[hthread0]
+    invoke ResumeThread,[hthread1]
+    invoke ResumeThread,[hthread2]
+    invoke ResumeThread,[hthread3]
+
+    invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0
+    invoke CloseHandle,[hthread0]
+    invoke CloseHandle,[hthread1]
+    invoke CloseHandle,[hthread2]
+    invoke CloseHandle,[hthread3]
+
+
+
+
+   invoke  VirtualFree ,[points_r_ptr],0 , MEM_RELEASE
+   invoke  VirtualFree ,[triangles_ptr],0 , MEM_RELEASE
+
+
+   push   dword .new_vert_ptr
+   pop    [points_r_ptr]
+   push   dword .new_tri_ptr
+   pop    [triangles_ptr]
+
+
+
+   mov    eax,[edges_count]
+   add    [points_count_var],eax
+   mov    eax,[edges_count]
+   lea    eax,[eax*3]
+   mov    [edges_count],eax
+   mov    eax,[triangles_count_var]
+   shl    eax,2
+   mov    [triangles_count_var],eax
+
+
+
+
+   add  esp,100
+   pop  ebp
+ret
+
+
 do_variable_slices_ptr_buff:
 ; Procedure match every screen pixel with ptr, wich describes
 ; its depth history. If dword ptr = byte cnt = 0, not depth
@@ -56,7 +336,7 @@ count_transparent_voxels:
      mov   ecx,ebp
      pop   ebp
 ret
-
+if 1   ; dd count
 remove_unused_vertices:
 ; in:
 ;    eax - triangles (faces) ptr
@@ -84,8 +364,9 @@ remove_unused_vertices:
   mov   .triangles_count,ecx
   mov   .points_count,edx
 
-  movzx   eax,[points_count_var]
-  mul     [i14]
+  mov     eax,[points_count_var]
+  shl     eax,4
+;  mul     [i16]
   add     eax,65536
   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
   or      eax,eax
@@ -120,9 +401,9 @@ remove_unused_vertices:
   mov   esi,.triangles_ptr
   xor   ecx,ecx
  .find:
-  cmp   ax,[esi]
+  cmp   eax,[esi]
   je    .vert_exist
-  add   esi,2
+  add   esi,4
   add   ecx,1
   cmp   ecx,edx
   jnz   .find
@@ -137,8 +418,8 @@ remove_unused_vertices:
   movlps  [edi],xmm0
   movhlps xmm0,xmm0
   movss   [edi+8],xmm0
-  mov    [edi+12],ax
-  add    edi,14
+  mov    [edi+12],eax
+  add    edi,16
   add    dword .points_new_cnt,1
  .loop_e:
   add    eax,1
@@ -155,19 +436,19 @@ remove_unused_vertices:
   lea  edx,[edx*3]
   mov  edi,.new_vert_with_old_i_ptr
  .find_again:
-  mov  bx,[edi+12]
+  mov  ebx,[edi+12]
   mov  esi,.triangles_ptr
   xor  ecx,ecx
  .search:
-  cmp  [esi],bx
+  cmp  [esi],ebx
   jne  @f
-  mov  [esi],ax
+  mov  [esi],eax
  @@:
-  add  esi,2
+  add  esi,4
   add  ecx,1
   cmp  ecx,edx
   jnz  .search
-  add  edi,14
+  add  edi,16
   add  eax,1
   cmp  eax,.points_new_cnt
   jnz  .find_again
@@ -179,7 +460,7 @@ remove_unused_vertices:
  @@:
   movups xmm0,[esi]
   movups [edi],xmm0
-  add    esi,14
+  add    esi,16
   add    edi,12
   sub    ecx,1
   jnz    @b
@@ -192,7 +473,7 @@ remove_unused_vertices:
   pop   ebp
 ret
 
-
+end if ; dd count
 
 if 0
 ; Remove slots - small slits that are side effect of teslate faces

@@ -1,0 +1,20 @@
+What new was implemented?:
+ + 32 bit indexes of vertices and many changes according this.
+ + Multi cores calculating normal vectors according to both triangles and vertices.
+ + More accurrate joining ( 'M' key) and editing (scale, translate) new mesh.
+ + Better remove redundant vertices proc.
+ + Option to merging triangles.
+ + New triangulation procedure.
+ - Disabled creating and editing solid rotated bezier curve and short pipes
+   option and buttons according to this edition.
+
+
+Knowed bugs, not yet removed:
+ - Triangulation of 'Cordis Christi' object not correct.
+ - In edit edges option apear some not needed additional edit bars.
+ - No ability to edit long pipe (but renedering  process OK).
+ - No ability to save 3ds file of object that contains more than 65535 vertices
+or triangles. ( But saving to asc file - OK ).
+
+
+                                                March 2020           Maciej Guba 

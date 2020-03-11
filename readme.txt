@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds22 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds23 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -18,18 +18,19 @@
 ;;
 ;; Program needs SSE3 extension.
 ;;
-;; Coding style is rather ugly. Other words it's my own mess. ;)
+;; Coding style is terribly ugly. Other words it's my own mess. ;)
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Keys / GUI Buttons description:
-;;          SPACE / 'dr. model' button -  switching beetwen displaying
+;;          SPACE key / 'dr. model' button -  switching beetwen displaying
 ;;             models: flat, smooth shading, spherical environment,
 ;;             texture, bump, smooth + texture, two texture and bump
 ;;             + texture mapping pararell, edges only (smooth shaded,
 ;;             textured lines), flat with float single precision Z
 ;;             coordinate, point light with shadow light position
 ;;             dependent, real Phongs shading with float normal vector
-;;             interpolation... ;
+;;             interpolation... Description of actual displaying model
+;;             on bar located at top of app window;
 ;;
 ;;          TAB / 'ran. light' - generate three unlinear directional
 ;;             lights (Phongs illumination);
@@ -38,24 +39,7 @@
 ;;
 ;;          F2 / 'cur object' - cyclic switching between objects (from
 ;;             file and predefined: heart (Sanctissimi Cordis Christi)
-;;             and tetrahedron), also turning on edit rotary Bezier
-;;             object option - ( Setting object parameters:
-;;             green line with  blue begin and end - rotary arbitrary
-;;             vector, green lines with red bars - derives, to change
-;;             derives  and arbitrary vector move cursor on red, or blue
-;;             bar, press left button on it and move mouse. Currently
-;;             edited object will be  show on the fly. Rotate independent
-;;             current segment of Bezier solid, marked with green frame,
-;;             by pressing and moving left mouse button on main view
-;;             window. Rotating independent segment around its center
-;;             point.); Also Bezier pipes editing option - (editing
-;;             pipes like in previous rotary object, but rotatry vector,
-;;             in this editing option its lenght determines Bezier pipes
-;;             radius, also independent pipe segment rotating around its
-;;             center point are implemented); Also rotated solids and
-;;             pipes pararell drawing possibility, editing options like
-;;             in previous causes. As I wrote, switching beetwen editing
-;;             options by pressing F2 / cur object GUI button;
+;;             and tetrahedron).
 ;;          F3/F4(+/-) keys / 'zoom in/out' buttons - no comment;
 ;;
 ;;          F5 / 'tex. mapp.' button - choose   bumps also texture mapping
@@ -71,10 +55,7 @@
 ;;          F8 / 'save obj.' - save 3d currently shown object to file
 ;;             "object.asc" and "object.3ds";
 ;;
-;;          F9 / 'cur.segm.' - in Bezier rotated solid  option, also pipes
-;;             and rotated solids & pipes pararell - cyclic switching
-;;             between current segment, current segment marked by green
-;;             frame in two last editing options not works correct now;
+;;          F9 / 'cur.segm.' - disabled.
 ;;
 ;;          F11 / 'run/stop' button - main rotary on/off;
 ;;
@@ -87,7 +68,6 @@
 ;;             area; it's mean divide each face inside area to four
 ;;             smaller faces;
 ;;
-;;          X - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
 ;;
 ;;          U  / 'rand. shd.' button - random point (spot) light position
 ;;             and obliquity of plane on wihch shadow falls;
@@ -96,9 +76,7 @@
 ;;            according to vertex, single face or edge. Use left mouse
 ;;            button and yellow handlers;
 ;;
-;;          W / 'set t. area' button - determine teslation area, only
-;;            triangles that are in this area will be teslated
-;;            (triangulized);
+;;          W / 'set t. area' button - disabled.
 ;;
 ;;          C / 'set t. col' - set color that will by bypassed when
 ;;            teslation occured, options - black, white;
@@ -117,10 +95,10 @@
 ;;          E / 'b. derives' button - draw bezier derives, selected by B
 ;;            key;
 ;;
-;;            't&d wh|pos' button - triangulation & displacement options
-;;             if set on 'posi' - only positive z cooficient vertices are
-;;             affected, if set on 'whol' all vertices are in triangulation
-;;             and displacement process affected;
+;;            't&d wh|pos' button - displacement options if set on
+;;            'posi' - only positive z cooficient vertices are affected,
+;;            if set on 'whol' all vertices of displacement process are
+;;            affected;
 ;;
 ;;          S / 'speed' button - toggle speed;
 ;;
@@ -134,15 +112,11 @@
 ;;
 ;;            'Lp segs cn' menu button - determin long pipe segments count;
 ;;
-;;            'Lp Bez/Bsp'button - determine curve type long pipe based,
+;;            'Lp Bez/Bsp' button - determine curve type long pipe based,
 ;;             options Bezier / Bspline;
 ;;
 ;;            'Lp quality' - determine long pipe quality (traiangles count
 ;;             per segment;
-;;
-;;          N - load new mesh (old will be abandoned);
-;;
-;;          M - load new mesh and join it to the old;
 ;;
 ;;            'NextM edit' menu button - edit next (earliest loaded joined)
 ;;             mesh and: blue bar determines X,Y position, violet bar
@@ -156,14 +130,23 @@
 ;;
 ;;            'Draw norm.' button - drawing faces and vertices normal vectors;
 ;;
+;;            'Norm. care' button - take care about normal vector, when
+;;             is performing remove unused vertices option - 'rm unu ver'
+;;             button, if 'Norm. care' button is on - merging vertices only
+;;             with equal normal vector.
 ;;
-;;          ESC - exit;
+;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;
+;;          N key - load new mesh (old will be abandoned);
+;;
+;;          M key - load new mesh and join it to the old;
+;;
+;;
+;;          ESC key - exit;
 ;;
 ;;          Right mouse button and move - setting position of texture,
 ;;                (works in all drawing models, but is visable only in
 ;;                texture displaying models).
-;;
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;          After run program shows dialog to open file.
 ;;          Choose file in 3ds or asc format and ...admire. ;)
@@ -173,5 +156,4 @@
 ;;                                    "No work is ever complete,
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

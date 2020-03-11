@@ -14,25 +14,25 @@ vec_z equ 8
 
 make_vector_r:
     if Ext >= SSE
-	movups xmm0,[edi]
-	movups xmm1,[esi]
-	subps  xmm0,xmm1
-	movhlps xmm1,xmm0
-	movlps [ebx],xmm0
-	movss  [ebx+8],xmm1
+        movups xmm0,[edi]
+        movups xmm1,[esi]
+        subps  xmm0,xmm1
+        movhlps xmm1,xmm0
+        movlps [ebx],xmm0
+        movss  [ebx+8],xmm1
     else
-	fninit
-	fld	dword[edi]		  ;edi+x3d
-	fsub	dword[esi]		  ;esi+x3d
-	fstp	dword[ebx+vec_x]
+        fninit
+        fld     dword[edi]                ;edi+x3d
+        fsub    dword[esi]                ;esi+x3d
+        fstp    dword[ebx+vec_x]
 
-	fld	dword[edi+4]
-	fsub	dword[esi+4]
-	fstp	dword[ebx+vec_y]
+        fld     dword[edi+4]
+        fsub    dword[esi+4]
+        fstp    dword[ebx+vec_y]
 
-	fld	dword[edi+8]
-	fsub	dword[esi+8]
-	fstp	dword[ebx+vec_z]
+        fld     dword[edi+8]
+        fsub    dword[esi+8]
+        fstp    dword[ebx+vec_z]
     end if
 
 ret
@@ -41,10 +41,10 @@ reverse_mx_3x3:
 ; esi - source matrix
 ; edi - desired reversed matrix
 
-  push	ebp
-  mov	ebp,esp
-  sub	esp,4
-  .det	equ  ebp-4
+  push  ebp
+  mov   ebp,esp
+  sub   esp,4
+  .det  equ  ebp-4
 
   fninit
   fld  dword[esi]
@@ -196,27 +196,27 @@ cross_product:
     else
 
 
-	fninit
-	fld	dword [esi+vec_y]
-	fmul	dword [edi+vec_z]
-	fld	dword [esi+vec_z]
-	fmul	dword [edi+vec_y]
-	fsubp	;st1 ,st
-	fstp	dword [ebx+vec_x]
+        fninit
+        fld     dword [esi+vec_y]
+        fmul    dword [edi+vec_z]
+        fld     dword [esi+vec_z]
+        fmul    dword [edi+vec_y]
+        fsubp   ;st1 ,st
+        fstp    dword [ebx+vec_x]
 
-	fld	dword [esi+vec_z]
-	fmul	dword [edi+vec_x]
-	fld	dword [esi+vec_x]
-	fmul	dword [edi+vec_z]
-	fsubp	;st1 ,st
-	fstp	dword [ebx+vec_y]
+        fld     dword [esi+vec_z]
+        fmul    dword [edi+vec_x]
+        fld     dword [esi+vec_x]
+        fmul    dword [edi+vec_z]
+        fsubp   ;st1 ,st
+        fstp    dword [ebx+vec_y]
 
-	fld	dword [esi+vec_x]
-	fmul	dword [edi+vec_y]
-	fld	dword [esi+vec_y]
-	fmul	dword [edi+vec_x]
-	fsubp	;st1 ,st
-	fstp	dword [ebx+vec_z]
+        fld     dword [esi+vec_x]
+        fmul    dword [edi+vec_y]
+        fld     dword [esi+vec_y]
+        fmul    dword [edi+vec_x]
+        fsubp   ;st1 ,st
+        fstp    dword [ebx+vec_z]
     end if
 ret
 ;----------------------- in: ------------------------------
@@ -224,44 +224,42 @@ ret
 ;----------------------- out : none
 normalize_vector:
 if Ext < SSE3
-	fninit
-	fld	dword [edi+vec_x]
-	fmul	st, st
-	fld	dword [edi+vec_y]
-	fmul	st, st
-	fld	dword [edi+vec_z]
-	fmul	st, st
-	faddp	st1, st
-	faddp	st1, st
-	fsqrt
+        fninit
+        fld     dword [edi+vec_x]
+        fmul    st, st
+        fld     dword [edi+vec_y]
+        fmul    st, st
+        fld     dword [edi+vec_z]
+        fmul    st, st
+        faddp   st1, st
+        faddp   st1, st
+        fsqrt
 
-	ftst
-	fstsw ax
-	sahf
-	jnz	@f
+        ftst
+        fstsw ax
+        sahf
+        jnz     @f
 
-	fst	dword [edi+vec_x]
-	fst	dword [edi+vec_y]
-	fstp	dword [edi+vec_z]
-	ret
+        fst     dword [edi+vec_x]
+        fst     dword [edi+vec_y]
+        fstp    dword [edi+vec_z]
+        ret
       @@:
-	fld st
-	fld st
-	fdivr dword [edi+vec_x]
-	fstp  dword [edi+vec_x]
-	fdivr dword [edi+vec_y]
-	fstp  dword [edi+vec_y]
-	fdivr dword [edi+vec_z]
-	fstp  dword [edi+vec_z]
+        fld st
+        fld st
+        fdivr dword [edi+vec_x]
+        fstp  dword [edi+vec_x]
+        fdivr dword [edi+vec_y]
+        fstp  dword [edi+vec_y]
+        fdivr dword [edi+vec_z]
+        fstp  dword [edi+vec_z]
 else
-  movss   xmm0,[edi+8]
-  movlhps xmm0,xmm0
-  movlps  xmm0,[edi]
+  movups  xmm0,[edi]
+  andps   xmm0,[zero_hgst]
   movaps  xmm1,xmm0
   mulps   xmm0,xmm0
   haddps  xmm0,xmm0
   haddps  xmm0,xmm0
-  shufps  xmm0,xmm0,0
   rsqrtps xmm0,xmm0
   mulps   xmm1,xmm0
   movlps  [edi],xmm1
@@ -277,27 +275,26 @@ ret
 ;------------------out: ------------------------
 ;------------------ st0 - dot-product
 dot_product:
-   if	Ext < SSE3
-	fninit
-	fld	dword [esi+vec_x]
-	fmul	dword [edi+vec_x]
-	fld	dword [esi+vec_y]
-	fmul	dword [edi+vec_y]
-	fld	dword [esi+vec_z]
-	fmul	dword [edi+vec_z]
-	faddp
-	faddp
+   if   Ext < SSE3
+        fninit
+        fld     dword [esi+vec_x]
+        fmul    dword [edi+vec_x]
+        fld     dword [esi+vec_y]
+        fmul    dword [edi+vec_y]
+        fld     dword [esi+vec_z]
+        fmul    dword [edi+vec_z]
+        faddp
+        faddp
    else
-	fninit
-	movss	xmm0,[esi+8]
-	movlhps xmm0,xmm0
-	movlps	xmm0,[esi]
-	movups	xmm1,[edi]
-	mulps	xmm0,xmm1
-	haddps	xmm0,xmm0
-	haddps	xmm0,xmm0
-	movss	[esp-4],xmm0
-	fld	dword[esp-4]
+        fninit
+        movups  xmm0,[esi]
+        movups  xmm1,[edi]
+        andps   xmm0,[zero_hgst]
+        mulps   xmm0,xmm1
+        haddps  xmm0,xmm0
+        haddps  xmm0,xmm0
+        movss   [esp-4],xmm0
+        fld     dword[esp-4]
    end if
 ret
 
@@ -311,30 +308,30 @@ make_rotation_matrix:
    .cosy   equ dword[ebp+16]
    .sinz   equ dword[ebp+20]
    .cosz   equ dword[ebp+24]
-;     push	ebp
+;     push      ebp
      mov       ebp,esp
-;     sub	esp,24
+;     sub       esp,24
 
-;     movzx	ebx,word[esi]
-;     shl	ebx,2
-;     mov	eax,dword[sin_tab+ebx]
-;     mov	.sinx,eax
-;     mov	edx,dword[cos_tab+ebx]
-;     mov	.cosx,edx
+;     movzx     ebx,word[esi]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .sinx,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosx,edx
 
-;     movzx	ebx,word[esi+2]
-;     shl	ebx,2
-;     mov	eax,dword[sin_tab+ebx]
-;     mov	.siny,eax
-;     mov	edx,dword[cos_tab+ebx]
-;     mov	.cosy,edx
+;     movzx     ebx,word[esi+2]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .siny,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosy,edx
 
-;     movzx	ebx,word[esi+4]
-;     shl	ebx,2
-;     mov	eax,dword[sin_tab+ebx]
-;     mov	.sinz,eax
-;     mov	edx,dword[cos_tab+ebx]
-;     mov	.cosz,edx
+;     movzx     ebx,word[esi+4]
+;     shl       ebx,2
+;     mov       eax,dword[sin_tab+ebx]
+;     mov       .sinz,eax
+;     mov       edx,dword[cos_tab+ebx]
+;     mov       .cosz,edx
 
      fninit
      fld       .cosy
@@ -395,10 +392,10 @@ make_rotation_matrix:
 
 ret 24
 ;---------------------
-;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
-;	edi - ptr to rotated points(normals)
-;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;	ecx - number of points(normals)
+;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
+;       edi - ptr to rotated points(normals)
+;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;       ecx - number of points(normals)
 rotary:
 if   Ext<SSE
     fninit
@@ -443,18 +440,18 @@ if   Ext<SSE
     mov     [edi],dword -1
 else
 ;   Copyright (C) 1999-2001  Brian Paul
-;   Copyright (C)	     Maciej Guba
+;   Copyright (C)            Maciej Guba
 ;---------------------
-;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
-;	edi - ptr to rotated points(normals)
-;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;	ecx - number of points(normals)
+;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
+;       edi - ptr to rotated points(normals)
+;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;       ecx - number of points(normals)
 ;align 32
     movups   xmm4,[ebx]
  ;   lddqu    xmm4,[ebx]   ; I tried sse3 :D
     movups   xmm5,[ebx+12]
     movups   xmm6,[ebx+24]
-;align 32
+align 32
   .again:
     movss    xmm0,dword[esi]
     shufps   xmm0,xmm0,0
@@ -490,10 +487,10 @@ ret
 
 
 mul_matrix4x4:
-;  in:	esi - ptr to points
-;	edi - ptr to multiplied points
-;	ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
-;	ecx - number of points (vertices)
+;  in:  esi - ptr to points
+;       edi - ptr to multiplied points
+;       ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
+;       ecx - number of points (vertices)
 ;align 32
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+16]
@@ -544,36 +541,36 @@ ret
 add_scale_to_matrix:
      fninit
      fld     dword[ebx]
-     fld     dword[esi] 	   ;-----
+     fld     dword[esi]            ;-----
      fmul    st,st1
      fstp    dword[esi]
-     fld     dword[esi+12]	     ; x scale
+     fld     dword[esi+12]           ; x scale
      fmul    st,st1
      fstp    dword[esi+12]
      fld     dword[esi+24]
      fmul    st,st1
-     fstp    dword[esi+24]	   ;------
+     fstp    dword[esi+24]         ;------
 
-     fld     dword[esi+4]	   ;-----
+     fld     dword[esi+4]          ;-----
      fmul    st,st1
      fstp    dword[esi+4]
-     fld     dword[esi+16]	      ; y scale
+     fld     dword[esi+16]            ; y scale
      fmul    st,st1
      fstp    dword[esi+16]
      fld     dword[esi+28]
      fmul    st,st1
-     fstp    dword[esi+28]	   ;------
+     fstp    dword[esi+28]         ;------
 
 
-     fld     dword[esi+8]	   ;-----
+     fld     dword[esi+8]          ;-----
      fmul    st,st1
      fstp    dword[esi+8]
-     fld     dword[esi+20]		; z scale
+     fld     dword[esi+20]              ; z scale
      fmul    st,st1
      fstp    dword[esi+20]
      fld     dword[esi+32]
      fmulp    st1,st
-     fstp    dword[esi+32]	   ;------
+     fstp    dword[esi+32]         ;------
 
 ret
 if 0
@@ -604,7 +601,7 @@ translate_points:  ; just convert into integer; z coord still needed
 ;    fmul   [rsscale]
     fisub  [yobs]
     fimul  [zobs]
-    fdivrp  ;	st0,st1
+    fdivrp  ;   st0,st1
 
     fiadd  [yobs]
     fiadd  [vect_y]
@@ -617,116 +614,5 @@ translate_points:  ; just convert into integer; z coord still needed
 
 ret
 
-init_triangles_normals2:
-	mov	ebx,triangles_normals ;[triangles_normals_ptr]
-	mov	ebp,triangles ;[triangles_ptr]
-     @@:
-	push	ebx
-	mov	ebx,vectors
-	movzx	esi,word[ebp]	       ; first point index
-	lea	esi,[esi*3]
-;	 lea	 esi,[points+esi*2]	; esi - pointer to 1st 3d point
-	shl	esi,2
-	add	esi,points_r ;[points_ptr]
-	movzx	edi,word[ebp+2] 	 ; first point index
-	lea	edi,[edi*3]
-	shl	edi,2
-	add	edi,points_r ;[points_ptr]
-;	 movzx	 edi,word[ebp+2]	; second point index
-;	 lea	 edi,[edi*3]
-;	 lea	 edi,[points+edi*2]	; edi - pointer to 2nd 3d point
-	call	make_vector_r
-	add	ebx,12
-	mov	esi,edi
-	movzx	edi,word[ebp+4]        ; third point index
-	lea	edi,[edi*3]
-	shl	edi,2
-	add	edi,points_r ;[points_ptr]
-;	 lea	 edi,[points+edi*2]
-	call	make_vector_r
-	mov	edi,ebx 		; edi - pointer to 2nd vector
-	mov	esi,ebx
-	sub	esi,12			; esi - pointer to 1st vector
-	pop	ebx
-	call	cross_product
-	mov	edi,ebx
-	call	normalize_vector
-	add	ebp,6
-	add	ebx,12
-	cmp	dword[ebp],-1
-	jne	@b
-ret
 
-init_point_normals:
-.x equ dword [ebp-4]
-.y equ dword [ebp-8]
-.z equ dword [ebp-12]
-.point_number equ word [ebp-26]
-.hit_faces    equ word [ebp-28]
-
-	fninit
-	mov	  ebp,esp
-	sub	  esp,28
-	mov	  edi,points_normals  ;[points_normals_ptr]
-	mov	  .point_number,0
-    .ipn_loop:
-	mov	  .hit_faces,0
-	mov	  .x,0
-	mov	  .y,0
-	mov	  .z,0
-	mov	  esi,triangles ;[triangles_ptr]
-	xor	  ecx,ecx	       ; ecx - triangle number
-    .ipn_check_face:
-	xor	  ebx,ebx	       ; ebx - 'position' in one triangle
-    .ipn_check_vertex:
-	movzx	  eax,word[esi+ebx]    ;  eax - point_number
-	cmp	  ax,.point_number
-	jne	  .ipn_next_vertex
-	push	  esi
-	mov	  esi,ecx
-	lea	  esi,[esi*3]
-       ; lea	   esi,[triangles_normals+esi*4]
-	shl	  esi,2
-	add	  esi,triangles_normals  ;[triangles_normals_ptr]
-
-	fld	  .x
-	fadd	  dword[esi+vec_x]	 ; vec_x this defined in 3dmath.asm - x cooficient
-	fstp	  .x			 ; of normal vactor
-	fld	  .y
-	fadd	  dword[esi+vec_y]
-	fstp	  .y
-	fld	  .z
-	fadd	  dword[esi+vec_z]
-	fstp	  .z
-	pop	  esi
-	inc	  .hit_faces
-	jmp	  .ipn_next_face
-    .ipn_next_vertex:
-	add	  ebx,2
-	cmp	  ebx,6
-	jne	  .ipn_check_vertex
-    .ipn_next_face:
-	add	  esi,6
-	inc	  ecx
-	cmp	  cx,[triangles_count_var]
-	jne	  .ipn_check_face
-
-	fld	  .x
-	fidiv	  .hit_faces
-	fstp	  dword[edi+vec_x]
-	fld	  .y
-	fidiv	  .hit_faces
-	fstp	  dword[edi+vec_y]
-	fld	  .z
-	fidiv	  .hit_faces
-	fstp	  dword[edi+vec_z]
-	call	  normalize_vector
-	add	  edi,12  ;type vector 3d
-	inc	  .point_number
-	mov	  dx,.point_number
-	cmp	  dx,[points_count_var]
-	jne	  .ipn_loop
-
-	mov	  esp,ebp
-ret
 end if

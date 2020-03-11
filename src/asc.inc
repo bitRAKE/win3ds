@@ -4,7 +4,7 @@ read_asc_tp_variables:
     mov  eax,[File_ptr]
  .find_vert:
     cmp  dword[eax],'Vert'
-    je	 @f
+    je   @f
     inc  eax
     jmp  .find_vert
   @@:
@@ -14,24 +14,24 @@ read_asc_tp_variables:
     add   eax,3
   @@:
     inc   eax
-    cmp   byte[eax],'0' 	  ; search end of ascii number of vertices string
-    jb	  @b
+    cmp   byte[eax],'0'           ; search end of ascii number of vertices string
+    jb    @b
     cmp   byte[eax],'9'
-    ja	  @b
+    ja    @b
 ;    eax - start ascii number
   @@:
     inc    eax
     cmp    byte[eax],'0'
-    jb	  .convert1
+    jb    .convert1
     cmp    byte[eax],'9'
-    ja	  .convert1
+    ja    .convert1
     jmp   @b
   .convert1:
     dec   eax
     mov   ebx,eax
     push  eax
     call  ascii_to_integer
-    mov   [points_count_var],dx
+    mov   [points_count_var],edx
     pop   eax
 
   @@:
@@ -42,16 +42,16 @@ read_asc_tp_variables:
   @@:
     inc   eax
     cmp   byte[eax],'0'
-    jb	  @b
+    jb    @b
     cmp   byte[eax],'9'
-    ja	  @b
+    ja    @b
    ;    eax - start ascii number
   @@:
     inc    eax
     cmp    byte[eax],'0'
-    jb	  .convert2
+    jb    .convert2
     cmp    byte[eax],'9'
-    ja	  .convert2
+    ja    .convert2
     jmp   @b
    ;  eax - end ascii number
   .convert2:
@@ -59,7 +59,7 @@ read_asc_tp_variables:
     mov   ebx,eax
     push  eax
     call  ascii_to_integer
-    mov   [triangles_count_var],dx
+    mov   [triangles_count_var],edx
     pop   eax
 ret
 
@@ -67,7 +67,7 @@ read_asc:
     mov  eax,[File_ptr]
  .find_vert:
     cmp  dword[eax],'Vert'
-    je	 @f
+    je   @f
     inc  eax
     jmp  .find_vert
   @@:
@@ -77,24 +77,24 @@ read_asc:
     add   eax,3
   @@:
     inc   eax
-    cmp   byte[eax],'0' 	  ; search end of ascii number of vertices string
-    jb	  @b
+    cmp   byte[eax],'0'           ; search end of ascii number of vertices string
+    jb    @b
     cmp   byte[eax],'9'
-    ja	  @b
+    ja    @b
 ;    eax - start ascii number
   @@:
     inc    eax
     cmp    byte[eax],'0'
-    jb	  .convert1
+    jb    .convert1
     cmp    byte[eax],'9'
-    ja	  .convert1
+    ja    .convert1
     jmp   @b
   .convert1:
     dec   eax
     mov   ebx,eax
     push  eax
     call  ascii_to_integer
-    mov   [points_count_var],dx
+    mov   [points_count_var],edx
     pop   eax
 
   @@:
@@ -105,16 +105,16 @@ read_asc:
   @@:
     inc   eax
     cmp   byte[eax],'0'
-    jb	  @b
+    jb    @b
     cmp   byte[eax],'9'
-    ja	  @b
+    ja    @b
    ;    eax - start ascii number
   @@:
     inc    eax
     cmp    byte[eax],'0'
-    jb	  .convert2
+    jb    .convert2
     cmp    byte[eax],'9'
-    ja	  .convert2
+    ja    .convert2
     jmp   @b
    ;  eax - end ascii number
   .convert2:
@@ -122,7 +122,7 @@ read_asc:
     mov   ebx,eax
     push  eax
     call  ascii_to_integer
-    mov   [triangles_count_var],dx
+    mov   [triangles_count_var],edx
     pop   eax
 
   @@:
@@ -151,13 +151,13 @@ read_asc:
   @@:
     inc   eax
     cmp   byte[eax],'.'
-    je	  .readF
+    je    .readF
     cmp   byte[eax],'-'
-    je	  .readF
+    je    .readF
     cmp   byte[eax],'0'
-    jb	  @b
+    jb    @b
     cmp   byte[eax],'9'
-    ja	  @b
+    ja    @b
 .readF: ; read float
     mov   esi,eax
     push  eax
@@ -177,7 +177,7 @@ read_asc:
     jne   .decode_coord
     pop   ebx
     inc   ebx
-    cmp   bx,[points_count_var]
+    cmp   ebx,[points_count_var]
     jne   .decode_vertices
     mov   dword[edi],-1
 
@@ -201,15 +201,15 @@ read_asc:
  @@:
     inc   esi
     cmp   byte[esi],'0'    ; face number start
-    jb	  @b
+    jb    @b
     cmp   byte[esi],'9'
-    ja	  @b
+    ja    @b
   @@:
     inc    esi
     cmp    byte[esi],'0'
-    jb	  @f
+    jb    @f
     cmp    byte[esi],'9'   ; face number end
-    ja	  @f
+    ja    @f
     jmp   @b
   @@:
     xor ecx,ecx
@@ -219,16 +219,16 @@ read_asc:
   @@:
     inc   esi
     cmp   byte[esi],'0'
-    jb	  @b
+    jb    @b
     cmp   byte[esi],'9'
-    ja	  @b
+    ja    @b
     ;    eax - start ascii number
   @@:
     inc    esi
     cmp    byte[esi],'0'
-    jb	  @f
+    jb    @f
     cmp    byte[esi],'9'
-    ja	  @f
+    ja    @f
     jmp   @b
    ;  eax - end ascii number
   @@:
@@ -238,7 +238,7 @@ read_asc:
     call  ascii_to_integer
     mov   eax,edx
 
-    stosw
+    stosd
     pop   esi
     add   esi,2
 
@@ -248,7 +248,7 @@ read_asc:
     jne   .next_vertex_number
     pop   edx
     inc   edx
-    cmp   dx,[triangles_count_var]
+    cmp   edx,[triangles_count_var]
     jne   .decode_face
     mov   dword[edi],-1 ;dword[triangles+ebx+2],-1   ; end mark
 ret
@@ -268,9 +268,9 @@ ascii_to_integer:
     add    edx,eax
     dec    ebx
     cmp    byte[ebx],'0'
-    jb	   .end
+    jb     .end
     cmp    byte[ebx],'9'
-    ja	   .end
+    ja     .end
     add    ecx,4
     jmp    .again
   @@:
@@ -288,226 +288,226 @@ ret
 ;       st0 - number changed into float
 ;
 ;===============================================================================
-proc	atof
-	local .string  dd  ?
-	push	eax ecx esi
-	mov	[.string],esi
-	fninit
-	fldz
-	fldz
+proc    atof
+        local .string  dd  ?
+        push    eax ecx esi
+        mov     [.string],esi
+        fninit
+        fldz
+        fldz
 
-	cld
-	cmp	byte [esi], '-'
-	jnz	@F
-	inc	esi
+        cld
+        cmp     byte [esi], '-'
+        jnz     @F
+        inc     esi
     @@:
-	xor	eax, eax
-	align	4
+        xor     eax, eax
+        align   4
   .loop.integer_part:
-	lodsb
-	cmp	al, '.'
-	jz	.mantisa
-	cmp	al,'0'
-	jb	.exit
-	cmp	al,'9'
-	ja	.exit
-	fimul	[i10]
-	sub	al, '0'
-	push	eax
-	fiadd	dword [esp]
-	add	esp, 4
-	jmp	.loop.integer_part
+        lodsb
+        cmp     al, '.'
+        jz      .mantisa
+        cmp     al,'0'
+        jb      .exit
+        cmp     al,'9'
+        ja      .exit
+        fimul   [i10]
+        sub     al, '0'
+        push    eax
+        fiadd   dword [esp]
+        add     esp, 4
+        jmp     .loop.integer_part
 
   .mantisa:
-	xor	 ecx, ecx
-	xor	 eax, eax
-	cld
-	fxch	 st1
+        xor      ecx, ecx
+        xor      eax, eax
+        cld
+        fxch     st1
      @@:
 
-	lodsb
-	cmp	al,'0'
-	jb	.exit
-	cmp	al,'9'
-	ja	.exit
-	cmp	ecx,7*4
-	je	.exit		; max 7 digits in mantisa
-	sub	al,'0'
-	push	eax
-	fild	dword[esp]
-	fidiv	dword[convert_muler+4+ecx]
-	faddp
-	add	esp,4
-	add	ecx,4
-	jmp	@b
+        lodsb
+        cmp     al,'0'
+        jb      .exit
+        cmp     al,'9'
+        ja      .exit
+        cmp     ecx,7*4
+        je      .exit           ; max 7 digits in mantisa
+        sub     al,'0'
+        push    eax
+        fild    dword[esp]
+        fidiv   dword[convert_muler+4+ecx]
+        faddp
+        add     esp,4
+        add     ecx,4
+        jmp     @b
   .exit:
-	faddp
+        faddp
 
-	mov	eax, [.string]
-	cmp	byte [eax], '-'
-	jnz	@F
-	fchs
+        mov     eax, [.string]
+        cmp     byte [eax], '-'
+        jnz     @F
+        fchs
     @@:
-	cld
-	stc				; always returns no error
-	pop	esi ecx eax
-	ret
+        cld
+        stc                             ; always returns no error
+        pop     esi ecx eax
+        ret
 
 endp
-itoa:		   ; unsigned dword integer to ascii procedure
+itoa:              ; unsigned dword integer to ascii procedure
 ;     in   eax - variable
 ;          esi - Pointer to ascii string
 ;   out    esi - desired ascii string
 ;          edi - end of ascii string  - ptr to memory
  .temp_string  equ dword[ebp-36]
- .ptr	       equ dword[ebp-40]
- .var	       equ dword[ebp-44]
-	   push  ecx
-	   push  ebp
-	   mov	 ebp,esp
-	   sub	 esp,64
-	   mov	 .var,eax
-	   mov	 eax,-1
-	   lea	 edi,.temp_string
-	   cld
-	   mov	 ecx,9
-	   rep	 stosd	    ; make floor
+ .ptr          equ dword[ebp-40]
+ .var          equ dword[ebp-44]
+           push  ecx
+           push  ebp
+           mov   ebp,esp
+           sub   esp,64
+           mov   .var,eax
+           mov   eax,-1
+           lea   edi,.temp_string
+           cld
+           mov   ecx,9
+           rep   stosd      ; make floor
 
 
-	   mov	 .ptr,esi
-	   lea	 edi,.temp_string
-	   add	 edi,34
-	   std
-	   xor	 eax,eax
-	   stosb	       ; mark begin
-	   mov	 eax,.var
-	   mov	 esi,10
-	@@:
-	   xor	 edx,edx
-	   div	 esi
-	   xchg  eax,edx
-	   add	 al,'0'
-	   stosb
-	   xchg  eax,edx
-	   or	 eax,eax
-	   jnz	 @b
-	   stosb		     ; mark end
+           mov   .ptr,esi
+           lea   edi,.temp_string
+           add   edi,34
+           std
+           xor   eax,eax
+           stosb               ; mark begin
+           mov   eax,.var
+           mov   esi,10
+        @@:
+           xor   edx,edx
+           div   esi
+           xchg  eax,edx
+           add   al,'0'
+           stosb
+           xchg  eax,edx
+           or    eax,eax
+           jnz   @b
+           stosb                     ; mark end
 
-	   lea	 esi,.temp_string
-	   cld
-	@@:
-	   lodsb
-	   or	al,al
-	   jnz	@b
+           lea   esi,.temp_string
+           cld
+        @@:
+           lodsb
+           or   al,al
+           jnz  @b
 
-	   mov	edi,.ptr
-	 @@:
-	   lodsb
-	   stosb
-	   or	al,al
-	   jnz	@b
+           mov  edi,.ptr
+         @@:
+           lodsb
+           stosb
+           or   al,al
+           jnz  @b
 
-	   mov	esp,ebp
-	   pop	ebp
-	   pop	ecx
+           mov  esp,ebp
+           pop  ebp
+           pop  ecx
 ret
 if 1
 ftoa:
 ;   in  :  esi - pointer to  dword float
 ;          edi - pointer to ascii string
   .ptr_f     equ dword[ebp-4]
-  .sign      equ dword[ebp-8]	;  0 ->   less than zero, 1 - otherwise
+  .sign      equ dword[ebp-8]   ;  0 ->   less than zero, 1 - otherwise
   .ptr_ascii equ dword[ebp-12]
   .integer   equ dword[ebp-20]
   .fraction  equ dword[ebp-28]
   .status_orginal equ word[ebp-32]
   .status_changed equ word[ebp-34]
-	 push	  ecx
-	 push	  ebp
-	 mov	  ebp,esp
-	 sub	  esp,64
-	fninit
-	fnstcw	.status_orginal
-	mov	ax, .status_orginal
-	or	ax, 0000110000000000b
-	mov	.status_changed, ax
-	fldcw	.status_changed
+         push     ecx
+         push     ebp
+         mov      ebp,esp
+         sub      esp,64
+        fninit
+        fnstcw  .status_orginal
+        mov     ax, .status_orginal
+        or      ax, 0000110000000000b
+        mov     .status_changed, ax
+        fldcw   .status_changed
 ;       --------------------------------
 ;       check if signed
-	xor	eax, eax
-	fld	dword[esi]
-	fst	.sign
-	test	.sign, 80000000h
-	setz	al
-	mov	.sign, eax
+        xor     eax, eax
+        fld     dword[esi]
+        fst     .sign
+        test    .sign, 80000000h
+        setz    al
+        mov     .sign, eax
 
-	 mov	   .ptr_f,esi
-	 mov	   .ptr_ascii,edi
-	 fabs
-	 fld	   st0
-	 frndint
-	 fist	   .integer
-	 fsubp	   st1, st0
+         mov       .ptr_f,esi
+         mov       .ptr_ascii,edi
+         fabs
+         fld       st0
+         frndint
+         fist      .integer
+         fsubp     st1, st0
 
-	 mov	   eax,.integer
-	 mov	   esi,.ptr_ascii
-	 call	   itoa
+         mov       eax,.integer
+         mov       esi,.ptr_ascii
+         call      itoa
       ;  edi   ->   ptr to end of ascii string
-	 dec	   edi
-	 mov	   al,'.'
-	 stosb
+         dec       edi
+         mov       al,'.'
+         stosb
 
-	mov	ecx, 6	 ; max 6 digits in fraction part
+        mov     ecx, 6   ; max 6 digits in fraction part
     .loop:
-	fimul	[i10]
-	fld	st0
-	frndint
-	fist	.fraction
-	fsubp	st1, st0
-	mov	esi,edi
-	mov	eax,.fraction
-	add	al,'0'
-	stosb
-	ftst
-	fnstsw	ax
-	test	ax, 0100000000000000b
-	jz	@F
-	test	ax, 0000010100000000b
-	jz	.finish
+        fimul   [i10]
+        fld     st0
+        frndint
+        fist    .fraction
+        fsubp   st1, st0
+        mov     esi,edi
+        mov     eax,.fraction
+        add     al,'0'
+        stosb
+        ftst
+        fnstsw  ax
+        test    ax, 0100000000000000b
+        jz      @F
+        test    ax, 0000010100000000b
+        jz      .finish
     @@:
-	loop	.loop
+        loop    .loop
 if 0
-	fldcw	.status_orginal
-	fimul	[i10]
-	fist	.fraction
+        fldcw   .status_orginal
+        fimul   [i10]
+        fist    .fraction
     ;    mov     esi,edi
-	mov	eax,.fraction
-	add	al,'0'
-	stosb
+        mov     eax,.fraction
+        add     al,'0'
+        stosb
     ;    call    itoa
 ;       --------------------------------
 ;       restore previous values
     .finish:
       ;  fstp    st0
-	 ffree	   st
-	 mov	   eax,.fraction
-	 mov	   esi,edi
+         ffree     st
+         mov       eax,.fraction
+         mov       esi,edi
 ;         call      itoa
 
-	 add	   al,'0'
-	 stosb
+         add       al,'0'
+         stosb
 end if
  .finish:
   ffree st
-	 cmp	   .sign,0
-	 jnz	   @f
-	 mov	   esi,.ptr_ascii
-	 dec	   esi
-	 mov	   byte[esi],'-'
+         cmp       .sign,0
+         jnz       @f
+         mov       esi,.ptr_ascii
+         dec       esi
+         mov       byte[esi],'-'
        @@:
-	 mov	   esp,ebp
-	 pop	   ebp
-	 pop	   ecx
+         mov       esp,ebp
+         pop       ebp
+         pop       ecx
 
 ret
 end if
@@ -515,18 +515,18 @@ end if
 
 write_asc:
 
-    .counter	equ  dword[ebp-4]
-    .file_buff	equ  dword[ebp-8]
-	push  ebp
-	mov   ebp,esp
-	sub   esp,64
-     movzx   eax,[points_count_var]	 ;   -
-     shl     eax,6			 ;   Calc
-     movzx   ebx,[triangles_count_var]	 ;   aproximate
-     shl     ebx,5			 ;   size of
-     lea     ebx,[ebx*3]		 ;   asc file
-     add     eax,ebx			 ;   buffer.
-     add     eax,65536			 ;   -
+    .counter    equ  dword[ebp-4]
+    .file_buff  equ  dword[ebp-8]
+        push  ebp
+        mov   ebp,esp
+        sub   esp,64
+     mov     eax,[points_count_var]      ;   -
+     shl     eax,6                       ;   Calc
+     mov     ebx,[triangles_count_var]   ;   aproximate
+     shl     ebx,5                       ;   size of
+     lea     ebx,[ebx*3]                 ;   asc file
+     add     eax,ebx                     ;   buffer.
+     add     eax,65536                   ;   -
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or      eax,eax
      jnz     @f
@@ -534,51 +534,51 @@ write_asc:
     @@:
      mov     .file_buff,eax
 
-	fninit
-	mov   edi,eax  ;.file_buff;asc_file_buffer
-	mov   esi,asc_main_header
-	cld
+        fninit
+        mov   edi,eax  ;.file_buff;asc_file_buffer
+        mov   esi,asc_main_header
+        cld
       @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
       @@:
 
-	mov   esi,asc_info_header
+        mov   esi,asc_info_header
       @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
      @@:
-	push   esi  ; -> position in header info
-	movzx  eax,[points_count_var]
-	mov    esi,edi
-	call   itoa		 ; unsigned dword integer to ascii procedure
-	pop   esi
-	inc   esi
+        push   esi  ; -> position in header info
+        mov    eax,[points_count_var]
+        mov    esi,edi
+        call   itoa              ; unsigned dword integer to ascii procedure
+        pop   esi
+        inc   esi
       @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
       @@:
-	push  esi
-	movzx eax,[triangles_count_var]
-	mov   esi,edi
-	call  itoa
-	pop   esi
-	inc   esi
+        push  esi
+        mov   eax,[triangles_count_var]
+        mov   esi,edi
+        call  itoa
+        pop   esi
+        inc   esi
       @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
       @@:
 ;=============================================================
 ;================vertex list parser===========================
@@ -634,7 +634,7 @@ write_asc:
      @@:
        pop   ecx
        inc   ecx
-       cmp   cx,[points_count_var]
+       cmp   ecx,[points_count_var]
        jnz   .again_vertex
 
 
@@ -643,15 +643,15 @@ write_asc:
 
        mov  esi,asc_face_list_header
       @@:
-	lodsb
-	cmp   al,1	; all face header
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1      ; all face header
+        jz    @f
+        stosb
+        jmp   @b
       @@:
-	   ;=====================================
-	   ; ==============face list parser======
-	   ;=====================================
+           ;=====================================
+           ; ==============face list parser======
+           ;=====================================
        xor   ecx,ecx
      .again_face:
        push  ecx
@@ -680,46 +680,46 @@ write_asc:
 
        xor    ebx,ebx
       .next_face_index:
-	push   ebx
-	mov    ecx,.counter
-	lea    ecx,[ecx*3]
-	add    ecx,ecx
-	mov    eax,[triangles_ptr]
-	add    eax,ecx
-	movzx  eax,word[eax+ebx]
-	push   esi
-	mov    esi,edi
-	call   itoa
-	pop    esi
+        push   ebx
+        mov    ecx,.counter
+        lea    ecx,[ecx*3]
+        shl    ecx,2
+        mov    eax,[triangles_ptr]
+        add    eax,ecx
+        mov    eax,dword[eax+ebx]
+        push   esi
+        mov    esi,edi
+        call   itoa
+        pop    esi
        @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
       @@:
-	pop    ebx
-	add    ebx,2
-	cmp    ebx,6
-	jnz    .next_face_index
+        pop    ebx
+        add    ebx,4
+        cmp    ebx,12
+        jnz    .next_face_index
 
 ;        push   esi
-	mov   esi,asc_material
+        mov   esi,asc_material
      @@:
-	lodsb
-	cmp   al,1
-	jz    @f
-	stosb
-	jmp   @b
+        lodsb
+        cmp   al,1
+        jz    @f
+        stosb
+        jmp   @b
      @@:
 ;        pop   esi
 
-	 pop	ecx
-	inc    ecx
-	cmp    cx,[triangles_count_var]
-	jnz    .again_face
+         pop    ecx
+        inc    ecx
+        cmp    ecx,[triangles_count_var]
+        jnz    .again_face
 
-	; write file
+        ; write file
     sub  edi,.file_buff
     mov  [FileSize],edi
 
@@ -729,7 +729,7 @@ write_asc:
     invoke  CloseHandle,[hfile]
 
     invoke  VirtualFree, .file_buff , 0,  MEM_RELEASE
-    or	    eax,eax
+    or      eax,eax
     jnz     @f
     int3
 

@@ -1,7 +1,0 @@
-Succesful changes:
-1. Bit changed flat triangle proc -  paralell writing
-   pixels with writing to cache.
-2. New, based on Pablo Reda's writing plain line procedure,
-   Gouraud shaded lines rendering procedure.
-3. More elegant plain line writing proc.
-4. Drawing vector normals option. (separate button)
