@@ -1,0 +1,18 @@
+What new was implemented?:
+ + Several messages about current processed function appear on top bar.
+ + New uniqe detection of edges procedure.
+ + Teslation of chosen area, not only on whole object. I returned back to
+    prevoious avialable option but now is on 32 bit indexes and multithreaded.
+ + Dispalying information about object table: edges, faces, vertices count.
+ + Bit improved (?) merging triangles option.
+
+Bugs, that still present:
+ - Triangulation of 'Cordis Christi' object not correct.
+   Object degenerated - it need rewrite.
+ - In edit edges option apear some not needed additional edit bars.
+ - No ability to edit long pipe (but renedering  process OK).
+ - Saving only first 65535 vertices and triangles to 3ds file.( But saving to asc file - OK ).
+ - Many others :(
+
+
+

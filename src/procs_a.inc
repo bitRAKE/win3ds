@@ -1,567 +1,263 @@
-o_edges_list:   ; its too slow
-; in  ->
-;        eax - ptr to edges list in memory (there must be
-;              declared enough size of mem)
-;        ebx - ptr to faces
-;        ecx - faces(triangles) count
-;
-; out ->
-;        desired list, each edge in list as two dwords - indices
-;          two position in vertices list, pointed by [points_r_ptr]
-;        ecx - edges count
+do_edges_list:
+    push    ebp
+    mov     ebp,esp
+    sub     esp,32
 
-    push   ebp
-    mov    ebp,esp
-    sub    esp,50
-    emms
-    .new_ed        equ [ebp-4]
-    .edges_ptr     equ [ebp-8]
-    .triangles_ptr equ [ebp-12]
-    .tri_count     equ [ebp-16]
-    mov  .edges_ptr,eax
-    mov  .triangles_ptr,ebx
-    mov  .tri_count,ecx
+    .ed_cnt  equ [ebp-4]
+    .ed_ptr  equ [ebp-8]
+    .counter equ [ebp-12]
 
-    mov   eax,ecx
-    imul  eax,[i27]
-    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-    mov   .new_ed,eax
-    mov   edi,eax
-    mov   esi,.triangles_ptr
-    mov   ecx,.tri_count
+    prompt  prompt_edges
+
+    mov     ebx,[edges_ptr]
+    mov     eax,[triangles_ptr]
+    mov     ecx,[triangles_count_var]
   @@:
-    movdqu   xmm0,[esi]     ; do temporary list
-    movq     [edi],xmm0
-    pshufd   xmm0,xmm0,10001001b
-    movq     [edi+9],xmm0
-    psrldq   xmm0,4
-    movq     [edi+18],xmm0
-    mov      byte[edi+8],0
-    mov      byte[edi+17],0
-    mov      byte[edi+26],0
-    add      esi,12
-    add      edi,27
-    loop     @b
+    movdqu  xmm0,[eax]
+    movq    [ebx],xmm0
+    pshufd  xmm0,xmm0,11001001b
+    movq    [ebx+8],xmm0
+    pshufd  xmm0,xmm0,11001001b
+    movq    [ebx+16],xmm0
+    add     ebx,24
+    add     eax,12
+    loop    @b
 
-    mov      ecx,.tri_count
-    lea      ecx,[ecx*3]
-    mov      esi,.new_ed
-;    int3
-  .look_for:
-    movq     mm0,[esi]
-    movq     mm1,[esi]
-    pshufw   mm1,mm1,01001110b
-    lea       edi,[esi+9]
-    push      ecx
+if 0  ; sse 4
+
+    mov     ebx,[edges_ptr]
+    mov     ecx,[triangles_count_var]
+    mov     edx,ecx
+    and     edx,1b
+    shr     ecx,1
   @@:
-    movq      mm7,mm0
-    movq      mm6,mm1
-    pcmpeqd   mm7,[edi]
-    pcmpeqd   mm6,[edi]
-    pmovmskb  eax,mm7
-    pmovmskb  ebx,mm6
-    cmp       eax,0xff
-    je        .found
-    cmp       ebx,0xff
-    je        .found
-    add       edi,9
-    loop       @b
-    jmp        .non_red          ; unique edge
-   .found:
-    inc       byte[edi+8]
-   .non_red:
-    pop       ecx
-    add       esi,9
-    loop      .look_for
-  ;  int3
-    mov   edi,.edges_ptr   ; do final list
-    mov   esi,.new_ed
-    mov   ecx,.tri_count
-    xor   ebx,ebx
-    lea   ecx,[ecx*3]
-  .check:
-   cmp    byte[esi+8],1
-   je     @f
-   movq   mm0,[esi]
-   movq   [edi],mm0
-   inc    ebx
+    movdqa    xmm0,[ebx]
+    pshufd    xmm0,xmm0,10110001b
+    movdqa    xmm1,xmm0
+    pmaxud    xmm0,[ebx]
+    pminud    xmm1,[ebx]
+    pshufd    xmm0,xmm0,11111000b
+    pshufd    xmm1,xmm1,11111000b
+    punpckldq xmm1,xmm0
+    movdqa    [ebx],xmm1
+    add       ebx,16
+    loop      @b
+
+    cmp       edx,1
+    jne       @f
+    movq      xmm0,[ebx]
+    pshufd    xmm0,xmm0,11100001b
+    movdqa    xmm0,xmm1
+    pmaxud    xmm0,[ebx]
+    pminud    xmm1,[ebx]
+    punpckldq xmm1,xmm0
+    movq      [ebx],xmm1
   @@:
-   add    esi,9
-   add    edi,8
-   loop   .check
-
-   mov     eax,.new_ed
-   invoke  VirtualFree, eax , 0,  MEM_RELEASE
-;   mov    eax,ebx
-;   cdq
-;   div    [i3]
-   shl     ebx,1
-   mov     ecx,ebx
-   mov    esp,ebp
-   pop    ebp
-ret
-
-
-go_init_ed_th:   ;
-if 1    ;  roll off threads to easier debugging
-    invoke CreateThread,NULL,NULL,search_ed_th0,\
-           NULL,NORMAL_PRIORITY_CLASS,\
-           [ThreadID0]
-    mov    [hthread0],eax
-    invoke SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
-
-    invoke CreateThread,NULL,NULL,search_ed_th1,\
-           NULL,NORMAL_PRIORITY_CLASS,\
-           [ThreadID1]
-    mov    [hthread1],eax
-    invoke SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
-
- ;   invoke CreateThread,NULL,NULL, search_ed_th2,\
- ;          NULL,NORMAL_PRIORITY_CLASS,\
- ;          [ThreadID2]
- ;   mov    [hthread2],eax
- ;   invoke SetThreadPriority,hthread2,THREAD_PRIORITY_TIME_CRITICAL
- ;
- ;   invoke CreateThread,NULL,NULL,search_ed_th3,\
- ;          NULL,NORMAL_PRIORITY_CLASS,\
- ;          [ThreadID3]
- ;   mov    [hthread3],eax
- ;   invoke SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
-
-    mov    ebx,2  ;4
-    mov    esi,thread_array
-    mov    edi,hthread0
-  @@:
-    invoke SetThreadAffinityMask,[edi],[esi]
-    add    esi,4
-    add    edi,4
-    dec    ebx
-    jnz    @b
-
-  ;  invoke SetThreadAffinityMask, ;[hthread1],2
-  ;  invoke SetThreadAffinityMask, ;[hthread2],3
-  ;  invoke SetThreadAffinityMask, ;[hthread3],4
-
-    invoke ResumeThread,[hthread0]
-    invoke ResumeThread,[hthread1]
-;    invoke ResumeThread,[hthread2]
-;    invoke ResumeThread,[hthread3]
-
-    invoke WaitForMultipleObjectsEx,2,hthread0,1,-1,0
-    invoke CloseHandle,[hthread0]
-    invoke CloseHandle,[hthread1]
-;    invoke CloseHandle,hthread2
-;    invoke CloseHandle,hthread3
 end if
 
- ;   call   search_ed_th0
- ;   call   search_ed_th1
- ;   call   search_ed_th2
- ;   call   search_ed_th3
+
+    mov     ebx,[edges_ptr]
+    mov     ecx,[triangles_count_var]
+    lea     ecx,[ecx*3]
+  .mxd:
+    mov     eax,[ebx]
+    cmp     eax,[ebx+4]
+    jl      @f
+    movq    xmm0,[ebx]
+    pshufd  xmm0,xmm0,11100001b
+    movq    [ebx],xmm0
+  @@:
+    add     ebx,8
+    loop    .mxd
 
 
+   ; insert sort
+   mov    ebx,[edges_ptr]
+   mov    ecx,[triangles_count_var]
+   lea    ecx,[ecx*3]
 
+   mov    esi,ecx
+   shl    esi,3
+   add    esi,ebx
+
+ .ccc:
+   mov    eax,[ebx+8]
+   cmp    eax,[ebx]
+   jge    .g
+   movq   xmm0,[ebx+8]
+   push   ebx
+ .c:
+   cmp    ebx,esi
+   jge    .done
+   cmp    ebx,[edges_ptr]
+   jl     .done
+   cmp    eax,[ebx]
+   jge    .done
+   movq   xmm7,[ebx]
+   movq   [ebx+8],xmm7
+   sub    ebx,8
+   jnz    .c
+   add    ebx,8
+ .done:
+   movq   [ebx+8],xmm0
+ .p:
+   pop    ebx
+ .g:
+   add    ebx,8
+   dec    ecx
+   cmp    ecx,1
+   jnz    .ccc
+
+
+if 1
+
+  ; insert sort again
+   mov    ebx,[edges_ptr]
+   mov    ecx,[triangles_count_var]
+   lea    ecx,[ecx*3]
+   mov    esi,ecx
+   shl    esi,3
+   add    esi,ebx
+
+ .count:
+   push   ecx
+   push   ebx
+   xor    ecx,ecx
+   mov    eax,[ebx]          ; count
+ .aa:
+   inc    ecx
+   add    ebx,8
+   cmp    ebx,esi
+   jge    .br         ; break
+   cmp    eax,[ebx]
+   je     .aa
+   mov    .counter,ecx
+   pop    ebx
+   mov    edi,ebx
+   sub    edi,8
+   mov    edx,[ebx+8]
+ .ccc2:
+
+   cmp    ebx,esi
+   jbe    @f
+   add    esp,4
+   jmp    .ff
+ @@:
+   mov    eax,[ebx+12]
+   mov    edx,[ebx+8]
+   cmp    eax,[ebx+4]
+   jge    .g2
+   movq   xmm0,[ebx+8]
+   push   ebx
+ .c2:
+   cmp    eax,[ebx+4]
+   jge    .done2
+   movq   xmm7,[ebx]
+   movq   [ebx+8],xmm7
+
+   sub    ebx,8
+   cmp    ebx,edi
+   jz     @f
+   cmp    [ebx+8],edx
+   jz     .c2
+ @@:
+ .done2:
+   add    ebx,8
+   movq   [ebx],xmm0
+
+ .p2:
+   pop    ebx
+ .g2:
+   add    ebx,8
+   dec    ecx
+   cmp    ecx,1
+   jnz    .ccc2
+
+   pop    ecx
+   sub    ecx,.counter
+   add    ebx,8
+   ja     .count
+
+   jmp    .ff
+ .br: ;break
+   add   esp,8
+ .ff:
+
+end if
+
+   ; count edges
+   mov    ecx,0
+   mov    edx,[triangles_count_var]
+   lea    edx,[edx*3]
+   mov    ebx,[edges_ptr]
+;   mov    esi,edx
+;   shl    esi,3
+;   add    esi,[edges_ptr]
+ .nx:
+   movq    xmm0,[ebx]
+   add     ebx,8
+;   cmp     ebx,esi
+;   jae     @f
+   movq    xmm1,[ebx]
+; @@:
+   pcmpeqd xmm0,xmm1
+   pmovmskb eax,xmm0
+   and     eax,0xff
+   cmp     eax,0xff
+   jz      @f
+   inc     ecx
+  @@:
+   dec     edx
+   jnz     .nx
+
+
+   mov     .ed_cnt,ecx
+  ; int3
+   mov     ecx,[triangles_count_var]
+   lea     ecx,[ecx*3]
+   shl     ecx,3
+   add     ecx,65536
+   invoke  VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .ed_ptr,eax
+
+   mov      ebx,[edges_ptr]
+   mov      ecx,[triangles_count_var]
+   lea      ecx,[ecx*3]
+  .seek:
+   movq     xmm0,[ebx]
+   movq     xmm1,[ebx+8]
+   pcmpeqd  xmm1,xmm0
+   pmovmskb edx,xmm1
+   and      edx,0xff
+   cmp      edx,0xff
+   je       @f
+   movq     [eax],xmm0
+   add      eax,8
+ @@:
+   add      ebx,8
+   loop     .seek
+
+   invoke   VirtualFree ,[edges_ptr] ,0 , MEM_RELEASE
+
+   mov      eax,.ed_ptr
+   mov      ecx,.ed_cnt
+   mov      [edges_ptr],eax
+   mov      [edges_count],ecx
+
+   cls
+
+   mov      esp,ebp
+   pop      ebp
 ret
 
-search_ed_th0:
-  xor    eax,eax
-  call   search_ed_th
-  invoke SendMessage,hwnd ,WM_FINISH,0,0
-  invoke ExitThread,0
-ret
-
-search_ed_th1:
-  mov    eax,1
-  call   search_ed_th
-  invoke SendMessage,hwnd ,WM_FINISH,0,0
-  invoke ExitThread,1
-ret
-
-;search_ed_th2:
-;  mov    eax,2
-;  call   search_ed_th
-;  invoke SendMessage,hwnd ,WM_FINISH,0,0
-;  invoke ExitThread,2
-;ret
-
-;search_ed_th3:
-;  mov    eax,3               ;hwnd
-;  call   search_ed_th
-;  invoke SendMessage,hwnd ,WM_FINISH,0,0
-;  invoke ExitThread,3
-;ret
 
 
 
-search_ed_th:      ; for big ojects with many edges
-;in : eax - thread no
-;     esi - ptr to edges to compare
-;     ecx - edges count
-;     ebx - ptr to indicator - its a byte structure that shows
-;           if thread found edge in list
-;     xmm7  - current edge
-       push  ebp
-       mov   ebp,esp
-       sub   esp,70
-       and   ebp,-16
-       emms
-   .th_no         equ [ebp-4]
-   .indicator_ptr equ [ebp-8]
-   .cur_ed        equ [ebp-32]
 
-   ; parameters via globals coz some cpu registers are cleared after
-   ; divide to multithread
-
-     movaps xmm7,[edges_th_xmm7]
-     mov    esi,[edges_th_esi]
-     mov    ebx,edges_th_ebx
-     mov    ecx,[edges_th_ecx]
-
-
-
-       mov      .indicator_ptr,ebx
-       movdqa   .cur_ed,xmm7
-       mov      .th_no,eax
-       mov      edi,ecx
-       shr      ecx,1
-       imul     eax,ecx
-       and      edi,01b
-       shl      eax,3   ; 8 bytes per edge
-       add      esi,eax
-       cmp      .th_no,dword 3
-       jne      @f
-       add      ecx,edi
-    @@:
-    .search_edge:
-     cmp      ecx,30
-     jle      .search_one
-     movaps   xmm7,.cur_ed
-     movq     mm7,.cur_ed
-     pshufd   xmm7,xmm7,00000000b ;search for only one vertex
-                                  ; broadcasted one index
-     pshufw   mm7,mm7,01000100b
-   .search_simd:
-     cmp      ecx,30
-     jle      .search_one
-     pxor     mm0,mm0
-     mov      edx,esi
-     test     edx,1000b
-     je       @f
-     movq     mm0,[edx]
-     add      edx,8
-   @@:
-     movaps     xmm1,[edx]
-     movaps     xmm2,[edx+16]
-     movaps     xmm3,[edx+32]
-     movaps     xmm4,[edx+48]
-     movaps     xmm5,[edx+64]
-     movaps     xmm6,[edx+80]
-     movaps     xmm0,[edx+96]
-     movq       mm1,[edx+112]
-     movq       mm2,[edx+120]
-     movq       mm3,[edx+128]
-     movq       mm4,[edx+136]
-     movq       mm5,[edx+144]
-     movq       mm6,[edx+152]
-
-
-     pcmpeqd    xmm1,xmm7 ;.one_i
-     pcmpeqd    xmm2,xmm7 ;.one_i
-     pcmpeqd    xmm3,xmm7 ;.one_i
-     pcmpeqd    xmm4,xmm7 ;.one_i
-     pcmpeqd    xmm5,xmm7 ;.one_i
-     pcmpeqd    xmm6,xmm7 ;.one_i
-     pcmpeqd    xmm0,xmm7 ;.one_i
-     pcmpeqd    mm0,mm7
-     pcmpeqd    mm1,mm7
-     pcmpeqd    mm2,mm7
-     pcmpeqd    mm3,mm7
-     pcmpeqd    mm4,mm7
-     pcmpeqd    mm5,mm7
-     pcmpeqd    mm6,mm7
-
-     por        xmm1,xmm2
-     por        xmm3,xmm4
-     por        xmm5,xmm6
-     por        xmm1,xmm0
-     por        xmm3,xmm5
-     por        xmm1,xmm3
-
-     por        mm0,mm1
-     por        mm2,mm3
-     por        mm4,mm5
-     por        mm0,mm6
-
-     por        mm2,mm4
-     por        mm0,mm2
-
-     packssdw   mm0,mm0
-     movd       edx,mm0
-     pmovmskb   eax,xmm1
-     or         edx,eax
-     jnz        .search_one    ; check if its really edge
-                       ;ebx    ; not simple vertex
-     cmp        [edges_th_ebx], dword 0 ; check if any thread find edge
-     jne        .found
-     add        esi,160
-     sub        ecx,20
-     jnc        .search_simd
-     jmp        .nf
-
-  .search_one:
-     mov      edi,20
-   @@:
-     movq     xmm1,[esi]
-     movdqa   xmm0,.cur_ed
-     pshufd   xmm1,xmm1,00010100b  ; now search for 2 vertices ->
-     pshufd   xmm0,xmm0,01000100b  ; -> one edge
-     pcmpeqd  xmm1,xmm0
-
-     pmovmskb eax,xmm1
-     cmp      al,0xff
-     je       .found      ; found - edge exist in list,
-     shr      eax,8    ; so skip
-     cmp      al,0xff
-     je       .found
-     add      esi,8
-     sub      ecx,1
-     jz       @f
-     sub      edi,1
-     jnz      @b
-     or       ecx,ecx
-     jnz      .search_edge
-   @@:
-   .nf:
-   .break:
-     ;   edge not found in list
-     mov  ebx,.indicator_ptr
-     add  ebx,.th_no
-     xor  eax,eax
-     lock xchg  [ebx],al ;byte 0
-     add  esp,70
-     pop  ebp
-     ret
-     ;   edge found
-   .found:
-     mov  ebx,.indicator_ptr
-     add  ebx,.th_no
-     mov  eax,1
-     lock xchg [ebx],al ; byte 1
-     add  esp,70
-     pop  ebp
-ret
-
-
-
-do_edges_list:
-; in  ->
-;        eax - ptr to edges list in memory (there must be
-;              declared enough size of mem)
-;        ebx - ptr to faces
-;        ecx - faces(triangles) count
-;
-; out ->
-;        desired list, each edge in list as two words - indices
-;          two position in vertices list, pointed by [points_r_ptr]
-;        ecx - edges count
-
-     push  ebp
-     mov   ebp,esp
-     sub   esp,70
-     and   ebp,0xfffffff0
-     emms
-     .eedges_ptr     equ dword[ebp-4]
-     .ttriangles_ptr equ [ebp-8]
-     .ttri_count     equ dword[ebp-12]
-     .eedges_cnt     equ dword[ebp-16]
-     .eedge_fix      equ dword[ebp-36]
-     .ccur_edge      equ [ebp-32]
-     .oone_i         equ [ebp-48]
-     .eedges_ind     equ [ebp-52]  ; thread edges indicator
-
-     mov  .eedges_ptr,eax
-     mov  .ttriangles_ptr,ebx
-     mov  .ttri_count,ecx
-
-     mov     .eedges_cnt,1
-     movq    xmm0,[ebx]
-     movq    [eax],xmm0
-   .next_tri:
-     mov     .eedge_fix,0
-    ; load edge from triangles list
-     movdqu   xmm0,[ebx]
-     movdqa  .ccur_edge,xmm0
-   .seek:
-     mov      ecx,.eedges_cnt
-     mov      esi,.eedges_ptr
-
-   .search_edge:   ; does edge exist in list yet ?
-
-     cmp      ecx,30
-     jle      .search_one
-
-     cmp      ecx,100000  ; for large objects
-  ;   jmp      @f
-     jle      @f
-;in : eax  - thread no
-;     esi  - ptr to edges to compare
-;     ecx  - edges count
-;     ebx  - ptr to indicator - its a byte structure that shows
-;            if any thread found edge in list
-;     xmm7 - current edge
-  ;   lea    ebx,.edges_ind
-  ;   mov    dword[ebx],  0
-     mov    [edges_th_ebx],0
-     movaps xmm7,.ccur_edge
-
-     movaps [edges_th_xmm7],xmm7
-     mov    [edges_th_esi],esi
-
-     mov    [edges_th_ecx],ecx
-     push  ebx
-     call   go_init_ed_th
-     pop   ebx
-
-     mov    eax,[edges_th_ebx]
-     cmp    [edges_th_ebx],dword 0 ;.edges_ind,dword 0
-
-     ; if indictator <> 0 - edges found
-
-     jne    .ef
-     jmp    .store
-   @@:
-     movq     xmm7,.ccur_edge
-     pshufd   xmm7,xmm7,00000000b ;search for only one vertex
-  ;   movdqa .one_i,xmm7     ; broadcasted one index
-     movq     mm7,.ccur_edge
-     pshufw   mm7,mm7,01000100b
-
-   .search_simd:
-     cmp      ecx,30
-     jle      .search_one
-     pxor     mm0,mm0
-     mov      edx,esi
-     test     edx,1000b
-     je       @f
-     movq     mm0,[edx]
-     add      edx,8
-   @@:
-     movaps     xmm1,[edx]
-     movaps     xmm2,[edx+16]
-     movaps     xmm3,[edx+32]
-     movaps     xmm4,[edx+48]
-     movaps     xmm5,[edx+64]
-     movaps     xmm6,[edx+80]
-     movaps     xmm0,[edx+96]
-     movq       mm1,[edx+112]
-     movq       mm2,[edx+120]
-     movq       mm3,[edx+128]
-     movq       mm4,[edx+136]
-     movq       mm5,[edx+144]
-     movq       mm6,[edx+152]
-
-     pcmpeqd    xmm1,xmm7 ;.one_i
-     pcmpeqd    xmm2,xmm7 ;.one_i
-     pcmpeqd    xmm3,xmm7 ;.one_i
-     pcmpeqd    xmm4,xmm7 ;.one_i
-     pcmpeqd    xmm5,xmm7 ;.one_i
-     pcmpeqd    xmm6,xmm7 ;.one_i
-     pcmpeqd    xmm0,xmm7 ;.one_i
-     pcmpeqd    mm0,mm7
-     pcmpeqd    mm1,mm7
-     pcmpeqd    mm2,mm7
-     pcmpeqd    mm3,mm7
-     pcmpeqd    mm4,mm7
-     pcmpeqd    mm5,mm7
-     pcmpeqd    mm6,mm7
-
-     por        xmm1,xmm2
-     por        xmm3,xmm4
-     por        xmm5,xmm6
-     por        xmm1,xmm0
-     por        xmm3,xmm5
-     por        xmm1,xmm3
-
-     por        mm0,mm1
-     por        mm2,mm3
-     por        mm4,mm5
-     por        mm0,mm6
-
-     por        mm2,mm4
-     por        mm0,mm2
-
-     packssdw   mm0,mm0
-     movd       edx,mm0
-     pmovmskb   eax,xmm1
-     or         edx,eax
-     jnz        .search_one
-     add        esi,160
-     sub        ecx,20
-     jnc        .search_simd
-     jmp        .store
-
-    .search_one:
-     mov      edi,20
-   @@:
-     movq     xmm1,[esi]
-     movdqa   xmm0,.ccur_edge
-     pshufd   xmm1,xmm1,00010100b  ; now search for 2 vertices ->
-     pshufd   xmm0,xmm0,01000100b  ; -> one edge
-     pcmpeqd  xmm1,xmm0
-
-     pmovmskb eax,xmm1
-     cmp      al,0xff
-     je       .ef      ; found - edge exist in list,
-     shr      eax,8    ; so skip
-     cmp      al,0xff
-     je       .ef
-     add      esi,8
-     sub      ecx,1
-     jz       @f
-     sub      edi,1
-     jnz      @b
-     or       ecx,ecx
-     jnz      .search_edge
-   @@:
-   .store:
-     movdqa xmm0,.ccur_edge
-     mov    esi,.eedges_cnt
-     shl    esi,3
-     add    esi,[edges_ptr]
-     movq   [esi],xmm0
-
-     add    .eedges_cnt,1
-
-    .ef:    ; edge found
-     add    .eedge_fix,1
-     cmp    .eedge_fix,1
-     jz     .ed1
-     cmp    .eedge_fix,2
-     jz     .ed2
-     add    ebx,12
-     jmp  .next_tri
-
-   .ed1:
-   ; load next edge of the same triangle
-     movdqu  xmm0,[ebx]
-     pshufd  xmm0,xmm0,00001001b
-     movdqa  .ccur_edge,xmm0
-     jmp     .seek
-
-   .ed2:
-   ; ....and last
-     movdqu  xmm0,[ebx]
-     pshufd  xmm0,xmm0,01010010b
-     movdqa  .ccur_edge,xmm0
-     mov     eax,.ttri_count
-     sub     .ttri_count,1
-     jnz     .seek
-
-     mov     ecx,.eedges_cnt
-
-     add     esp,70
-     pop     ebp
-ret
 
 
 remove_redundant_vert:    ; remove redundand vertices
@@ -592,20 +288,27 @@ remove_redundant_vert:    ; remove redundand vertices
    .points_r_ptr         equ dword[ebp-44]
    .triangles_ptr        equ dword[ebp-48]
    .merge_mark           equ dword[ebp-64]
-   .aprox_vert           equ [ebp-80]
+   .aprox_vert           equ [ebp-80]     ; tolerancy
    .aprox_norm           equ [ebp-96]
-   .cn                   equ [ebp-112]
+   .cn                   equ [ebp-112]    ; cur normal
    .cn_ptr               equ dword[ebp-116]
+   .index_nv             equ dword[ebp-120]
+   .first_index          equ [ebp-124]
+   .second_index         equ [ebp-128]
+   .second_vert          equ [ebp-128-16]
 
     ; set approximation tolerancy
    movd    xmm7,eax
+
+   prompt  prompt_red_vert
+
    shufps  xmm7,xmm7,0
    movaps   .aprox_vert,xmm7
 
    mov     .merge_mark,0
    cmp     [nr_care_flag],0 ; care about normal ?
    je      @f
-   mov     ebx,0.001
+   mov     ebx,0.00001
    movd    xmm5,ebx
    shufps  xmm5,xmm5,0
    movaps  .aprox_norm,xmm5
@@ -693,12 +396,41 @@ end if
    mov   ecx,.points_count_var
  @@:
    movups xmm0,[esi]
-   movups [edi],xmm0
+   movaps [edi],xmm0
    mov    dword[edi+12],0x0 ; index and mark stamp
    add    esi,12
    add    edi,16
    sub    ecx,1
    jnz    @b
+
+ if 0
+   mov    esi,[edges_ptr]
+   mov    ecx,[edges_count]       ; not joining
+   mov   edi,.old_vertices_ptr
+  .check_edge:
+   mov    eax,[esi]               ; only merging
+   mov    ebx,[esi+4]
+   imul   eax,[i12]
+   imul   ebx,[i12]
+   add    eax,.points_r_ptr
+   add    ebx,.points_r_ptr
+   movups xmm0,[eax]
+   movups xmm1,[ebx]
+   movups xmm2,[eax]
+   subps  xmm2,[aprox_vert]
+   addps  xmm0,[aprox_vert]
+   cmpgtps xmm2,xmm1
+   cmpgtps xmm0,xmm1
+   xorps   xmm0,xmm2
+   movmskps edx,xmm0
+   and     edx,111b
+   cmp     edx,111b
+   jne     .frw
+   mov    edi
+
+  .frw:
+   loop    .check_edge
+end if
 
    mov      ebx,.old_vertices_ptr  ;[points_r_ptr]
    xor      ecx,ecx
@@ -709,6 +441,7 @@ end if
 
  .next_vert:
    push     ecx
+   mov      .first_index,ecx
    mov      .cnt_old_vert,ecx
    mov      ecx,.cn_ptr
    movups   xmm7,[ecx]
@@ -723,16 +456,20 @@ end if
    xor      ecx,ecx
  .look_for_red:
    push     ecx
+   mov      .index_nv,ecx
    cmp      dword[edx+12],-1
    je       .red_not_found  ; [edx+12] marked if redundant
+   push     dword[edx+12]
+   pop      dword .second_index
    movaps   xmm1,xmm0
    movaps   xmm6,xmm0
    subps    xmm1,.aprox_vert
    addps    xmm6,.aprox_vert
-   movups   xmm2,[edx]
-   cmpltps  xmm1,xmm2
-   cmpltps  xmm6,xmm2
+   cmpltps  xmm1,[edx]
+   cmpltps  xmm6,[edx]
    xorps    xmm1,xmm6
+;   movaps   xmm7,[edx]  ; xmm7 second vert
+;   movaps   .second_vert,xmm7
 
    movmskps eax,xmm1
    and      eax,0111b
@@ -740,7 +477,8 @@ end if
    jne      .red_not_found  ; redundant vetexr found ->
                             ; -> ecx - its index
    cmp      .merge_mark,0
-   je       @f               ; merge triangles cause
+   je       .ff               ; merge triangles cause
+
    movaps   xmm1,.cn         ; according to normal vect
    movaps   xmm6,.cn
    subps    xmm1,.aprox_norm
@@ -753,7 +491,71 @@ end if
    and      eax,0111b
    cmp      eax,0111b
    jne      .red_not_found
-  @@:
+
+if 1
+   mov      esi,[edges_ptr]
+   push     edi
+   push     ecx
+   mov      ecx,[edges_count]
+   shr      ecx,2   ; 4 edges per turn
+ .check_edge:
+ ;  int3
+   movq     xmm1,.second_index
+   pshufd   xmm1,xmm1,01000100b
+   movaps   xmm2,xmm1
+   pshufd   xmm2,xmm2,00010001b
+   movaps   xmm3,xmm2
+   movaps   xmm4,xmm1
+
+   pcmpeqd  xmm1,[esi]
+   pcmpeqd  xmm2,[esi]
+   pcmpeqd  xmm3,[esi+16]
+   pcmpeqd  xmm4,[esi+16]
+   movaps   xmm5,xmm1
+   pshufd   xmm5,xmm5,10110001b
+   pand     xmm1,xmm5
+   movaps   xmm5,xmm2
+   pshufd   xmm5,xmm5,10110001b
+   pand     xmm2,xmm5
+   movaps   xmm5,xmm3
+   pshufd   xmm5,xmm5,10110001b
+   pand     xmm3,xmm5
+   movaps   xmm5,xmm4
+   pshufd   xmm5,xmm5,10110001b
+   pand     xmm4,xmm5
+   por      xmm1,xmm2
+   por      xmm3,xmm4
+   por      xmm1,xmm3
+   pmovmskb eax,xmm1
+;   pmovmskb edi,xmm1
+   add      esi,32
+ ;  ror      edi,16
+ ;  or       eax,edi
+   or       al,ah
+   and      eax,0xff
+   cmp      eax,0xff
+   je       @f
+   dec      ecx
+   jnz      .check_edge
+   pop      ecx
+   pop      edi
+   jmp      .red_not_found
+ @@:
+   pop      ecx
+   pop      edi
+end if
+
+  .ff:
+ ;  mov     esi,[edges_ptr]
+ ;  movd    xmm0,ecx
+ ;  pshufd  xmm0,xmm0,0
+ ;  pcmpeqd xmm0,[esi]
+ ;  cmp     [esi],ecx
+ ;  je      @f
+ ;
+ ; @@:
+
+
    mov     dword[edx+12],-1   ; mark red
   ; renew triangles list
    mov     esi,.triangles_ptr
@@ -778,8 +580,15 @@ end if
    cmp     ecx,.points_count_var
    jne     .look_for_red       ; look for redundant
 
+
    mov     eax,.cur_new_vertices_ptr
-   movups  [eax],xmm0
+;   subps   xmm0,.second_vert      ; xmm7 second vert
+;   divps   xmm0,[f2x4]
+;   addps   xmm0,.second_vert
+
+
+
+   movaps  [eax],xmm0
    push    .cnt_old_vert
    pop     dword[eax+12]
    add     .cur_new_vertices_ptr,16
@@ -943,10 +752,12 @@ end if
   invoke   VirtualFree ,.new_vertices_ptr ,0 , MEM_RELEASE
   invoke   VirtualFree ,.old_vertices_ptr ,0 , MEM_RELEASE
   invoke   VirtualFree ,.temp_tri_ptr ,0 , MEM_RELEASE
+
+  cls      ;macro
   add      esp,256
   pop      ebp
 ret
-
+if 0
 set_triangulize_rect:
 ; in eax - coords y shl 16 + x
         movd      xmm0,eax
@@ -963,9 +774,19 @@ set_triangulize_rect:
         movlps    qword[tri_area_x2],xmm0
   .end:
 ret
-
+end if
 
 draw_triangulize_rect:
+    ;at 1st clear teslate area buff
+
+    xor   eax,eax          ; clear
+    mov   edi,[edit_tri_area_ptr]
+    movzx ebx,[xres_var]
+    movzx ecx,[yres_var]
+    imul  ecx,ebx
+    shr   ecx,4
+    call  fill_aligned
+
     movups    xmm0,dqword[tri_area_x1]
     cvtps2dq  xmm0,xmm0
     shufps    xmm0,xmm0,11011000b
@@ -982,22 +803,115 @@ draw_triangulize_rect:
     movd     mm3,ecx
 
     call      write_frame
-    mov       ecx,65533         ; other const mark
+    mov       ecx,1         ; other const mark
     movlps    xmm0,qword[tri_area_x1]
     movzx     edx,[xres_var]
     sub       edx,4
     movzx     esi,[yres_var]
     sub       esi,4
-    call      bar_edge
+    call      bar_tri_area
 
-    mov       ecx,65532
+    mov       ecx,0
     movlps    xmm0,qword[tri_area_x2]
     movzx     edx,[xres_var]
     sub       edx,4
     movzx     esi,[yres_var]
     sub       esi,4
-    call      bar_edge
+    call      bar_tri_area
 ret
+bar_tri_area:
+ ;  ecx - signature - 0 / 1
+ ;  xmm0 - coordinates
+ ;  edx  - yresm4
+ ;  esi  - xresm4
+    push     ebp
+    mov      ebp,esp
+
+    .xresm4   equ ebp-4
+    .yresm4   equ ebp-8
+    .ed       equ ebp-12
+    .add_tb   equ ebp-16
+    .add      equ ebp-20
+
+    push     edx
+    push     esi
+    push     ecx
+    movzx    eax,[xres_var]
+    sub      eax,6
+;    shl      eax,2
+    push     eax
+    shl      eax,2
+    push     eax
+
+    cvtps2dq xmm0,xmm0
+    movd     eax,xmm0
+    psrldq   xmm0,4
+    movd     ebx,xmm0
+    cmp      eax,5
+    jle      .skip
+    cmp      ebx,5
+    jle      .skip
+    cmp      ebx,dword[.yresm4]
+    jge      .skip
+    cmp      eax,dword[.xresm4]
+    jge      .skip
+
+    sub      eax,3
+    sub      ebx,3
+    xchg     eax,ebx
+    movzx    edx,[xres_var]
+    mul      edx
+    add      ebx,eax
+    mov      eax,ebx
+    shl      eax,2
+    mov      edi,eax
+    add      edi,[screen_ptr]
+;    mov      ecx,ebx
+;    shr      ebx,2
+;    and      ecx,11b
+;    add      ebx,[edit_tri_area_ptr]
+
+    and      dword[.ed],1b
+  ;  draw bar 6x6
+    mov      eax,6
+
+ .oop_ed:
+    push     eax
+    mov      eax,6
+  .oop1:
+    push     ebx
+    mov      ecx,ebx
+    shr      ebx,2
+    and      ecx,11b
+    add      ebx,[edit_tri_area_ptr]
+    mov      dword[edi],0x00ffff00
+    add      ecx,ecx
+    inc      ecx
+    cmp      dword[.ed],0
+    jne      @f
+    bts      [ebx],ecx
+    jmp      .f
+  @@:
+    inc      ecx
+    bts      [ebx],ecx
+  .f:
+    pop      ebx
+    add      ebx,1
+    add      edi,4
+    dec      eax
+    jnz      .oop1
+    add      edi,[.add]
+    add      ebx,[.add_tb]
+    pop      eax
+    dec      eax
+    jnz     .oop_ed
+  .skip:
+   mov       esp,ebp
+   pop       ebp
+ret
+
+
+
 
 calc_shadow:  ; calc shadow 4X4 matrix
  ; in esi -> light vector - ptr to 3 dwords float
@@ -1213,7 +1127,7 @@ apply_displacement_from_tex:
         push  ebp
         mov   ebp,esp
         sub   esp,128
-
+        prompt prompt_displ
         xor   ecx,ecx
       .next_vert:
         push   ecx                      ; ecx - vertex counter
@@ -1276,7 +1190,7 @@ apply_displacement_from_tex:
         inc    ecx
         cmp    ecx,[points_count_var]
         jnz    .next_vert
-
+        cls
         mov    esp,ebp
         pop    ebp
 

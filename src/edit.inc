@@ -606,6 +606,8 @@ clear_edit_buf:
     imul  ecx,ebx
     shl   ecx,2
     call  fill_aligned
+
+
 ret
 
 write_edit_bars_vert:

@@ -1,34 +1,230 @@
 
 tri_fc_th0:
   xor    eax,eax
-  call   tri_fc_th
+  movaps xmm0,xword[tri_area_x1]
+  call   tri_fc_th_frame
   invoke SendMessage,hthread0 ,WM_FINISH,0,0
   invoke ExitThread,0
 ret
 
 tri_fc_th1:
   mov    eax,1
-  call   tri_fc_th
+  movaps xmm0,xword[tri_area_x1]
+  call   tri_fc_th_frame
   invoke SendMessage,hthread1 ,WM_FINISH,0,0
   invoke ExitThread,1
 ret
 
 tri_fc_th2:
   mov    eax,2
-  call   tri_fc_th
+  movaps xmm0,xword[tri_area_x1]
+  call   tri_fc_th_frame
   invoke SendMessage,hthread2 ,WM_FINISH,0,0
   invoke ExitThread,2
 ret
 
 tri_fc_th3:
   mov    eax,3               ;hwnd
-  call   tri_fc_th
+  movaps xmm0,xword[tri_area_x1]
+  call   tri_fc_th_frame
   invoke SendMessage,hthread3,WM_FINISH,0,0
   invoke ExitThread,3
 ret
-tri_fc_th:
+tri_fc_th_frame:
+;   triangulize threaded proc
 ;   in: eax - th id
-;
+;       xmm0 - triang area as 4 dwords
+
+   .tri_frame    equ  [ebp-16]
+   .vert_rot     equ  [ebp-32]
+   .vert_counter equ  [ebp-36]
+   push     ebp
+   mov      ebp,esp
+   sub      esp,64
+   and      ebp,-16
+   movaps   .tri_frame,xmm0
+
+   emms
+   mov      edi,[new_tri_ptr]  ; mem buffer
+   mov      ecx,[triangles_count_var]
+   mov      ebx,[triangles_count_var]
+   and      ebx,0011b
+   shr      ecx,2
+   mov      edx,ecx
+   imul     edx,eax
+   imul     edx,[i12]
+   cmp      eax,3
+   jne      @f
+   add      ecx,ebx
+ @@:
+   mov      esi,[triangles_ptr]
+   add      esi,edx
+   shl      edx,2
+   add      edi,edx
+
+   ; do new triangles list
+  .look_for:
+   push     ecx
+
+   mov      ecx,3
+   mov      .vert_counter,dword 0
+  .search:    ; search through edges list
+   push     ecx
+   cmp      ecx,3
+   jne      @f
+   movq     mm0,[esi]
+   movq     mm1,[esi]
+   pshufw   mm1,mm1,01001110b
+   jmp      .do
+ @@:
+   cmp      ecx,2
+   jne      @f
+   movq     mm0,[esi+4]
+   movq     mm1,[esi+4]
+   pshufw   mm1,mm1,01001110b
+   jmp      .do
+ @@:
+   movdqu   xmm0,[esi]
+   pshufd   xmm0,xmm0,00001000b
+   movdq2q  mm0,xmm0
+   movdq2q  mm1,xmm0
+   pshufw   mm1,mm1,01001110b
+ .do:
+   mov      ebx,[edges_ptr]
+   xor      edx,edx      ; edx - edges counter == index
+   mov      ecx,[edges_count]
+  @@:
+   movq     mm2,mm0
+   movq     mm3,mm1
+   pcmpeqd  mm2,[ebx]
+   pcmpeqd  mm3,[ebx]
+   pmovmskb eax,mm2
+   cmp      eax,0xff
+   je       .found
+   pmovmskb eax,mm3
+   cmp      eax,0xff
+   je       .found
+   add      edx,1
+   add      ebx,8
+   sub      ecx,1
+   jnz      @b
+  ; pop      ecx
+  ; jmp      .next
+  ; int3    ; sth not ok
+  ; prompt -  object degenerated
+  .found:
+   add      edx,[points_count_var]
+   mov      [edi],edx  ; index of vert temporaly to new triangles list
+   ; rotate, scale and translate this vertex
+   ; and check if it lay in triangulation frame
+   shl      edx,2
+   pushad
+   push     esi
+   push     edi
+;   push     ecx
+   push     ebx
+
+   lea      esi,[edx*3]
+   add      esi,[new_vert_ptr]
+
+   lea    ebx,[matrix_scaled]
+   mov    ecx,1
+   lea    edi,.vert_rot
+   call   rotary
+
+   movaps   xmm2,.tri_frame
+   movaps   xmm0,.vert_rot
+   movhlps  xmm3,xmm2
+   movaps   xmm1,.vert_rot
+   movdqu   xmm4,[xxadd]
+   cvtdq2ps xmm4,xmm4
+   addps    xmm0,xmm4
+   addps    xmm1,xmm4
+   cmpltps  xmm2,xmm0
+   cmpltps  xmm3,xmm1
+   xorps    xmm3,xmm2
+   movmskps eax,xmm3
+   and      eax,11b
+   cmp      eax,11b
+   jne      .no_in_f
+   ; vert of tri in frame area
+   cmp      [td_wp_flag],0
+   je       @f    ;whole, both pos & negative
+   movmskps eax,xmm0
+   and      eax,100b
+   cmp      eax,100b
+   jne      .no_in_f
+  @@:
+   add      dword .vert_counter,1
+   ; vertices count in trianglation area
+ .no_in_f:
+
+   pop     ebx
+;   pop     ecx
+   pop     edi
+   pop     esi
+   popad
+   add      edi,4
+   pop      ecx
+   sub      ecx,1
+   jnz      .search
+
+   sub      edi,12
+   cmp      dword .vert_counter,3
+   jge      .do_tri   ; tri full in triangulize area
+ @@:
+   pxor     xmm5,xmm5
+   movdqu   xmm4,[esi]
+   movdqu   [edi],xmm4
+ ;  cld
+ ;  movsd
+ ;  movsd
+ ;  movsd
+   movdqu   [edi+12],xmm5
+   movdqu   [edi+16+12],xmm5
+   movd     [edi+32+12],xmm5
+   jmp      .next
+ .do_tri:
+   movd     mm4,[edi]  ;   (x)mm4 - (x)mm6   ->  indexes
+   movd     mm5,[edi+4]
+   movd     mm6,[edi+8]
+   movd     xmm4,[esi]
+   movd     xmm5,[esi+4]
+   movd     xmm6,[esi+8]
+
+   movd     [edi],xmm4     ; indexes in new triangles list
+   movd     [edi+4],mm4
+   movd     [edi+8],mm6
+
+   movd     [edi+12],mm4
+   movd     [edi+16],mm5
+   movd     [edi+20],mm6
+
+   movd     [edi+24],mm4
+   movd     [edi+28],xmm5
+   movd     [edi+32],mm5
+
+   movd     [edi+36],mm6
+   movd     [edi+40],mm5
+   movd     [edi+44],xmm6
+  .next:
+   add      edi,48
+   pop      ecx
+   add      esi,12
+   sub      ecx,1
+   jnz      .look_for
+
+
+   add     esp,64
+   pop     ebp
+
+ret
+
+tri_fc_th:
+;   triangulize threaded proc
+;   in: eax - th id
+
+
    emms
    mov      edi,[new_tri_ptr]  ; mem buffer
    mov      ecx,[triangles_count_var]
@@ -135,9 +331,7 @@ tri_fc_th:
    jnz      .look_for
 
 ret
-
-
-triangulize_all_faces:
+triangulize_all_faces:   ;all faces from teslate area
 ; in:
 ;  uses global variables that describes triangles, vertices and edges
 ;  eax - thread id
@@ -148,11 +342,13 @@ triangulize_all_faces:
    mov  ebp,esp
    sub  esp,100
    and  ebp,0xfffffff0
+   prompt  prompt_tri
    .new_vert_ptr equ [ebp-4]
    .new_tri_ptr  equ [ebp-8]
    .new_edge_ptr equ [ebp-12]
    .th_no        equ [ebp-16]
    .end_tri      equ [ebp-20]
+   .tri_ptr      equ [ebp-24]
    mov    .th_no,eax
    mov    eax,[edges_count]
    add    eax,[points_count_var]
@@ -162,6 +358,7 @@ triangulize_all_faces:
 
    invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    mov    .new_vert_ptr,eax
+   mov    [new_vert_ptr],eax
    mov    esi,[points_r_ptr]
    mov    edi,eax
    mov    ecx,[points_count_var]
@@ -205,6 +402,13 @@ triangulize_all_faces:
    invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    mov      .new_tri_ptr,eax
    mov      [new_tri_ptr],eax
+
+;   mov      eax,[triangles_count_var]
+;   add      eax,10
+;   shl      eax,4
+;   lea      eax,[eax*3]
+;   invoke VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+;   mov      .tri_ptr,eax
 
 
    invoke CreateThread,NULL,NULL,tri_fc_th0,\
@@ -254,23 +458,53 @@ triangulize_all_faces:
    invoke  VirtualFree ,[triangles_ptr],0 , MEM_RELEASE
 
 
-   push   dword .new_vert_ptr
-   pop    [points_r_ptr]
+   push      dword .new_vert_ptr
+   pop       [points_r_ptr]
+
+
+
+
+if 1
+   mov       esi,.new_tri_ptr
+   mov       edi,.new_tri_ptr
+   mov       ecx,[triangles_count_var]
+   shl       ecx,2
+   xor       edx,edx
+ .remove:
+   cmp       dword[esi],0
+   jne       @f
+   cmp       dword[esi+4],0
+   jne       @f
+   cmp       dword[esi+8],0
+   jne       @f
+   add       esi,12
+   loop      .remove
+   jmp       .done
+  @@:
+   movdqu    xmm0,[esi]
+   movq      [edi],xmm0
+   psrldq    xmm0,8
+   movd      [edi+8],xmm0
+   add       edi,12
+   add       edx,1
+   add       esi,12
+   loop      .remove
+  .done:
+end if
+
    push   dword .new_tri_ptr
    pop    [triangles_ptr]
 
-
-
    mov    eax,[edges_count]
    add    [points_count_var],eax
-   mov    eax,[edges_count]
-   lea    eax,[eax*3]
-   mov    [edges_count],eax
-   mov    eax,[triangles_count_var]
-   shl    eax,2
-   mov    [triangles_count_var],eax
+;   mov    eax,[edges_count]
+;   lea    eax,[eax*3]
+;   mov    [edges_count],eax
+;   mov    eax,[triangles_count_var]
+;   shl    eax,2
+   mov    [triangles_count_var],edx
 
-
+   cls ;macro
 
 
    add  esp,100
@@ -363,6 +597,8 @@ remove_unused_vertices:
   mov   .points_ptr,ebx
   mov   .triangles_count,ecx
   mov   .points_count,edx
+
+  prompt  prompt_unused_vert
 
   mov     eax,[points_count_var]
   shl     eax,4
@@ -466,7 +702,7 @@ remove_unused_vertices:
   jnz    @b
 
   invoke  VirtualFree ,.new_vert_with_old_i_ptr,0 , MEM_RELEASE
-
+  cls
   mov   ecx,.points_new_cnt
 
   mov   esp,ebp

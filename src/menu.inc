@@ -4,11 +4,11 @@
 write_text:
 ;   eax - x * 65536 + y -> where to display
 ;   ebx - pointer to character table
-;   ecx - size x * 65536 + size y -> size of menu_screen
+;   ecx - size x * 65536 + size y -> size of screen buffer
 ;   esi - pointer to ASCIIZ string to display
-;   edi - pointer to menu_screen
- .x	       equ word   [ebp-2]
- .y	       equ word   [ebp-4]
+;   edi - pointer to screen buffer
+ .x            equ word   [ebp-2]
+ .y            equ word   [ebp-4]
  .chr_tab_ptr  equ dword  [ebp-8]
  .xres_m       equ word   [ebp-10]
  .yres_m       equ word   [ebp-12]
@@ -38,7 +38,7 @@ write_text:
   ;    shl    ebx,8
       shl    ebx,4
       add    eax,ebx
-      add    eax,.chr_tab_ptr	; eax -> cur position in chr table
+      add    eax,.chr_tab_ptr   ; eax -> cur position in chr table
 
       movzx  ebx,.y
       movzx  ecx,.xres_m
@@ -67,11 +67,11 @@ write_text:
       shl    ecx,2
    ;   sub    ecx,32
 
-      add    ebx,ecx	   ; .xres_m menu buffer width*4 in dwords
-      add    eax,16	   ; 16 chr_tab width  (in bytes)
+      add    ebx,ecx       ; .xres_m menu buffer width*4 in dwords
+      add    eax,16        ; 16 chr_tab width  (in bytes)
       pop    ecx
       loop   .loop1
-      add    .x,8	  ; 8 points of the screen
+      add    .x,8         ; 8 points of the screen
       add    esi,1
       cmp    [esi],byte 0
       jne    .decode  ; next char ?
@@ -83,9 +83,9 @@ write_frame:
     ; mm1 - buffer ptr
     ; mm2 - width
     ; mm3 - color
-    ;	[screen_width_var] - width
-    ;	[lbuffer_ptr]	   - pointer/handle to scr buffer
-    ;	[line_color]	   - color
+    ;   [screen_width_var] - width
+    ;   [lbuffer_ptr]      - pointer/handle to scr buffer
+    ;   [line_color]       - color
      ; eax - x2 shl 16 + x1
      ; ebx - y2 shl 16 + y1
 

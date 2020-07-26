@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds23 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds24 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -14,7 +14,7 @@
 ;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
 ;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
 ;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
-;; tthsqe, J. Burkardt, Morgan McGuire and others...
+;; tthsqe, J. Burkardt, Morgan McGuire and many others...
 ;;
 ;; Program needs SSE3 extension.
 ;;
@@ -60,7 +60,7 @@
 ;;          F11 / 'run/stop' button - main rotary on/off;
 ;;
 ;;          F12 / 'rotary' - main rotary cyclic switching - around axis
-;;             X, Y, Z;
+;;             X, Y, Z and custom - use mouse and hold it's left button;
 ;;
 ;;          D  / 'do displ.' - do displacement mapping texture dependent;
 ;;
@@ -110,12 +110,12 @@
 ;;             hold right mouse button and move them - rotate pipe project,
 ;;             pressing once again 'Long pipe ' menu button - render pipe;
 ;;
-;;            'Lp segs cn' menu button - determin long pipe segments count;
+;;            'Lp segs cn' menu button - determine long pipe segments count;
 ;;
 ;;            'Lp Bez/Bsp' button - determine curve type long pipe based,
 ;;             options Bezier / Bspline;
 ;;
-;;            'Lp quality' - determine long pipe quality (traiangles count
+;;            'Lp quality' - determine long pipe quality (triangles count
 ;;             per segment;
 ;;
 ;;            'NextM edit' menu button - edit next (earliest loaded joined)
@@ -157,3 +157,4 @@
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+

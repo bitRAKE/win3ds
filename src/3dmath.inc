@@ -471,6 +471,7 @@ align 32
     movlps   [edi],xmm0
     movhlps  xmm0,xmm0
     movss    [edi+8],xmm0
+  ;  movups   [edi],xmm0
 
     add      esi,12
     add      edi,12
