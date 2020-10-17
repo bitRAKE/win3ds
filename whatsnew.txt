@@ -1,18 +1,17 @@
-What new was implemented?:
- + Several messages about current processed function appear on top bar.
- + New uniqe detection of edges procedure.
- + Teslation of chosen area, not only on whole object. I returned back to
-    prevoious avialable option but now is on 32 bit indexes and multithreaded.
- + Dispalying information about object table: edges, faces, vertices count.
- + Bit improved (?) merging triangles option.
-
-Bugs, that still present:
- - Triangulation of 'Cordis Christi' object not correct.
-   Object degenerated - it need rewrite.
- - In edit edges option apear some not needed additional edit bars.
- - No ability to edit long pipe (but renedering  process OK).
- - Saving only first 65535 vertices and triangles to 3ds file.( But saving to asc file - OK ).
- - Many others :(
-
-
-
+What's new in version 25?
+1. Ability to edit bezier patches. To edit patches press E key or  'b. derives'
+   button - draw bezier derives, before that select bezier object you want to
+   edit - press B  key or 'bezier sr.' button times you need, stop animation  
+   (press F11 key or button 'run/stop').  Now edit by  moving yellow bars 
+   with pressed left mouse button, when left button is released new position
+   of bar and bezier derive is accepted. Bezier patches are recalculated
+   permanently.  To achive previous geometry restart app.
+2. I took attempt to removing inside faces and vertices - it means faces that
+    from all points of view are hidden. It process (near) correctly when 
+   triangles are relative not so small. Try to use slecteing 'Rm ins fac' button. 
+3. I try with new rendering model - fur processing. In this model clipping 
+   was not maked - if object excedess screen app will hang.
+4. I remove some bugs. (But some  still are present).
+                               
+                                  Maciej Guba, Oct 2020 .
+                                  Enjoy ! 

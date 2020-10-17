@@ -1,6 +1,20 @@
 ; drawing single Bezier curve procedures
 ; author : Maciej Guba aka macgub
-; web	 : http://macgub.vxm.pl
+; web    : http://macgub.vxm.pl
+
+
+ ;    universal formula  to get Bezier curve
+ ;   P.x= (1-t)^3*P_1.x + 3*(1-t)^2*t*P_2.x + 3*(1-t)*t^2*P_3.x + t^3*P_4.x
+ ;   P.y= (1-t)^3*P_1.y + 3*(1-t)^2*t*P_2.y + 3*(1-t)*t^2*P_3.y + t^3*P_4.y
+ ;   P.z= (1-t)^3*P_1.z + 3*(1-t)^2*t*P_2.z + 3*(1-t)*t^2*P_3.z + t^3*P_4.z
+ ;   px = a*p1x + b*p2x + c*p3x + d*p4x
+ ;   a  = (1-t)^3
+ ;   b  = 3*(1-t)^2*t
+ ;   c  = 3*(1-t)*t^2
+ ;   d  = t^3
+
+
+
 draw_curve:
 ;in   esi - ptr to Bezier point list
     .Bez_cur_ptr equ [ebp-4]
@@ -9,22 +23,22 @@ draw_curve:
     sub   esp,64
 
     mov .Bez_cur_ptr, esi
-if 0 ;	Ext >= AVX
+if 0 ;  Ext >= AVX
     fninit
     fld1
-    fidiv	  [maxcountervar]
-    fst 	  [step]
+    fidiv         [maxcountervar]
+    fst           [step]
     vbroadcastss  ymm0,[step]
-    vmulps	  ymm1,ymm0,[const8]
-    vmovaps	  [step8],ymm1
+    vmulps        ymm1,ymm0,[const8]
+    vmovaps       [step8],ymm1
 
-    vmulps	  ymm0,ymm0,[const1234]  ;5678
-    vmovaps	  [t1],ymm0
-    movzx	  eax,[maxcountervar]
-    mov 	  ebx,eax
-    shr 	  eax,3
-    and 	  ebx,0x00000007
-    mov 	  [rest],ebx
+    vmulps        ymm0,ymm0,[const1234]  ;5678
+    vmovaps       [t1],ymm0
+    movzx         eax,[maxcountervar]
+    mov           ebx,eax
+    shr           eax,3
+    and           ebx,0x00000007
+    mov           [rest],ebx
   .oop:
     push     eax
 
@@ -143,7 +157,7 @@ if 0 ;	Ext >= AVX
     vmovaps [t1],ymm4
     pop    eax
     dec    eax
-    or	   eax,eax   ;[maxcountervar]
+    or     eax,eax   ;[maxcountervar]
     jnz    .oop
 else
 
@@ -273,7 +287,7 @@ else
     movups [t1],xmm4
     pop    eax
     dec    eax
-    or	   eax,eax   ;[maxcountervar]
+    or     eax,eax   ;[maxcountervar]
     jnz    .oop
 ;    mov   [Bsave_flag],0
 
@@ -289,8 +303,8 @@ end if
 
   .draw_last:
     mov    eax,[rest]
-    or	   eax,eax
-    jz	   .end
+    or     eax,eax
+    jz     .end
     push   dword[t4]
     pop    [t]
  .loop_rest:
@@ -322,31 +336,31 @@ end if
     movss  [t],xmm4
     pop    eax
     dec    eax
-    or	   eax,eax   ;[maxcountervar]
+    or     eax,eax   ;[maxcountervar]
     jnz    .loop_rest
   .end:
-   mov	 esp,ebp
-   pop	 ebp
+   mov   esp,ebp
+   pop   ebp
 ret
 if 0 ; Ext >= AVX
 calc_voxelAVX:
-  vbroadcastss	ymm0,[const1]
-  vmovaps	ymm1,[t1]
-  vsubps	ymm0,ymm0,ymm1
-  vmovaps	ymm3,ymm0
-  vmovaps	ymm4,ymm0
-  vmulps	ymm4,ymm4,ymm4
-  vmulps	ymm7,ymm3,ymm4
- ; vmovaps	 [a1],ymm3
-  vmulps	ymm4,ymm4,[const3]
-  vmulps	ymm6,ymm4,[t1]
- ; vmovaps	 [b1],ymm4
-  vmulps	ymm0,ymm0,[const3]
-  vmulps	ymm1,ymm1,ymm1
-  vmulps	ymm5,ymm0,ymm1
- ; vmovaps	 [c1],ymm0
-  vmulps	ymm1,ymm1,[t1]
-  vmovaps	ymm4,ymm1
+  vbroadcastss  ymm0,[const1]
+  vmovaps       ymm1,[t1]
+  vsubps        ymm0,ymm0,ymm1
+  vmovaps       ymm3,ymm0
+  vmovaps       ymm4,ymm0
+  vmulps        ymm4,ymm4,ymm4
+  vmulps        ymm7,ymm3,ymm4
+ ; vmovaps       [a1],ymm3
+  vmulps        ymm4,ymm4,[const3]
+  vmulps        ymm6,ymm4,[t1]
+ ; vmovaps       [b1],ymm4
+  vmulps        ymm0,ymm0,[const3]
+  vmulps        ymm1,ymm1,ymm1
+  vmulps        ymm5,ymm0,ymm1
+ ; vmovaps       [c1],ymm0
+  vmulps        ymm1,ymm1,[t1]
+  vmovaps       ymm4,ymm1
 
   vbroadcastss ymm0,[Bp1x]
   vmulps       ymm0,ymm0,ymm7 ;[a1]
@@ -391,10 +405,10 @@ ret
 else
 
 calc_abcd_spline:
-			  ; a = 1/6*(1-3*t+3*t^2-t^3)
-			  ; b = 1/6*(4-6*t^2+3*t^3)
-			  ; c = 1/6*(1+3*t+3t^2-3t^3)
-			  ; d = 1/6*(t^3)
+                          ; a = 1/6*(1-3*t+3*t^2-t^3)
+                          ; b = 1/6*(4-6*t^2+3*t^3)
+                          ; c = 1/6*(1+3*t+3t^2-3t^3)
+                          ; d = 1/6*(t^3)
   movaps  xmm0,[const1]
   movaps  xmm1,[t1]
   movaps  xmm2,xmm1
@@ -430,20 +444,20 @@ calc_abcd:
 
  movaps   xmm0,[const1]
  movaps   xmm1,[t1]
- subps	  xmm0,xmm1				    ;	a  = (1-t)^3
- movaps   xmm7,xmm0				    ;	b  = 3*(1-t)^2*t
- movaps   xmm6,xmm0				    ;	c  = 3*(1-t)*t^2
- mulps	  xmm6,xmm6				    ;	d  = t^3
- mulps	  xmm7,xmm6
+ subps    xmm0,xmm1                                 ;   a  = (1-t)^3
+ movaps   xmm7,xmm0                                 ;   b  = 3*(1-t)^2*t
+ movaps   xmm6,xmm0                                 ;   c  = 3*(1-t)*t^2
+ mulps    xmm6,xmm6                                 ;   d  = t^3
+ mulps    xmm7,xmm6
  movaps   [a1],xmm7
- mulps	  xmm6,[const3]
- mulps	  xmm6,[t1]
+ mulps    xmm6,[const3]
+ mulps    xmm6,[t1]
  movaps   [b1],xmm6
- mulps	  xmm0,[const3]
- mulps	  xmm1,xmm1
- mulps	  xmm0,xmm1
+ mulps    xmm0,[const3]
+ mulps    xmm1,xmm1
+ mulps    xmm0,xmm1
  movaps   [c1],xmm0
- mulps	  xmm1,[t1]
+ mulps    xmm1,[t1]
  movaps   [d1],xmm1
 
 ret
@@ -453,7 +467,7 @@ calc_voxel:
 
   movss   xmm0,[Bp1x]
   shufps  xmm0,xmm0,0
-  mulps   xmm0,[a1]	  ;   px = a*p1x + b*p2x + c*p3x + d*p4x
+  mulps   xmm0,[a1]       ;   px = a*p1x + b*p2x + c*p3x + d*p4x
   movss   xmm1,[Bp2x]
   shufps  xmm1,xmm1,0
   mulps   xmm1,[b1]
@@ -466,12 +480,12 @@ calc_voxel:
   addps   xmm0,xmm1
   addps   xmm2,xmm3
   addps   xmm0,xmm2
-  movaps  [Bpx1],xmm0	 ;  4 x coordinates at once
+  movaps  [Bpx1],xmm0    ;  4 x coordinates at once
 
 
   movss   xmm0,[Bp1y]
   shufps  xmm0,xmm0,0
-  mulps   xmm0,[a1]	  ;   px = a*p1x + b*p2x + c*p3x + d*p4x
+  mulps   xmm0,[a1]       ;   px = a*p1x + b*p2x + c*p3x + d*p4x
   movss   xmm1,[Bp2y]
   shufps  xmm1,xmm1,0
   mulps   xmm1,[b1]
@@ -484,7 +498,7 @@ calc_voxel:
   addps   xmm0,xmm1
   addps   xmm2,xmm3
   addps   xmm0,xmm2
-  movaps  [Bpy1],xmm0	 ;  4 x coordinates at once
+  movaps  [Bpy1],xmm0    ;  4 x coordinates at once
 
 
   movss   xmm7,[Bp1z]
@@ -520,7 +534,7 @@ draw_curve1:
 
     call   calc_abcd1
     call   calc_voxel1
-			    ; putpixel
+                            ; putpixel
     fld    [px]
     fistp  [ipx]
     fld    [py]
@@ -549,10 +563,10 @@ ret
 
 calc_abcd1:
 
- fninit 				 ;   a	= (1-t)^3
- fld1					 ;   b	= 3*(1-t)^2*t
- fsub  [t]				 ;   c	= 3*(1-t)*t^2
- fld   st				 ;   d	= t^3
+ fninit                                  ;   a  = (1-t)^3
+ fld1                                    ;   b  = 3*(1-t)^2*t
+ fsub  [t]                               ;   c  = 3*(1-t)*t^2
+ fld   st                                ;   d  = t^3
  fmul  st,st0
  fmulp
  fstp  [a]
@@ -577,44 +591,44 @@ ret
 calc_voxel1:
 
   fninit
-  fld	[Bp1x]
-  fmul	[a]
-  fld	[Bp2x]
-  fmul	[b]
+  fld   [Bp1x]
+  fmul  [a]
+  fld   [Bp2x]
+  fmul  [b]
   faddp
-  fld	[Bp3x]
-  fmul	[c]
+  fld   [Bp3x]
+  fmul  [c]
   faddp
-  fld	[Bp4x]
-  fmul	[d]
+  fld   [Bp4x]
+  fmul  [d]
   faddp
-  fstp	[px]
+  fstp  [px]
 
-  fld	[Bp1y]
-  fmul	[a]
-  fld	[Bp2y]
-  fmul	[b]
+  fld   [Bp1y]
+  fmul  [a]
+  fld   [Bp2y]
+  fmul  [b]
   faddp
-  fld	[Bp3y]
-  fmul	[c]
+  fld   [Bp3y]
+  fmul  [c]
   faddp
-  fld	[Bp4y]
-  fmul	[d]
+  fld   [Bp4y]
+  fmul  [d]
   faddp
-  fstp	[py]
+  fstp  [py]
 
-  fld	[Bp1z]
-  fmul	[a]
-  fld	[Bp2z]
-  fmul	[b]
+  fld   [Bp1z]
+  fmul  [a]
+  fld   [Bp2z]
+  fmul  [b]
   faddp
-  fld	[Bp3z]
-  fmul	[c]
+  fld   [Bp3z]
+  fmul  [c]
   faddp
-  fld	[Bp4z]
-  fmul	[d]
+  fld   [Bp4z]
+  fmul  [d]
   faddp
-  fstp	[pz]
+  fstp  [pz]
 ret
 
 

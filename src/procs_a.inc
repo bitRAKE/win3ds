@@ -1,3 +1,285 @@
+mark_inside_vertices:
+   push  ebp
+   mov   ebp,esp
+   sub   esp,32
+
+
+
+
+   mov   esp,ebp
+   pop   ebp
+ret
+rm_inner_faces:
+;  Remove inner faces.
+   push  ebp
+   mov   ebp,esp
+   sub   esp,104
+
+   .z_buff    equ dword[ebp-4]
+   .prj_buff  equ dword[ebp-8]
+   .tri_buff  equ dword[ebp-12]
+   .side0     equ dword[ebp-16]
+   .tri_count equ dword[ebp-20]
+   .tri       equ dword[ebp-24]
+   .sinx      equ dword[ebp-28]
+   .cosx      equ dword[ebp-32]
+   .siny      equ dword[ebp-36]
+   .cosy      equ dword[ebp-40]
+   .sinz      equ dword[ebp-44]
+   .cosz      equ dword[ebp-48]
+   .points_rot equ dword[ebp-52]
+   .side1     equ dword[ebp-56]
+   .side2     equ dword[ebp-60]
+   .matrix    equ [ebp-96]
+   .tri_buffe equ [ebp-100]
+
+   prompt prompt_inside_fac
+; Alloc 1000x1000  buffs
+   mov     eax,1050*1050*4+65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .z_buff,eax
+
+   mov     eax,1050*1050*4+65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .prj_buff,eax
+
+   mov     eax,[triangles_count_var]
+   add     eax,65536
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .tri_buff,eax
+;   mov     .tri_buffe,eax
+;   mov     ebx,[triangles_count_var]
+;   add     .tri_buffe,65535
+;   add     .tri_buffe,ebx
+
+
+   mov     eax,[points_count_var]
+   imul    eax,[i12]
+   add     eax,30
+   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .points_rot,eax
+
+   mov     ecx,[triangles_count_var]
+   mov     edi,.tri_buff
+   xor     eax,eax
+   shr     ecx,2
+   add     ecx,3000
+   call    fill_aligned
+
+
+; Do paralell projection.
+; Render faces with index of face as a color.
+  mov     .side0,0
+ .next_side0:
+   mov     .side1,0
+ .next_side1:
+   mov     .side2,0
+ .next_side2:
+   fninit
+   fld   [one_deg]
+   fld   st
+   fimul .side0   ; z
+   fsincos
+   fstp  .sinx
+   fstp  .cosx
+   fld   st
+   fimul .side1 ; x
+   fsincos
+   fstp  .siny
+   fstp  .cosy
+   fimul .side2 ; y
+   fsincos
+   fstp  .sinz
+   fstp  .cosz
+
+   pushad
+   push   .sinx
+   push   .cosx
+   push   .siny
+   push   .cosy
+   push   .sinz
+   push   .cosz
+   lea    edi,.matrix
+   call   make_rotation_matrix
+   popad
+
+   push   ebp
+   mov    esi,[points_r_ptr]           ; rotate normals
+   mov    edi,.points_rot
+   mov    ecx,[points_count_var]
+   lea    ebx,.matrix
+   call   rotary
+   pop ebp
+
+   mov     ecx,1000*1000
+   mov     edi,.prj_buff
+   mov     eax,-1
+   call    fill_aligned
+
+   mov     ecx,1000*1000
+   mov     edi,.z_buff
+   mov     eax,6000.1
+   call    fill_aligned
+
+   mov    esi,[triangles_ptr]
+   xor    edx,edx
+  .rd:  ; render
+   push   esi
+   push   edx
+   push   ebp
+   mov    eax,[esi]
+   mov    ebx,[esi+4]
+   mov    ecx,[esi+8]
+   imul   eax,[i12]
+   imul   ebx,[i12]
+   imul   ecx,[i12]
+   add    eax,.points_rot
+   add    ebx,.points_rot
+   add    ecx,.points_rot
+   push   dword 1000     ; x, y prj scr size
+   push   dword 1000
+   movups xmm0,[eax]
+   movups xmm1,[ebx]
+   movups xmm2,[ecx]
+
+  .dn:
+   mulps  xmm0,[f490x3]
+   mulps  xmm1,[f490x3]
+   mulps  xmm2,[f490x3]
+   addps  xmm0,[f500x3]
+   addps  xmm1,[f500x3]
+   addps  xmm2,[f500x3]
+   movhlps xmm3,xmm0
+   movhlps xmm4,xmm1
+   movhlps xmm5,xmm2
+   movd   ecx,xmm3
+   movd   ebx,xmm4
+   movd   eax,xmm5
+   push   eax
+   push   ebx
+   push   ecx
+
+
+   cvtps2dq xmm0,xmm0
+   cvtps2dq xmm1,xmm1
+   cvtps2dq xmm2,xmm2
+   packssdw xmm0,[the_zero]
+   packssdw xmm1,[the_zero]
+   packssdw xmm2,[the_zero]
+   movd   eax,xmm0
+   movd   ebx,xmm1
+   movd   ecx,xmm2
+   mov    esi,.z_buff
+   mov    edi,.prj_buff
+   call   flat_triangle_z_float
+   pop    ebp
+   pop    edx
+   pop    esi
+   add    esi,12
+   inc    edx
+   cmp    edx,[triangles_count_var]
+   jne    .rd
+
+; check if tri index in buff
+   mov    esi,.prj_buff
+   mov    ecx,1000*1000
+ .chck:
+   mov    edi,[esi]
+   cmp    edi,[triangles_count_var]
+   jae    @f
+   cmp    edi,-1
+   je     @f
+   add    edi,.tri_buff
+   mov    byte[edi],1    ; 1 - tri outside, 0 - inside
+  @@:
+   add    esi,4
+   loop   .chck
+
+   add    .side2,32
+   cmp    .side2,256
+   jna    .next_side2
+   add    .side1,32
+   cmp    .side1,256
+   jna    .next_side1
+   add    .side0,32
+   cmp    .side0,32
+   jna    .next_side0
+
+ ;  count triangles outside
+   mov    esi,.tri_buff
+   mov    ecx,[triangles_count_var]
+   xor    ebx,ebx
+  .cnt:
+   cmp    byte[esi],1
+   jne    @f
+   inc    ebx
+  @@:
+   inc    esi
+   loop   .cnt
+   mov    .tri_count,ebx
+   imul   ebx,[i12]
+   add    ebx,1024
+
+
+   invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .tri,eax
+
+   mov    ebx,.tri_buff  ; renew triangles list
+   mov    esi,[triangles_ptr]
+   mov    edi,.tri
+   mov    ecx,[triangles_count_var]
+ .move:
+   cmp    byte[ebx],1
+   jne    @f
+   movdqu xmm0,[esi]
+   movq   [edi],xmm0
+   psrldq xmm0,8
+   movd   [edi+8],xmm0
+   add    edi,12
+  @@:
+   add    esi,12
+   inc    ebx
+   loop   .move
+
+   invoke   VirtualFree ,[triangles_ptr] ,0 , MEM_RELEASE
+
+   invoke   VirtualFree ,.tri_buff ,0 , MEM_RELEASE
+   invoke   VirtualFree ,.prj_buff ,0 , MEM_RELEASE
+   invoke   VirtualFree ,.z_buff ,0 , MEM_RELEASE
+
+
+   push   .tri
+   pop    [triangles_ptr]
+   push   .tri_count
+   pop    [triangles_count_var]
+   cls
+   mov    esp,ebp
+   pop    ebp
+ret
+
+
+
+
 do_edges_list:
     push    ebp
     mov     ebp,esp
@@ -109,8 +391,6 @@ end if
    jnz    .ccc
 
 
-if 1
-
   ; insert sort again
    mov    ebx,[edges_ptr]
    mov    ecx,[triangles_count_var]
@@ -183,8 +463,6 @@ if 1
    add   esp,8
  .ff:
 
-end if
-
    ; count edges
    mov    ecx,0
    mov    edx,[triangles_count_var]
@@ -253,10 +531,6 @@ end if
    mov      esp,ebp
    pop      ebp
 ret
-
-
-
-
 
 
 

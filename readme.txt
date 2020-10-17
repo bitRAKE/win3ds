@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds24 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds25 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves
 ;;          3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -49,8 +49,8 @@
 ;;             dependent;
 ;;
 ;;          F7 / 'texture' - select  texture: red white stripes, xored face
-;;              also blank (witch can by used in smoothing objects edges)
-;;              or texture from external file (X key);
+;;              also blank (witch can by used in smoothing objects edges).
+;;              App also allows load texture from external file (X key);
 ;;
 ;;          F8 / 'save obj.' - save 3d currently shown object to file
 ;;             "object.asc" and "object.3ds";
@@ -93,7 +93,11 @@
 ;;            redundend vertices option;
 ;;
 ;;          E / 'b. derives' button - draw bezier derives, selected by B
-;;            key;
+;;            key; posiblity to edit bezier patches by stopping animation
+;;            (button run/stop) and move yellow bars with pressed left
+;;            mouse button, when left button is released new position of
+;;            bar and is accepted. Bezier patches are recalculated permanently.
+;;            To achive previous geometry restart app;
 ;;
 ;;            't&d wh|pos' button - displacement options if set on
 ;;            'posi' - only positive z cooficient vertices are affected,
@@ -102,7 +106,7 @@
 ;;
 ;;          S / 'speed' button - toggle speed;
 ;;
-;;            'rm unu ver' button - remove unused vertices, other words remove
+;;            'Rm unu ver' button - remove unused vertices, other words remove
 ;;             this vertices that are unused in triangles list;
 ;;
 ;;          P / 'Long pipe ' button - make long multi segment pipe, editing
@@ -131,11 +135,14 @@
 ;;            'Draw norm.' button - drawing faces and vertices normal vectors;
 ;;
 ;;            'Norm. care' button - take care about normal vector, when
-;;             is performing remove unused vertices option - 'rm unu ver'
+;;             is performing remove unused vertices option - 'Rm unu ver'
 ;;             button, if 'Norm. care' button is on - merging vertices only
-;;             with equal normal vector.
+;;             with equal normal vector;
 ;;
-;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB)
+;;            'Rm ins fac' button - try to remove inside faces - that are
+;;             covered by other faces outside mesh;
+;;
+;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;
 ;;          N key - load new mesh (old will be abandoned);
 ;;
@@ -157,4 +164,3 @@
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-

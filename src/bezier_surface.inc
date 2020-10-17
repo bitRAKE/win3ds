@@ -3,6 +3,9 @@
 ; http://macgub.vxm.pl
 ; If site not works try search the web for keyword 'macgub'.
 ; Requires SSE3
+
+
+
 ; I use this equation:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
 ;        +3*(1-s)^2*s*(x21*a+x22*b+x23*c+x24*d)+
@@ -33,8 +36,8 @@ calc_bezier_surface:
 
         push  ebp
         mov   ebp,esp
-        sub   esp,512
-        sub   ebp,16
+        sub   esp,280
+      ;  sub   ebp,16
         and   ebp,0xfffffff0
 
   .t equ [ebp-4]
@@ -325,7 +328,7 @@ calc_bezier_surface:
    pop      ecx
    add      ecx,1
    cmp      ecx,.cs
-   jng      .loopss
+   jna      .loopss
 
    movss    xmm1,.t
    addss    xmm1,.dt
@@ -333,7 +336,7 @@ calc_bezier_surface:
    pop      ecx
    add      ecx,1
    cmp      ecx,.ct
-   jng      .looptt
+   jna      .looptt
 
    ; vertices described one bezier surface calculated
 
@@ -382,7 +385,7 @@ calc_bezier_surface:
    mov      ecx,.vert_count
    mov      edx,.tri_count
 
-   add      esp,512
+   add      esp,280
    pop      ebp
 
 ret
@@ -676,11 +679,13 @@ draw_bezier_bars:
 ;  ebx - ptr to derives indexes (16 pro one rectangle)
 ;  ecx - number of surfaces
 ;  globals - screen_ptr, i12, ..
-   push  ebp
-   mov   ebp, esp
-   .ym4  equ dword[ebp-4]
-   sub   esp,16
+   push   ebp
+   mov    ebp, esp
+   .ym4   equ dword[ebp-4]
+;   .index equ dword[ebp-8]
 
+   sub      esp,16
+;   mov      .index,ecx
    shl      ecx,4
    movzx    edx,[xres_var]
    movzx    edi,[yres_var]
@@ -688,7 +693,7 @@ draw_bezier_bars:
    sub      edi,4
    mov      .ym4,edi
    pxor     xmm0,xmm0
- @@:
+ .oop:
    push  ecx
    movzx eax,word[ebx]
    movzx ecx,word[ebx]
@@ -700,15 +705,21 @@ draw_bezier_bars:
    push   ebx
    push   edx
    push   esi
+ ;  mov    ecx,.index
    mov    esi,.ym4
-   call   bar_edge
+   call   bar_edge ; edit.inc
    pop    esi
    pop    edx
    pop    ebx
    add    ebx,2
    pop    ecx
-   sub    ecx,1
-   jnz    @b
+;   mov    edx,ecx
+;   and    edx,11b
+;   or     edx,edx
+;   jnz    @f
+;   dec    dword .index
+;  @@:
+   loop   .oop
 
    mov    esp,ebp
    pop    ebp
@@ -746,13 +757,4 @@ do_derives_lists:
    popad
 ret
 end if
-
-
-
-
-
-
-
-
-
 

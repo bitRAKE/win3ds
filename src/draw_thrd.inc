@@ -281,8 +281,8 @@ end if
     je    .r_ph_bi_tex
     cmp   [draw_flag],17
     je    .glass
-;    cmp   [draw_flag],21
-;    je    .fur
+    cmp   [draw_flag],21
+    je    .fur
     cmp   [draw_flag],18
     jge    .glass_tex
 ;    cmp   [draw_flag],19
@@ -1045,9 +1045,14 @@ end if
 
 
  .flat_draw_float:
-    push  dword .zz3f
+    movzx  ebx,[yres_var]
+    movzx  eax,[xres_var]
+    push   ebx
+    push   eax
+    push   dword .zz3f
     push   .zz2f
     push   .zz1f
+
 
 ; calc color of triangle light vector dependent
 
@@ -1394,7 +1399,6 @@ end if
 
         call    bump_tex_triangle_z
         jmp   .end_draw
-if 0
      .fur:
 
         mov    eax,.third_p_index      ; tex coords
@@ -1432,13 +1436,19 @@ if 0
         punpcklwd  xmm0,[the_zero]
         punpcklwd  xmm1,[the_zero]
         punpcklwd  xmm2,[the_zero]
+    ;    psrld      xmm0,1
+    ;    psrld      xmm1,1
+    ;    psrld      xmm2,1
+
     ;    paddd      xmm0,xmm5
     ;    paddd      xmm1,xmm4
     ;    paddd      xmm2,xmm3
         cvtdq2ps   xmm0,xmm0
         cvtdq2ps   xmm1,xmm1
         cvtdq2ps   xmm2,xmm2
-
+        shufps     xmm0,xmm0,11100001b
+        shufps     xmm1,xmm1,11100001b
+        shufps     xmm2,xmm2,11100001b
         sub    esp,150
         mov    edx,esp
         add    edx,16
@@ -1479,11 +1489,11 @@ if 0
         movd      xmm5,[xres_vard]
         punpcklwd xmm5,[the_zero]
         pshufd    xmm5,xmm5,00110111b
-        mov       eax,fur
-        movd      mm1,eax
-        movd      mm2,eax
-        pshufw    mm1,mm1,01000100b
-        pshufw    mm2,mm2,01000100b
+     ;   mov       eax,fur
+        movd      xmm6,[furs_ptr]
+ ;       movq      mm2,[furs_ptr]
+ ;       pshufw    mm1,mm1,01000100b
+ ;       pshufw    mm2,mm2,01000100b
 
 
 
@@ -1500,11 +1510,10 @@ if 0
 
 
         add   esp,150
-
         jmp   .end_draw
 
 
-end if
+
 
 
    .end_draw:
