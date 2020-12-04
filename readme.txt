@@ -1,11 +1,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds25 - *.3ds / *.asc files viewer + demonstration of
-;;          several graphics effects + tiny based on Bezier curves
-;;          3d objects editor.
+;; program: Win3ds26 - *.3ds / *.asc files viewer + demonstration of
+;;          several graphics effects + tiny based on Bezier curves and
+;;          patches 3d objects editor.
 ;; author:  Maciej Guba aka macgub
-;; web   :  www.macgub.vxm.pl - if this site not works, search the web
+;; web   :  www.macgub.j.pl - if this site not works, search the web
 ;;          for keyword 'macgub'.
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any particular 3d graphic library.
@@ -14,7 +14,7 @@
 ;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
 ;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
 ;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
-;; tthsqe, J. Burkardt, Morgan McGuire and many others...
+;; tthsqe, J. Burkardt, Morgan McGuire, Pierre Bezier and many others...
 ;;
 ;; Program needs SSE3 extension.
 ;;
@@ -55,12 +55,14 @@
 ;;          F8 / 'save obj.' - save 3d currently shown object to file
 ;;             "object.asc" and "object.3ds";
 ;;
-;;          F9 / 'cur.segm.' - disabled.
+;;          F9 / 'Culling' - backface culling on/off;
 ;;
 ;;          F11 / 'run/stop' button - main rotary on/off;
 ;;
 ;;          F12 / 'rotary' - main rotary cyclic switching - around axis
 ;;             X, Y, Z and custom - use mouse and hold it's left button;
+;;
+;;          'culling' button - backface culling on/off;
 ;;
 ;;          D  / 'do displ.' - do displacement mapping texture dependent;
 ;;
@@ -76,7 +78,8 @@
 ;;            according to vertex, single face or edge. Use left mouse
 ;;            button and yellow handlers;
 ;;
-;;          W / 'set t. area' button - disabled.
+;;          W / 'set t. area' button - set teslate area - default
+;;            is whole screen;
 ;;
 ;;          C / 'set t. col' - set color that will by bypassed when
 ;;            teslation occured, options - black, white;
@@ -90,7 +93,7 @@
 ;;          A / 'set ap tol' button - set approximation tolerance of adding
 ;;            near bezier vertices, some of them are redundant (on tangent
 ;;            of bezier patches), this value is used also in removing
-;;            redundend vertices option;
+;;            redundand vertices option;
 ;;
 ;;          E / 'b. derives' button - draw bezier derives, selected by B
 ;;            key; posiblity to edit bezier patches by stopping animation

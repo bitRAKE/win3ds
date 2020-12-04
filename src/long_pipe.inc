@@ -3,6 +3,70 @@
 ; Calculating Bspline/Bezier curve procedures
 ; author : Maciej Guba aka macgub
 ; web    : http://macgub.vxm.pl
+if 0
+calc_sinus:     ; calc sinus of angle beetwen to flat surfaces
+   ; in:
+   ; xmm0 - first surface (normal vector): hi -> lo  [ 0 c  b  a ]
+   ; xmm1 - second surface (normal vect) : hi -> lo  [ 0 c1 b1 a1]
+   ; out:
+   ; xmm6 - desired sinus
+   ;
+   ; you may better interleave instructions to increase speed
+   push  ebp
+   mov   ebp,esp
+   sub   esp,50
+   and   ebp,-16
+   .n1 equ [ebp-16]
+   .n2 equ [ebp-32]
+;   int3
+   andps  xmm0,[zero_hgst_dd]
+   andps  xmm1,[zero_hgst_dd]
+   movaps .n1,xmm0
+   movaps .n2,xmm1
+   mulps  xmm0,xmm0
+   mulps  xmm1,xmm1
+   haddps xmm0,xmm0
+   haddps xmm1,xmm1
+   haddps xmm0,xmm0
+   haddps xmm1,xmm1
+   mulss  xmm0,xmm1
+   movaps xmm4,.n1
+   shufps  xmm4,.n2, 10011001b  ; c1 b1 c b
+   shufps  xmm4,xmm4,10000111b  ; b1  b  c c1
+   movhlps xmm3,xmm4
+   mulps   xmm3,xmm4
+   movss   xmm4,xmm3
+   shufps  xmm3,xmm3,11100001b
+   subss   xmm4,xmm3
+   movaps  xmm1,.n1
+   shufps  xmm1,.n2, 10000010b  ; c1 a1 a  c
+   movhlps xmm2,xmm1
+   mulps   xmm2,xmm1
+   movss   xmm1,xmm2
+   shufps  xmm2,xmm2,11100001b
+   subss   xmm1,xmm2
+   movaps  xmm5,.n1
+   shufps  xmm5,.n2, 01000100b  ; b1 a1 b  a
+   shufps  xmm5,xmm5,00101101b  ; a  a1 b1 b
+   movhlps xmm6,xmm5
+   mulps   xmm6,xmm5
+   movss   xmm5,xmm6
+   shufps  xmm6,xmm6,11100001b
+   subss   xmm6,xmm5
+   mulss   xmm4,xmm4
+   mulss   xmm1,xmm1
+   mulss   xmm6,xmm6
+   addss   xmm4,xmm1
+   addss   xmm6,xmm4
+   divss   xmm6,xmm0
+   sqrtss  xmm6,xmm6
+;   int3
+   add     esp,50
+   pop     ebp
+ret
+
+
+end if
 
 
 
@@ -616,8 +680,8 @@ do_long_pipe:
   .vert1          equ [ebp-40]
   .vert2          equ [ebp-56]
   .cross          equ [ebp-72]
-  .sinus          equ [ebp-76]
-  .cosinus        equ [ebp-80]
+  .cosinus        equ [ebp-76]
+  .sinus          equ [ebp-80]
   .mx             equ [ebp-116]
   .counter        equ dword [ebp-120]
   .counter_edi    equ dword [ebp-124]
@@ -628,7 +692,13 @@ do_long_pipe:
   .point_to_rot   equ [ebp-176]
   .vert_cnt       equ dword [ebp-180]
   .axx            equ [ebp-184]
+;  .cosinus        equ [ebp-188] ; prev normal indicator
+;  .sinus          equ [ebp-192]
+  .prev_norm      equ [ebp-192-16]   ; previous normal vector
+;  .angle          equ dword[ebp-224]
+  .prev_indic     equ dword[ebp-228] ; prev normal indicator
 
+  mov   .prev_indic,0
 
 
   mov   .curve_vert_ptr,esi
@@ -647,9 +717,15 @@ do_long_pipe:
   fninit
 
 
-  mov   .counter,0
+  mov   .counter,0  ;-10
   mov   .vert_cnt,0
  .loop2:
+ ; cmp   .prev_indic,1
+ ; jne   @f
+  movaps xmm7,.radius_vec
+  andps  xmm7,[zero_hgst_dd]
+  movaps .prev_norm,xmm7
+ ;@@:
   lea   ebx,.vert1
   mov   esi,.xesi
   lea   edi,[esi+12]
@@ -672,6 +748,8 @@ do_long_pipe:
   movss  xmm1,.radius
   shufps xmm1,xmm1,0
   mulps  xmm1,.radius_vec
+
+
 ;  mov    eax,0x7fffffff
 ;  mov    ebx,0xffffffff
 ;  movd   xmm2,eax
@@ -681,7 +759,67 @@ do_long_pipe:
 ;  movlhps xmm3,xmm2
 ;  andps   xmm1,xmm3
 
-  movaps .point_to_rot,xmm1
+
+  movaps    .point_to_rot,xmm1
+if 0
+  cmp       .prev_indic,1
+  jne       @f
+  movaps    xmm0,.radius_vec
+  mulps     xmm0,[z_axis]; .prev_norm
+  haddps    xmm0,xmm0
+  haddps    xmm0,xmm0  ; dot pr
+;  andps     xmm0,[abs_mask]
+;  movaps    xmm1,[the_one]
+;  subss     xmm1,xmm0
+
+  movss     .cosinus,xmm0
+  mulss     xmm0,xmm0
+  movss     xmm4,[the_one]
+  subss     xmm4,xmm0
+  sqrtss    xmm4,xmm4
+;  movaps    xmm5,xmm4  ; negate sinus sign
+;  andnps    xmm5,xmm5
+;  andps     xmm5,[sign_mask]
+;  andps     xmm4,[abs_mask]
+;  orps      xmm4,xmm5
+
+
+  movss     .sinus,xmm4
+
+  ; rotate .point_to_rot around .vert2, angle sinus
+  ; between flat surfaces indicates by normal vectors:
+  ;    -->  .prev_norm  and .radius_vec
+if 0
+  movaps    xmm0,[z_axis];  .prev_norm
+  movaps    xmm1,.radius_vec
+;  movaps    xmm0,[const1234]
+;  movaps    xmm1,[const5678]
+  call      calc_sinus
+  movaps    xmm5,xmm6  ; negate sinus sign
+  andnps    xmm5,xmm5
+  andps     xmm5,[sign_mask]
+  andps     xmm6,[abs_mask]
+  orps      xmm6,xmm5
+  movss     .sinus,xmm6
+  mulss     xmm6,xmm6
+  movss     xmm4,[the_one]
+  subss     xmm4,xmm6
+  sqrtss    xmm4,xmm4
+  movss     .cosinus,xmm4
+end if
+  lea   esi,.sinus
+  lea   edi,.mx
+  lea   ebx,.vert2
+  call  make_arbitrary_mx
+  lea   esi,.point_to_rot   ; esi - point to rotate
+  lea   edi,.point_to_rot
+  mov   ecx,1
+  lea   ebx,.mx
+  call  rotary  ;mul_matrix
+;  pop   edi
+;  pop   esi
+end if
+ @@:
 
   mov    .counter_edi,0  ; rotary counter
  .loop1:
@@ -690,9 +828,9 @@ do_long_pipe:
   fsincos
   fstp  dword .sinus
   fstp  dword .cosinus
-  lea   esi,.cosinus
+  lea   esi,.sinus
   lea   edi,.mx
-  lea   ebx,.vert1
+  lea   ebx,.vert2
   call  make_arbitrary_mx
 
   lea   esi,.point_to_rot   ; esi - point to rotate
@@ -714,7 +852,7 @@ do_long_pipe:
   mov   ecx,.counter_edi
   cmp   ecx,.rot_steps_c
   jnz   .loop1
-
+  mov   .prev_indic,1  ; previous normal indicator
   add   .xesi,12
   add   .counter,1
   mov   ecx,.counter
@@ -723,13 +861,13 @@ do_long_pipe:
 
 ; do triangles list
 
-  mov  .counter,0
+  mov  .counter,0  ;18
   mov  esi,.tri_list
   mov  ebx,.rot_steps_c
   xor  eax,eax
   mov  ecx,.curve_vert_c
   sub  ecx,2
-
+;  add  ecx,9
  .oop:
   push ecx
   mov  ecx,.rot_steps_c

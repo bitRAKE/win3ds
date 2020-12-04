@@ -6,6 +6,7 @@ stencil_tri:
 ;  -------------------- ebx - x2 shl 16 + y2 ----------------------
 ;  -------------------- ecx - x3 shl 16 + y3 ----------------------
 ;  -------------------- esi - pointer to s-buffer -----------------
+;  --------------------- edx - x_res shl 16 + y_res ---------------
 ;  -------------------- xmm0 - lo -> hi z1, z2, z3 as dword float
 
 .x1     equ [ebp-2]
@@ -27,10 +28,12 @@ stencil_tri:
 .z2     equ [ebp-60]
 .z1     equ [ebp-64]
 .s_buff equ [ebp-68]
+.x_res  equ [ebp-70]
+.y_res  equ [ebp-72]
 
        push    ebp
        mov     ebp,esp
-       sub     esp,80
+       sub     esp,95
        and     ebp,0xfffffff0
       .sort2:
         cmp     ax,bx
@@ -47,6 +50,7 @@ stencil_tri:
         mov     .y1,eax            ; store triangle coordinates in user friendly variables
         mov     .y2,ebx
         mov     .y3,ecx
+        mov     .y_res,edx
 
     ;   mov     edx,100.11
     ;   movd    xmm0,edx
@@ -143,6 +147,7 @@ stencil_tri:
         movsx   eax,word .x1
         shl     eax,ROUND2    ; eax - cur x1
         mov     ebx,eax       ; ebx - cur x2
+        mov     edx,.y_res
 
         mov     cx,.y1
         cmp     cx,.y2
@@ -182,7 +187,7 @@ stencil_tri:
         mov     .zz2,edx
         movsx   ebx,word .x2
         shl     ebx,ROUND2
-
+        mov     edx,.y_res
         mov     cx,.y2
         cmp     cx,.y3
         jge     .loop2_end
@@ -215,7 +220,7 @@ stencil_tri:
         jl      .loop2
      .loop2_end:
 
-        add  esp,80
+        add  esp,95
         pop  ebp
 
 ret
@@ -235,9 +240,12 @@ stencil_line:
 .x2 equ  [ebp-16]
 .x1 equ  [ebp-20]
 .s_buf  equ [ebp-24]
+.x_res  equ word[ebp-26]
+.y_res  equ [ebp-28]
      push       ebp
      mov        ebp,esp
-     sub        esp,28
+     sub        esp,30
+     mov        .y_res,edx
   ;   cmp        eax,0
   ;   jg         @f
   ;
@@ -245,7 +253,7 @@ stencil_line:
      or         cx,cx
      jle        .l_quit
 
-     cmp        cx,[yres_var]
+     cmp        cx,.y_res
      jge        .l_quit
 
      movzx      ecx,cx
@@ -258,7 +266,8 @@ stencil_line:
      shufps     xmm0,xmm0,11100001b
    .l_ok:
 
-     cmp        ax,[xres_var]
+     mov        .y_res,edx
+     cmp        ax,.x_res
      jge        .l_quit
      cmp        bx,0
      jle        .l_quit
@@ -274,7 +283,7 @@ stencil_line:
      divss      xmm0,xmm1
      movss      .dz,xmm0
 
-     movzx      edx,[xres_var]
+     movzx      edx,.x_res
      cmp        eax,1
      jge        @f
      mov        eax,.x1
@@ -284,7 +293,7 @@ stencil_line:
      addss      xmm2,.z1
      movss      .z1,xmm2
      mov        dword .x1,0
-     movzx      edx,[xres_var]
+     movzx      edx,.x_res
      sub        edx,1
    @@:
      cmp        .x2,edx
@@ -295,7 +304,7 @@ stencil_line:
  ;   mov         eax,.x1
  ;   cmp         .x2,eax
  ;   je          .l_quit
-     movzx      edx,[xres_var]
+     movzx      edx,.x_res
      mov        esi,.s_buf
      mov        eax,ecx  ; y
      mul        edx

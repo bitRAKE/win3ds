@@ -466,6 +466,12 @@ fur_real_phong_line_z:
  .fx2      equ [ebp-176]
  .dfy      equ [ebp-180]
  .dfx      equ [ebp-184] ; delta x, y coords of  fur shells
+ .y_mn     equ [ebp-196]
+ .x_mn     equ [ebp-196-4]
+ .y_mx     equ [ebp-196-8]
+ .x_mx     equ [ebp-196-12]
+ .yf       equ [ebp-208-4]
+ .xf       equ [ebp-216]
 ; .czf    equ [ebp-176-(16*7)+8]
 ; .cy    equ [ebp-176-(16*7)+4]
 ; .cx    equ [ebp-176-(16*7)]
@@ -475,6 +481,7 @@ fur_real_phong_line_z:
 
 
         mov     .y,ecx
+        movdqa   xmm4,xmm2
         packssdw xmm2,xmm2
         movq    .y_min,xmm2
         cmp     cx,.y_min
@@ -483,6 +490,9 @@ fur_real_phong_line_z:
         jge     .end_rp_line          ;
         cmp     eax,ebx
         je      .end_rp_line
+        pshufd  xmm4,xmm4,00100111b
+        paddd   xmm4,[margin3fur]
+        movdqa  .x_mx,xmm4
         jl      @f
         xchg    eax,ebx
         movaps  xmm7,xmm0
@@ -686,11 +696,24 @@ align 16
         movd      eax,xmm3
         psrldq    xmm3,4
         movd      ebx,xmm3
-        movzx     edx,[xres_var]
         add       eax,.lx1
         add       ebx,.y
+        mov       .xf,eax
+        mov       .yf,ebx
+        movq      mm7,.xf
+        movq      mm3,.xf
+        movdqa    xmm3,.x_mx
+     ;   int3
+        pcmpgtd   mm7,.x_mx
+        pcmpgtd   mm3,.x_mn
+        pxor      mm3,mm7
+        pmovmskb  eax,mm3
+        and       eax,0xff
+        cmp       eax,0xff
+        jne       @f
+        movzx     edx,[xres_var]
         imul      ebx,edx
-        add       ebx,eax
+        add       ebx,.xf
         shl       ebx,2
         mov       eax,ebx
       ;  movaps    xmm3,xmm2

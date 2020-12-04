@@ -142,10 +142,23 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
 
 
     mov   esi,[triangles_ptr]            ; draw triangles
-    mov   ecx,[triangles_count_var]
+    xor   ecx,ecx
+ ;   mov   ecx,[triangles_count_var]
   .draw_triangle:
     push  ecx
+    push  esi
+    pushad
     fninit
+    cmp      [culling_flag],1
+    je       @f
+    imul     ecx,[i12]
+    add      ecx,[triangles_normals_rotated_ptr]
+    movups   xmm0,[ecx]
+    movmskps eax,xmm0
+    and      eax,100b
+    cmp      eax,000b
+    je       .end_draw
+  @@:
     mov   edx,dword[esi]
     mov   eax,dword[esi+4]
     mov   ebx,dword[esi+8]
@@ -194,62 +207,7 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
     movd     .zz3,xmm5
 
 
-if 0
 
-    fld   dword[edx]
-    fistp .xx1
-    movzx eax, .xx1
-    shl   eax,16
-    fld   dword[edx+4]
-;    fst   .yy1f
-    fistp .yy1
-    mov   ax,.yy1
-    fld   dword[edx+8]
-    fist   word .zz1
-    fstp   .zz1f
-                                        ; z coord - skip
-    movzx edx,word[esi+2]
-    shl   edx,2
-    lea   edx,[edx*3]
-    mov   .second_p_index,edx
-    add   edx,[points_rotated_ptr]
-    fld   dword [edx]
-;    fst   .xx2f
-    fistp .xx2
-    movzx ebx, .xx2
-    shl   ebx,16
-    fld   dword[edx+4]
-;    fst   .yy2f
-    fistp .yy2
-    mov   bx, .yy2
-    fld   dword[edx+8]
-    fist   word .zz2
-    fstp   .zz2f
-
-    movzx edx,word[esi+4]
-    shl   edx,2
-    lea   edx,[edx*3]
-    mov   .third_p_index, edx
-    add   edx,[points_rotated_ptr]
-    fld   dword[edx]
-;    fst   .xx3f
-    fistp .xx3
-    movzx ecx,.xx3
-    shl   ecx,16
-    fld   dword[edx+4]
-;    fst   .yy3f
-    fistp .yy3
-    mov   cx,.yy3
-    fld   dword[edx+8]
-    fist   word .zz3
-    fstp   dword .zz3f
-
-    mov     dword [.xy1],eax
-    mov     dword [.xy2],ebx
-    mov     dword [.xy3],ecx
-end if
-    push  esi
-    pushad
 
 
 
@@ -1479,26 +1437,27 @@ end if
         add    ebx,[points_normals_rotated_ptr]
         movups xmm2,[ebx]
         andps  xmm2,[zero_hgst_dd]
-   ;     movups xmm3,[lights]
-   ;     andps  xmm3,[zero_hgst_dd]
         lea    ecx,.zz3f
         movups xmm4,[ecx]
         andps  xmm4,[zero_hgst_dd]
         shufps xmm4,xmm4,11000110b
 ; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
-        movd      xmm5,[xres_vard]
-        punpcklwd xmm5,[the_zero]
-        pshufd    xmm5,xmm5,00110111b
-     ;   mov       eax,fur
+;        movd      xmm5,[xres_vard]
+;        punpcklwd xmm5,[the_zero]
+;        pshufd    xmm5,xmm5,00110111b
+
+; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
+        movq       xmm5,.y_max
+        punpcklwd  xmm5,[the_zero]
+        pshufd     xmm5,xmm5,10110001b
+
+
+
+
         movd      xmm6,[furs_ptr]
- ;       movq      mm2,[furs_ptr]
- ;       pshufw    mm1,mm1,01000100b
- ;       pshufw    mm2,mm2,01000100b
 
 
 
-     ;   mov      eax,0xffffffff
-     ;   movd     mm0,eax
         mov      eax,[.xy1]
         mov      ebx,[.xy2]
         mov      ecx,[.xy3]
@@ -1522,7 +1481,8 @@ end if
     pop   esi
     add   esi,12
     pop    ecx
-    sub    ecx,1
+    inc    ecx
+    cmp    ecx,[triangles_count_var]
     jnz    .draw_triangle
     jmp    .the_end
 

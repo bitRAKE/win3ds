@@ -38,8 +38,10 @@ check_edit_derv:
          add     eax,edx
          shl     eax,2
          mov     esi,[screen_ptr]
+       ;  mov     esi,edi  ;[edit_buf_ptr]
          add     esi,eax
          cmp     dword[esi],0x00ffff00
+       ;  cmp     dword[esi],-1
          jne     .end
          add     edi,eax
          mov     eax,[edi]
@@ -93,14 +95,15 @@ edit_init_and_submit:
         shl    ebx,2
         add    ebx,[edit_buf_ptr]
         mov    ecx,dword[ebx]
-        or     ecx,ecx
+        cmp    ecx,-1              ;
+    ;    or     ecx,ecx
    ;     and    ebx,0x00ffffff
    ;     cmp    ebx,0x00ff0000 ; is handle bar  ?
     }
 
         .check_bar
         jz     .end
-        inc    ecx    ; prevent long pipe cause ?
+        inc    ecx    ; prevent long pipe cause ?  ;
 
         mov    [edit_vertex_no],ecx ;if vert_edit_no = 0, no vertex selected
 
@@ -156,7 +159,8 @@ edit_init_and_submit:
         lea      ecx,[ebx]
         add      ecx,[edit_buf_ptr]
         mov      ecx,[ecx]
-        or       ecx,ecx    ; i think its not needed
+    ;    or       ecx,ecx    ; i think its not needed
+       cmp       ecx,-1    ;
      }
         .check_bar_f
         jz     .end
@@ -235,7 +239,7 @@ edit_init_and_submit:
        movss  [eax+8],xmm0
        movss  [ebx+8],xmm1
        movss  [ecx+8],xmm2
-
+       jmp    .end
        .edge:
         or     edx,edx
         jnz    .edit_e_submit
@@ -250,7 +254,8 @@ edit_init_and_submit:
         shl    ebx,2
         add    ebx,[edit_buf_ptr]
         mov    ecx,[ebx]
-        or     ecx,ecx
+      ;  or     ecx,ecx
+        cmp    ecx,-1   ;
      }
         .check_bar_e
         jz     .end
@@ -327,8 +332,6 @@ write_edit_bars:
 
     .counter    equ ebp-4
     .x_res4m24  equ ebp-8
-    .x_res2m12  equ ebp-12
-    .x_res12m72  equ ebp-16
     .edge3      equ ebp-20
     .edge2      equ ebp-24
     .edge1      equ ebp-28
@@ -339,16 +342,10 @@ write_edit_bars:
 
     mov      dword[.counter],0
     movzx    eax,word[xres_var]
-    add      eax,eax
-    lea      ebx,[eax*2]
-    sub      ebx,24
-    add      eax,eax
-    sub      eax,12
-    mov      [.x_res4m24],ebx
-    mov      [.x_res2m12],eax
-    lea      eax,[eax*3]
-    shl      eax,1
-    mov      [.x_res12m72],eax
+    shl      eax,2
+    sub      eax,24
+    mov      [.x_res4m24],eax
+;    mov      [.x_res2m12],eax
     movzx    eax,word[xres_var]
     movzx    ebx,word[yres_var]
     sub      eax,4
@@ -388,8 +385,6 @@ write_edit_bars:
     add      ebx,eax
     shl      ebx,2
     mov      edi,ebx
-;    add      ebx,ebx
-;    lea      edi,[ebx*2]
     add      edi,[screen_ptr]
     add      ebx,[edit_buf_ptr]
   ;  draw bar 6x6
@@ -611,7 +606,8 @@ bar_edge:
 ret
 
 clear_edit_buf:
-    xor   eax,eax          ; clear
+;    xor   eax,eax          ; clear
+    mov   eax,-1         ;
     mov   edi,[edit_buf_ptr]
     movzx ebx,[xres_var]           
     movzx ecx,[yres_var]           
@@ -778,10 +774,6 @@ write_edit_bars_vert:
     .counter     equ ebp-4
     .x_res4m24   equ ebp-8
     .bez_patch_c equ ebp-12
-;    .x_res6m36  equ ebp-16
-;    .edge3      equ ebp-20
-;    .edge2      equ ebp-24
-;    .edge1      equ ebp-28
     .yresm4     equ ebp-32
     .xresm4     equ ebp-36
     .yres       equ ebp-40
@@ -840,11 +832,6 @@ write_edit_bars_vert:
   @@:
     mov      ecx,6
     mov      edx,dword[.counter]
- ;   cmp      dword[.bez_patch_c],1
- ;   jne      .oop
- ;   shl      edx,2
- ;   add      edx,edit_bars_bpatch
- ;   mov      edx,[edx]
  .oop:
     push     ecx
     mov      ecx,6
@@ -861,7 +848,6 @@ write_edit_bars_vert:
     pop      ecx
     sub      ecx,1
     jnz      .oop
-
 
   .skip:
     pop     esi
