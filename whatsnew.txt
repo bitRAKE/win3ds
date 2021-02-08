@@ -1,27 +1,20 @@
-What's new in version 26?
-1. Fixed edition of bezier patches. 
-2. I made remove cracks feature. -> When only part of object is
-    teslated (triangulized), on borders araises slits (cracks), that 
-    are caused by wrong declaration of triangles in triangles net.
-    Now app perform prevention of such artifact. But another artifact
-    will occur - crack prevention in my implementation would caused 
-    long, thin triangles, especially when mass teslation of chosen area is
-    performed. That can be avoid by "step by step" shrinking teslation,
-    area, when proces is launched. Also I could implement correction of 
-    valence balace in future. I include sample object teslated with new
-    features and aplied displacement in app package. Note: chosing 
-    teslate area - under 'set t. area' button.
-3. Backface culling option and apropiate button in menu.
-4. Clipping on fur rendering model and dividing it into  threads, still
-    need polish.
+What's new in version 27?
+1. Detecting collided edges button - detect and count edges that 
+    intersect other triangles. Such edges are marked green on 
+    rendered image.
+2. Mark separate chunks button. Mark with unique color edge of
+    triangles that are adjacent one to another - it mean from one 
+    of such triangle is posible "to go" along its edges (and vertices)
+    to other triangle from separate chunk. Chunks are counted.
+3. Smooth inside edges button. When removing inside edges is
+    performed, some inside edges from separate chunk can be 
+    sharpen. This option fix such situation. Some small margin are 
+    leaved. Option need correct declared normal vectors sense in
+    each chunk.
+4. Scroll bar in buttons section of screen. Press left mouse button
+    when cursor is on scroll bar and move mouse with pressed left
+    button - buttons section will be scrolled.
 
-My attempts:
-I took attempt, but unfortunetly not succesful:
-1. Smoothing inside edges, that are usually sharpen 
-    after removing inside faces. 
-2. Smoothing long, multi segment Bezier pipes. 
-    When curve turn onto Z axis, rendered pipe also turns,
-    around itself, which looks annoying.
-                               
-                                  Maciej Guba, Dec 2020 .
+
+                                  Maciej Guba, Feb 2021.
                                   Enjoy ! 

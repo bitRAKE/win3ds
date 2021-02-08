@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds26 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds27 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves and
 ;;          patches 3d objects editor.
 ;; author:  Maciej Guba aka macgub
@@ -53,7 +53,7 @@
 ;;              App also allows load texture from external file (X key);
 ;;
 ;;          F8 / 'save obj.' - save 3d currently shown object to file
-;;             "object.asc" and "object.3ds";
+;;             "object.asc" and "object.3ds" in current folder;
 ;;
 ;;          F9 / 'Culling' - backface culling on/off;
 ;;
@@ -62,7 +62,6 @@
 ;;          F12 / 'rotary' - main rotary cyclic switching - around axis
 ;;             X, Y, Z and custom - use mouse and hold it's left button;
 ;;
-;;          'culling' button - backface culling on/off;
 ;;
 ;;          D  / 'do displ.' - do displacement mapping texture dependent;
 ;;
@@ -129,7 +128,7 @@
 ;;             mesh and: blue bar determines X,Y position, violet bar
 ;;             determines Z position, yellow bar determies scale of new
 ;;             loaded freshly new part of mesh, move bars with mouse and
-;;             its left button, in violet and yellow bars cause only vertiical
+;;             its left button, in violet and yellow bars cause only vertical
 ;;             move is allowed;
 ;;
 ;;            'Rm red ver' button - removing redundand vertices, according
@@ -144,6 +143,21 @@
 ;;
 ;;            'Rm ins fac' button - try to remove inside faces - that are
 ;;             covered by other faces outside mesh;
+;;
+;;            'Ma Coll Ed' button - mark and count collided edges. It means
+;;             edges that intersect other triangles;
+;;
+;;            'Srch Chunk' button - search for seprate chunks. Marks  edge of
+;;             trianglkes that are adjacent one to another. It mean form one
+;;             of such triangle is possible "go" to other triangle across it
+;;             edges to other triangle from separate chunk. Chunks are counted.
+;;
+;;            'Sm ins edg' button - smooth inside edges. It is simplification
+;;             mesh option. After removing inside faces (which is also simplifi-
+;;             cation option), inside edges of adjacent triangles that are
+;;             removed, are usually sharpen. This option try to fix such 
+;;             situation. Some small margin are leaved. Option require to be 
+;;             sense of normal vectors well declared.
 ;;
 ;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;

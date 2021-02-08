@@ -219,6 +219,20 @@ cross_product:
         fstp    dword [ebx+vec_z]
     end if
 ret
+cross_aligned:
+      movaps  xmm0,[esi]
+      movaps  xmm1,[esi]
+      movaps  xmm2,[edi]
+      movaps  xmm3,[edi]
+      shufps  xmm0,xmm0,00001001b
+      shufps  xmm1,xmm1,00010010b
+      shufps  xmm2,xmm2,00010010b
+      shufps  xmm3,xmm3,00001001b
+      mulps   xmm0,xmm2
+      mulps   xmm1,xmm3
+      subps   xmm0,xmm1
+      movaps  [ebx],xmm0
+ret
 ;----------------------- in: ------------------------------
 ;---------------------------- edi - pointer to vector -----
 ;----------------------- out : none

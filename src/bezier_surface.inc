@@ -570,20 +570,20 @@ draw_bezier_derives1:      ; bezier surface
 
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
      movd     eax,xmm2
+     pxor     xmm6,xmm6
      psrldq   xmm2,4
      movd     ebx,xmm2
      psrldq   xmm2,4
      movd     ecx,xmm2
      psrldq   xmm2,4
      movd     edx,xmm2
+     movd     xmm7,[xres_vard]
+     punpcklwd xmm7,xmm6
+
      pushad
 
 
-
-
-
-
-     call     lineaa
+     call     linea
      popad
 ;     movhlps  xmm0,xmm3
 ;     movzx    edx,[yres_var]
@@ -638,16 +638,9 @@ draw_bezier_derives1:      ; bezier surface
      and      ah,al
      cmp      ah,0xff
      jne      .skip2
-;     emms
-;     movzx    eax,[xres_var]
-;     movd     mm2,eax
-   ;  mov      [screen_width_var],eax
-   ;  mov      dword[lbuffer_ptr],edi
-;     movd     mm1,[screen_ptr]
-;     mov      eax,0x0000ff00
-;     movd     mm3,eax
 
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
+     pxor     xmm6,xmm6
      movd     eax,xmm2
      psrldq   xmm2,4
      movd     ebx,xmm2
@@ -655,8 +648,11 @@ draw_bezier_derives1:      ; bezier surface
      movd     ecx,xmm2
      psrldq   xmm2,4
      movd     edx,xmm2
+     movd     xmm7,[xres_vard]
+     punpcklwd xmm7,xmm6
+
      pushad
-     call     lineaa
+     call     linea
      popad
    .skip2:
      pop     ebx

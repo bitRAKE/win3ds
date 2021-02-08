@@ -527,7 +527,7 @@ draw_long_pipe_derv_lines:
    and       eax,0x0000ffff
    cmp       eax,0x0000ffff
    jne       @f
-
+   pxor     xmm6,xmm6
    movd     eax,xmm0
    psrldq   xmm0,4
    movd     ebx,xmm0
@@ -535,8 +535,11 @@ draw_long_pipe_derv_lines:
    movd     ecx,xmm0
    psrldq   xmm0,4
    movd     edx,xmm0
+   movd     xmm7,[xres_vard]
+   punpcklwd xmm7,xmm6
+
    pushad
-   call     lineaa
+   call     linea
    popad
   @@:
    pop      ecx

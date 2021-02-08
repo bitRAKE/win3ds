@@ -66,6 +66,7 @@ draw_triangles_normals:
 
     movd    eax,xmm0
     movd    ecx,xmm1
+    pxor    xmm6,xmm6
     psrldq  xmm0,4
     psrldq  xmm1,4
     movd    ebx,xmm0
@@ -76,7 +77,10 @@ draw_triangles_normals:
     movzx   esi,word[xres_var]
     movd    mm2,esi
   ;  movd    mm4,.scr_size
-    call    lineaa
+    movd      xmm7,[xres_vard]
+    punpcklwd xmm7,xmm6
+
+    call    linea
   @@:
     pop     ebx
     pop     edi
@@ -138,6 +142,7 @@ draw_vertices_normals:
 
     movd    eax,xmm0
     movd    ecx,xmm1
+    pxor    xmm6,xmm6
     psrldq  xmm0,4
     psrldq  xmm1,4
     movd    ebx,xmm0
@@ -147,7 +152,9 @@ draw_vertices_normals:
     movd    mm1,[screen_ptr]
     movzx   esi,word[xres_var]
     movd    mm2,esi
-    call    lineaa
+    movd    xmm7,[xres_vard]
+    punpcklwd xmm7,xmm6
+    call    linea
   @@:
 
     pop     ecx

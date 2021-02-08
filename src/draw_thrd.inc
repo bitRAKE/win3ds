@@ -1578,8 +1578,6 @@ if 0
     ;    orps       xmm0,xmm6
         orps       xmm1,xmm6
 end if
-;     movzx    ebx,[xres_var]
-;     mov      [screen_width_var],ebx ;,XRES
      mov      ebx,0x0000ff00
      movd     mm3,ebx    ; color
      movd     eax,xmm7
@@ -1589,14 +1587,15 @@ end if
      movd     ecx,xmm7
      movzx    edx,cx
      shr      ecx,16
-  ;   push     [screen_ptr]
-  ;   pop      [lbuffer_ptr]
+     pxor     xmm6,xmm6
      movd     mm1,[screen_ptr]
      movd     mm0,[Zbuffer_ptr]
      movzx    esi,[xres_var]
      movd     mm2,esi
-
-     call     lineaa          ; line grd trans
+     movd     xmm7,[xres_vard]
+     punpcklwd xmm7,xmm6
+     pshufd   xmm7,xmm7,0
+     call     linea          ; line grd trans
    .end_dr_ed:
      pop  esi
      pop  ecx

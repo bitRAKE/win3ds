@@ -353,7 +353,6 @@ flat_line_z:
      mov         .z2,edx
    .fl_ok:
      mov         ax,[xres_var]
- ;    sub        eax,BSIZE_X
      cmp        .x1,ax ;[xres_var] ;SIZE_X-1
      jg         .fl_quit
      cmp        .x2,0
@@ -407,7 +406,6 @@ flat_line_z:
      mov        eax,edi
 
   ; first non aligned pixels work
-   ;  sub        eax,0xf
      neg        eax
      and        eax,0x0000000f
      shr        eax,2
@@ -423,23 +421,19 @@ flat_line_z:
      add       edi,4
      add       esi,4
      add       ebx,.dz
-     dec       ecx
      dec       eax
-     jnz       .f_st
-
+     loop       .f_st
 
      cmp       ecx,0
      jz        .fl_quit
 
-
-
   .short_line:
-
-     mov        [.dzI],edx
-     movd       xmm1,edx
+   ;  mov        [.dzI],edx
+     movd       xmm1,.dz
      mov        [.czI],ebx
      pshufd     xmm1,xmm1,0
      pslld      xmm1,2
+     movdqu     [.dzI],xmm1
      add        ebx,edx
      mov        [.czII],ebx
      add        ebx,edx
@@ -459,7 +453,7 @@ flat_line_z:
      pmovmskb    eax,xmm3          ; check cause if all bits are zeroed
      or          eax,eax
      jz         @f
-     pandn      xmm3,xmm3
+     pxor       xmm3,[mask_blend]
      movdqa     xmm5,xmm2
      movdqa     xmm4,[esi]
      movdqa     xmm0,[edi]
@@ -475,8 +469,6 @@ flat_line_z:
 ;     xchg       esi,edi
 ;     maskmovdqu xmm2,xmm3         ; actulaize z buffer
 ;     xchg       esi,edi
-
-
    @@:
      add        edi,16
      add        esi,16
@@ -484,7 +476,9 @@ flat_line_z:
      loop       .ddraw
    .draw_last:
      movzx      ecx,word[.rest]
-     jecxz      .fl_quit
+     or         ecx,ecx
+     jz         .fl_quit
+
      psrldq     xmm2,12
      movd       ebx,xmm2  ; ebx -> cur z
      mov        eax,.col
@@ -500,7 +494,6 @@ flat_line_z:
      loop       .ddraw_last
 
    .fl_quit:
-
      mov   esp,ebp
 ret 22
 

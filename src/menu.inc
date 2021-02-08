@@ -79,51 +79,63 @@ write_text:
       mov   esp,ebp
       popad
 ret
-write_frame:
-    ; mm1 - buffer ptr
-    ; mm2 - width
-    ; mm3 - color
-    ;   [screen_width_var] - width
-    ;   [lbuffer_ptr]      - pointer/handle to scr buffer
-    ;   [line_color]       - color
-     ; eax - x2 shl 16 + x1
-     ; ebx - y2 shl 16 + y1
+write_framee:
+    ; mm1  -  buffer ptr
+    ; mm2  -  width
+    ; mm3  -  color
+    ; eax  -  x2 shl 16 + x1
+    ; ebx  -  y2 shl 16 + y1
+    ; xmm6 -  min x, min y
+    ; xmm7 -  max x, max y
 
-     .x2 equ word [ebp-2]
-     .x1 equ word [ebp-4]
-     .y2 equ word [ebp-6]
-     .y1 equ word [ebp-8]
-     push   ebp
-     mov    ebp,esp
-   ;  emms
-     push   eax
-     push   ebx
-     movzx  eax,.x1
-     movzx  ebx,.y1
-     movzx  ecx,.x2
-     movzx  edx,.y1
+     .x2 equ  word[ebp-2]
+     .x1 equ  [ebp-4]
+     .y2 equ  word[ebp-6]
+     .y1 equ  [ebp-8]
+     .max equ [ebp-16]
+     .min equ [ebp-24]
+     push     ebp
+     mov      ebp,esp
+     sub      esp,24
+  ;   and      ebp,-16
+
+     movq     .min,xmm6
+     movq     .max,xmm7
+     mov      .x1,eax
+     mov      .y1,ebx
+     movzx     eax,word .x1
+     movzx     ebx,word .y1
+     movzx     ecx,.x2
+     movzx     edx,word .y1
 ;     movd     mm1,[screen_ptr]
    ;  movd     mm0,[Zbuffer_ptr]
 ;     movzx    esi,[xres_var]
 ;     movd     mm2,esi
 ;     mov      esi,0x0000ff00
 ;     movd     mm3,esi
-     call  lineaa
-     movzx  eax,.x1
-     movzx  ebx,.y1
-     movzx  ecx,.x1
+     call  linea
+     movzx  eax,word .x1
+     movzx  ebx,word .y1
+     movzx  ecx,word .x1
      movzx  edx,.y2
-     call  lineaa
-     movzx  eax,.x1
+     movq   xmm6,.min
+     movq   xmm7,.max
+     call  linea
+     movzx  eax,word .x1
      movzx  ebx,.y2
      movzx  ecx,.x2
      movzx  edx,.y2
-     call  lineaa
+     movq   xmm6,.min
+     movq   xmm7,.max
+     call  linea
      movzx  eax,.x2
-     movzx  ebx,.y1
+     movzx  ebx,word .y1
      movzx  ecx,.x2
      movzx  edx,.y2
-     call  lineaa
+     movq   xmm6,.min
+     movq   xmm7,.max
+     call  linea
+
      mov   esp,ebp
      pop   ebp
 
