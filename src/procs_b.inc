@@ -1,17 +1,10 @@
-
-
-
-
-if 0        ; begin comment
 intersect_tri: ; Moeller-Trumbore method
-; It is good method, but requires bug investigstion...
 ; in:
 ;     xmm0 - ray direction  ; should be normalized
 ;     xmm1 - ray orgin
 ;     xmm2 - tri vert1
 ;     xmm3 - tri vert2
 ;     xmm4 - tri vert3
-;     xmm5 - normal vect    ; should be normalized
 ;     if  eax = 1 - intersction with edge
 ;        xmm6 - edge lenght
 ;     if  eax = 0 - intersect with ray (classic)
@@ -21,506 +14,140 @@ intersect_tri: ; Moeller-Trumbore method
       push    ebp
       mov     ebp,esp
       and     ebp,-16
-      sub     esp,250
+      sub     esp,220
+
        .dir    equ [ebp-16]
        .origin equ [ebp-32]
        .ta     equ [ebp-48]
        .tb     equ [ebp-64]
        .tc     equ [ebp-80]
-       .n      equ [ebp-96]
-       .ed_l   equ [ebp-112]
-       .dao    equ [ebp-128]
-       .ao     equ [ebp-128-16]
+       .tvec   equ [ebp-96]
+       .pvec   equ [ebp-112]
+       .qvec   equ [ebp-128]
+       .e1     equ [ebp-128-16]
+       .ift    equ dword[ebp-152]
+       .invdet equ [ebp-156]
        .det    equ [ebp-160]
+       .ed_l   equ [ebp-164]
        .u      equ [ebp-168]
        .v      equ [ebp-172]
        .t      equ [ebp-176]
-       .invdet equ [ebp-192]
-       .e1     equ [ebp-192-16]
-       .e2     equ [ebp-192-32]
-       .ift    equ [ebp-192-36]
+       .e2     equ [ebp-192]
 
       movaps   .dir,xmm0
-    ;  int3
       movaps   .origin,xmm1
       movaps   .ta,xmm2
       movaps   .tb,xmm3
       movaps   .tc,xmm4
-      movaps   .n,xmm5
       mov      .ift,eax
-      movaps   .ed_l,xmm6
+      movss    .ed_l,xmm6
       subps    xmm3,xmm2
       subps    xmm4,xmm2
-      subps    xmm1,xmm2
+      andps    xmm3,[zero_hgst_dd]
+      andps    xmm4,[zero_hgst_dd]
       movaps   .e1,xmm3
       movaps   .e2,xmm4
-      movaps   .ao,xmm1
-   ;   int3
 
-      movaps   xmm0,.dir
-      mulps    xmm0,.n
-      andps    xmm0,[zero_hgst_dd]
+      lea      esi,.dir
+      lea      edi,.e2
+      lea      ebx,.pvec
+      call     cross_aligned
+
+      movaps   xmm0,.e1
+      mulps    xmm0,.pvec
+ ;     andps    xmm0,[zero_hgst_dd]
       haddps   xmm0,xmm0
       haddps   xmm0,xmm0
-      xorps    xmm0,[sign_mask]
-  ;    movss    .det,xmm0
-      andps    xmm0,[abs_mask]
       movss    .det,xmm0
+;      cmpnless xmm0,[eps]
+;      movd     eax,xmm0
+;      or       eax,eax
+;      jz       @f
       comiss   xmm0,[eps]
-      jb       @f
+      jl       @f
 
       rcpss    xmm0,.det
       movss    .invdet,xmm0
-      lea      esi,.dir
-      lea      edi,.ao
-      lea      ebx,.dao
+
+      movaps   xmm0,.origin
+      subps    xmm0,.ta
+      andps    xmm0,[zero_hgst_dd]
+      movaps   .tvec,xmm0
+
+      mulps    xmm0,.pvec
+      haddps   xmm0,xmm0
+      haddps   xmm0,xmm0
+      mulss    xmm0,.invdet
+      movss    xmm1,xmm0
+      movss    .u,xmm0
+      cmpnless xmm1,[epsone]
+      cmpnless xmm0,[epsminus]
+      pxor     xmm1,xmm0
+      movd     eax,xmm1
+      or       eax,eax
+      jz       @f
+
+      lea      esi,.tvec
+      lea      edi,.e1
+      lea      ebx,.qvec
       call     cross_aligned
-      lea      edi,.ao
-      call     normalize_vector
-      movaps   xmm1,.ao
-      mulps    xmm1,.n
+
+      movaps   xmm0,.dir
+      mulps    xmm0,.qvec
+      haddps   xmm0,xmm0
+      haddps   xmm0,xmm0
+      mulss    xmm0,.invdet
+      movss    .v,xmm0
+      movss    xmm1,xmm0
+      addss    xmm1,.u
+      cmpnless xmm1,[epsone]
+      cmpnless xmm0,[epsminus]
+      pxor     xmm1,xmm0
+      movd     eax,xmm1
+      or       eax,eax
+      jz       @f
+
+      movaps   xmm1,.e2
+      mulps    xmm1,.qvec
       haddps   xmm1,xmm1
       haddps   xmm1,xmm1
       mulss    xmm1,.invdet
       movss    .t,xmm1
-      xorps    xmm1,[sign_mask]
- ;     comiss   xmm1,[the_zero]  ;.ed_l
- ;     jb       @f
+   ;   cmpnless xmm1,[eps]
+   ;   movmskps eax,xmm1
+   ;   test     eax,1
+   ;   jz       @f
+      comiss   xmm1,[eps]
+      jl       @f
 
-      movss    xmm0,xmm1
-      cmpnless xmm0,[the_zero]
+      mov      eax,1
+      cmp      .ift,0
+      je       .end       ; ok intersect occured, no edge cause
+
+      movss    xmm0,.t      ; else check with edge lenght
+    ;  movss    xmm1,.t
+      cmpnless xmm0,[eps]
       cmpnless xmm1,.ed_l
       xorps    xmm0,xmm1
-      movd     eax,xmm0
-      or       eax,eax
+      movd     ebx,xmm0
+      or       ebx,ebx
       jz       @f
 
-      lea      edi,.dao
-      call     normalize_vector
-      lea      edi,.e1
-      call     normalize_vector
-      lea      edi,.e2
-      call     normalize_vector
-      movaps   xmm1,.e2
-      movaps   xmm0,.e1
-      mulps    xmm1,.dao
-      mulps    xmm0,.dao
-      andps    xmm1,[zero_hgst_dd]
-      andps    xmm0,[zero_hgst_dd]
-      haddps   xmm1,xmm1
-      haddps   xmm0,xmm0
-      haddps   xmm1,xmm1
-      haddps   xmm0,xmm0
-      mulss    xmm1,.invdet
-      mulss    xmm0,.invdet
-         xorps    xmm1,[sign_mask]
-      movss    .u,xmm1
-      comiss   xmm1,[the_zero]
-      jb       @f
-
-      ;    xorps    xmm0,[sign_mask]
-      comiss   xmm0,[the_zero]
-      jb       @f
-      movss    .v,xmm0
-      addss    xmm0,xmm1
-      comiss   xmm0,[f1]
-      ja      @f
-      mov      eax,1
-      movaps   xmm0,.t
+ ;     mov      eax,1
+ ;     movaps   xmm0,.t
       jmp      .end
    @@:
       xor      eax,eax
     .end:
-      add      esp,250
+      movaps   xmm0,.t
+      add      esp,220
       pop      ebp
 ret
-end if
-
-if 0
-smooth_inside_edges:
-   push  ebp
-   mov   ebp,esp
-   sub   esp,160
-   and   ebp,-16
-   .vert_unv_ptr   equ [ebp-4]
-   .ed_counter     equ dword[ebp-8]
-   .side0          equ dword[ebp-12]
-   .side1          equ dword[ebp-16]
-   .side2          equ dword[ebp-20]
-   .matrix         equ [ebp-56]
-   .sinx           equ dword[ebp-60]
-   .cosx           equ dword[ebp-64]
-   .siny           equ dword[ebp-68]
-   .cosy           equ dword[ebp-72]
-   .sinz           equ dword[ebp-76]
-   .cosz           equ dword[ebp-80]
-   .ed1_vert       equ [ebp-96]
-   .ed2_vert       equ [ebp-112]
-   .ed1_vert_rot   equ [ebp-128]
-   .fact           equ ebp-128
-   .fAddx4         equ ebp-128-16
-
-  mov      .ed_counter,0
- .nx_edge:
-   mov     eax,.ed_counter
-   mov     ebx,.ed_counter
-   and     eax,111b
-   shr     ebx,3
-   add     ebx,[edges_intersect_ptr]
-   bt      [ebx],eax
-   jnc     .no_coll_ed      ; no colided edge detected
-   mov     esi,.ed_counter
-   shl     esi,3
-   add     esi,[edges_ptr]
-   mov     eax,[esi]
-   mov     ebx,[esi+4]
-   imul    eax,[i12]
-   imul    ebx,[i12]
-   add     eax,[points_r_ptr]
-   add     ebx,[points_r_ptr]
-   movups  xmm0,[eax]
-   movups  xmm1,[ebx]
-   movaps  .ed1_vert,xmm0
-   movaps  .ed2_vert,xmm1
-   subps   xmm0,xmm1
-   movaps  xmm2,xmm0
-   mulps   xmm0,xmm0
-   andps   xmm0,[zero_hgst_dd]
-   haddps  xmm0,xmm0
-   haddps  xmm0,xmm0
-   rsqrtps xmm0,xmm0
-   mulps   xmm2,xmm0
-   movaps  .ed_norm,xmm2
-   mov     ecx,1
-  .repeat:
-   push     ecx
-   movaps   xmm0,.ed1_vert
-   cvtsi2ss xmm1,ecx
-   shufps   xmm1,xmm1,0
-   mulps    xmm1,.ed_factor
-   addps    xmm1,.ed1_vert
-;find_intersection:
-; in:
-;   xmm0 - ray  orgin
-;   xmm4 - ray  end
-;   xmm1 - triangle first vertex_
-;   xmm2 - tri second vert
-;   xmm3 - tri 3th vert
-; out:
-;   eax = 1 intersection occured
-;   eax = 0 no intersection
-    movaps    xmm0,.ed1_vert
-    movaps    xmm4,xmm1
-    movaps    xmm1,
-
-   jmp     .do_rot
-
-
-mark_inside_vert:
-; mark inner vertices, need perform "mark_colided_edges" proc at first
-
-   push  ebp
-   mov   ebp,esp
-   sub   esp,160
-   and   ebp,-16
-   .vert_unv_ptr   equ [ebp-4]
-   .ed_counter     equ dword[ebp-8]
-   .side0          equ dword[ebp-12]
-   .side1          equ dword[ebp-16]
-   .side2          equ dword[ebp-20]
-   .matrix         equ [ebp-56]
-   .sinx           equ dword[ebp-60]
-   .cosx           equ dword[ebp-64]
-   .siny           equ dword[ebp-68]
-   .cosy           equ dword[ebp-72]
-   .sinz           equ dword[ebp-76]
-   .cosz           equ dword[ebp-80]
-   .ed1_vert       equ [ebp-96]
-   .ed2_vert       equ [ebp-112]
-   .ed1_vert_rot   equ [ebp-128]
-   .fact           equ ebp-128
-   .fAddx4         equ ebp-128-16
-
-
-
-
-   mov     eax,[points_count_var]
-   shr     eax,3
-   add     eax,16
-   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-   or      eax,eax
-   jnz     @f
-   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-  @@:
-   mov     .vert_unv_ptr,eax            ; unvisible vertices list
-
-
-   mov     ecx,[points_count_var]
-   mov     edi,.vert_unv_ptr
-   xor     eax,eax
-   shr     ecx,5
-   add     ecx,8
-   call    fill_aligned
-
-  mov      .ed_counter,0
- .nx_edge:
-   mov     eax,.ed_counter
-   mov     ebx,.ed_counter
-   and     eax,111b
-   shr     ebx,3
-   add     ebx,[edges_intersect_ptr]
-   bt      [ebx],eax
-   jnc     .no_coll_ed      ; no colided edge detected
-   mov     esi,.ed_counter
-   shl     esi,3
-   add     esi,[edges_ptr]
-   mov     eax,[esi]
-   mov     ebx,[esi+4]
-   imul    eax,[i12]
-   imul    ebx,[i12]
-   add     eax,[points_r_ptr]
-   add     ebx,[points_r_ptr]
-   movups  xmm0,[eax]
-   movups  xmm1,[ebx]
-   movaps  .ed1_vert,xmm0
-   movaps  .ed2_vert,xmm1
-   jmp     .do_rot
-
-  .no_coll_ed:
-   inc     .ed_counter
-   jnz     .nx_edge
-   jmp     .done
-
-  .do_rot:
-   mov     .side0,0
-  .next_side0:
-   mov     .side1,0
-  .next_side1:
-   mov     .side2,0
-  .next_side2:
-
-   fninit
-   fld   [one_deg]
-   fld   st
-   fimul .side0   ; z
-   fsincos
-   fstp  .sinx
-   fstp  .cosx
-   fld   st
-   fimul .side1 ; x
-   fsincos
-   fstp  .siny
-   fstp  .cosy
-   fimul .side2 ; y
-   fsincos
-   fstp  .sinz
-   fstp  .cosz
-
-   pushad
-   push   .sinx
-   push   .cosx
-   push   .siny
-   push   .cosy
-   push   .sinz
-   push   .cosz
-   lea    edi,.matrix
-   call   make_rotation_matrix
-   popad
-
-   push    ebp
-   lea     esi,.ed1_vert           ; rotate vertices
-   mov     edi,.ed1_vert_rot
-   mov     ecx,1
-   lea     ebx,.matrix
-   call    rotary
-   pop     ebp
-
-
-   mov    esi,[triangles_ptr]
-   xor    edx,edx
-  .rd:  ; render
-   push   esi
-   push   edx
-   push   ebp
-   mov    eax,[esi]
-   mov    ebx,[esi+4]
-   mov    ecx,[esi+8]
-   imul   eax,[i12]
-   imul   ebx,[i12]
-   imul   ecx,[i12]
-   add    eax,.points_rot_ptr
-   add    ebx,.points_rot_ptr
-   add    ecx,.points_rot_ptr
-   movups xmm0,[eax]
-   movups xmm1,[ebx]
-   movups xmm2,[ecx]
-
-   mulps  xmm0,[.fact]
-   mulps  xmm1,[.fact]
-   mulps  xmm2,[.fact]
-;   addps  xmm0,xmm0
-;   addps  xmm1,xmm1
-;   addps  xmm2,xmm2
-;
-;   addps  xmm0,[f500x3]
-;   addps  xmm1,[f500x3]
-;   addps  xmm2,[f500x3]
-   addps  xmm0,[.fAddx4]
-   addps  xmm1,[.fAddx4]
-   addps  xmm2,[.fAddx4]
-
-   movhlps xmm3,xmm0
-   movhlps xmm4,xmm1
-   movhlps xmm5,xmm2
-
-   cvtps2dq xmm0,xmm0
-   cvtps2dq xmm1,xmm1
-   cvtps2dq xmm2,xmm2
-   packssdw xmm0,[the_zero]
-   packssdw xmm1,[the_zero]
-   packssdw xmm2,[the_zero]
-   movd     eax,xmm0
-   movd     ebx,xmm1
-   movd     ecx,xmm2
-  ; shufps   xmm4,xmm4,11110011b
-   movaps   xmm0,xmm3
-   movlhps  xmm0,xmm4
-   shufps   xmm0,xmm0,11111000b
-;   orps     xmm0,xmm4
-   movlhps  xmm0,xmm5
-   int3
-   andps    xmm0,[zero_hgst_dd]
-   mov      edx,3000 shl 16 + 3000 ; x, y res of prj scr
-   mov      esi,.z_buff_ptr
-   add      esi,15000
-   call     stencil_tri
-
-   pop    ebp
-   pop    edx
-   pop    esi
-   add    esi,12
-   inc    edx
-   cmp    edx,[triangles_count_var]
-   jne    .rd
-
-;check vertices
-   mov      esi,.points_rot_ptr
-   xor      ecx,ecx
-  .d:       ; draw
-   push     ecx
-   movups   xmm0,[esi]
-   mulps    xmm0,[.fact]
-;   addps    xmm0,xmm0
-   addps    xmm0,[.fAddx4]
-;   addps    xmm0,[f500x3]
-   movhlps  xmm1,xmm0
-   cvtps2dq xmm0,xmm0
-   movaps   xmm2,xmm1
-   movd     eax,xmm0
-   psrldq   xmm0,4
-   movd     ebx,xmm0
-   subss    xmm2,.margin
-   addss    xmm1,.margin
-   shufps   xmm2,xmm2,0
-   shufps   xmm1,xmm1,0
-   imul     ebx,[i3000]
- ;  add      ebx,ebx
-   add      ebx,eax
-   cmp      ebx,3000*3000+400
-   ja       @f
-   shl      ebx,2
-
-   mov      edi,ebx
-   add      ebx,.z_buff_ptr
-   add      ebx,15000
- ;  int3
-   movups   xmm0,[ebx-4]
-   movups   xmm3,[ebx-4]
-   movups   xmm4,[ebx+1490*4-4]
-   movups   xmm5,[ebx+1490*4-4]
-   movups   xmm6,[ebx-1490*4-4]
-   movups   xmm7,[ebx-1490*4-4]
-   cmpltps  xmm0,xmm2  ;,[ebx]
-   cmpltps  xmm3,xmm1  ;,[ebx]
-   cmpltps  xmm4,xmm2  ;,[ebx]
-   cmpltps  xmm5,xmm1  ;,[ebx]
-   cmpltps  xmm6,xmm2  ;,[ebx]
-   cmpltps  xmm7,xmm1  ;,[ebx]
-   xorps    xmm0,xmm3
-   xorps    xmm4,xmm5
-   xorps    xmm6,xmm7
-   orps      xmm0,xmm4
-   orps      xmm0,xmm6
-   movmskps  eax,xmm0
-   and      eax,111b
-   or       eax,eax
-   jz       @f
-   mov      eax,ecx
-   shr      ecx,3
-   and      eax,111b
-   add      ecx,.vert_unv_ptr
-   bts      dword[ecx],eax    ; 1 - vert outside, 0 - inside
-
-;   add      edi,.prj_buff_ptr
-;   mov      [edi],ecx
-;   mov      [edi+4],ecx
-;   add      edi,4000
-;   mov      [edi],ecx
-;   mov      [edi+4],ecx
-
- @@:
-   pop      ecx
-   add      esi,12
-   inc      ecx
-   cmp      ecx,[points_count_var]
-   jne      .d
-
-
-
-   add    .side2,16
-   cmp    .side2,256
-   jna    .next_side2
-   add    .side1,16
-   cmp    .side1,256
-   jna    .next_side1
-   add    .side0,16
-   cmp    .side0,256
-   jna    .next_side0
-
-  .done:
-
-; count inside vert
-
-   mov    ecx,[points_count_var]
-   xor    ebx,ebx
-  .cnt:
-   mov    esi,ecx
-   mov    eax,ecx
-   shr    esi,3
-   and    eax,111b
-   add    esi,.vert_unv_ptr
-   bt     dword[esi],eax
-   jc     @f
-   inc    ebx
- @@:
-   loop   .cnt
-
-
-   mov    .vert_unv_cnt,ebx
-   mov    ecx,ebx
-   int3
-   mov    ebx,.vert_unv_ptr
-
-
-
-   add   esp,160
-   pop   ebp
-ret
-end if ; end comment
 
 
 
 ;==================================================================
+if 0
 calc_intersection_point:
 ; p1, p2,p3 - tri vertices
 ; q1, q2 - bgn, end of ray(edge)
@@ -566,24 +193,19 @@ calc_intersection_point:
     add      esp,90
     pop      ebp
 ret
-
-
-
-
-
+end if
 ;====================================================================
 mark_colided_edges:
 ; Proc has function of smothing inside edges also
 ;   if eax = 1 - smooth inside edges
    push    eax
 
-
    cmp     eax,1
    je      @f
    prompt  prompt_det_coll_ed  ; macro
-   jmp    .f
+   jmp     .f
   @@:
-   prompt prompt_smooth_in_ed
+   prompt  prompt_smooth_in_ed
   .f:
    mov     [thread_params+4],eax
    mov     ebx,[points_count_var]
@@ -598,30 +220,10 @@ mark_colided_edges:
    cld
    rep     stosd
 
-;   mov     ebx,-1
-;   movd    xmm0,ebx
-;   pshufd  xmm0,xmm0,0
-;   mov     ecx,[points_count_var]
-;   lea     ecx,[ecx*3]
-;   shr     ecx,3
-;   add     ecx,3
-;   mov     edi,eax
-; @@:
-;   movaps  [edi],xmm0
-;   movaps  [edi+16],xmm0
-;   loop    @b
-
-
-
-
-
 ;   call  th_coll_ed0
 ;   call  th_coll_ed1
 ;   call  th_coll_ed2
 ;   call  th_coll_ed3
-
-
-
 
 if 1
      invoke CreateThread,NULL,NULL,th_coll_ed0,\
@@ -734,13 +336,11 @@ ret
 mark_colided_edges_th:
 ;in: - some globals
 ;      dword[thread_params] - ptr to modified vertices list
-;      dword[thread_params+4] = 1 -> smoth ins ed, otherwise mark
+;      dword[thread_params+4] = 1 -> smooth ins ed, otherwise mark
 ;      collided edges
 ;      eax - thread No
 ;      [edges_intersect_ptr] - colided tri list, each tri as bit,
-;      each colided tri marked as 1, otherwise -> 0
-; Its slow method to detect collisions, better Moeller,
-; I implemented, not works as expected - sorry.
+;      each colided edge marked as 1, otherwise -> 0
    push    ebp
    mov     ebp,esp
    sub     esp,300
@@ -764,16 +364,16 @@ mark_colided_edges_th:
    .ed_norm      equ [ebp-176]
    .tri_norm     equ [ebp-192]
    .smooth_ed    equ [ebp-196]
-   .value        equ [ebp-224]
+   .EdLen        equ [ebp-200]
+;   .index_vert   equ [ebp-200]  ; ind of new vert (from triang edges)
+;   .index_tri    equ [ebp-204]  ; index of new tris (from triangulated ed)
+   .value        equ [ebp-240]
    .normEd       equ [ebp-256]
-
-
 
    mov     ebx,0.008889
    movd    xmm0,ebx
    shufps  xmm0,xmm0,0
-   movaps  .value,xmm0
-
+   movaps  .value,xmm0    ; margin value
 
    mov     .smooth_ed,ebx
    mov     .th_No,eax
@@ -821,7 +421,9 @@ mark_colided_edges_th:
    mulps   xmm2,xmm2
    haddps  xmm2,xmm2
    haddps  xmm2,xmm2
-   rsqrtps xmm2,xmm2
+   sqrtps  xmm2,xmm2
+   movss   .EdLen,xmm2
+   rcpps   xmm2,xmm2
    mulps   xmm3,xmm2
    andps   xmm3,[zero_hgst_dd]
    movaps  .normEd,xmm3
@@ -846,13 +448,13 @@ mark_colided_edges_th:
    ; Check  dot pr of normal vect of tri and
    ; edge (ray), if its near zero - skip - no intersection.
 
-   movups  xmm1,[esi]
-   mulps   xmm1,.normEd
-   haddps  xmm1,xmm1
-   haddps  xmm1,xmm1
-   andps   xmm1,[abs_mask]
-   comiss  xmm1,[eps]
-   jb     .end_l_tri
+;   movups  xmm1,[esi]
+;   mulps   xmm1,.normEd
+;   haddps  xmm1,xmm1
+;   haddps  xmm1,xmm1
+;   andps   xmm1,[abs_mask]
+;   comiss  xmm1,[eps]
+;   jb     .end_l_tri
 
    mov     eax,[edi]
    mov     ebx,[edi+4]
@@ -864,17 +466,54 @@ mark_colided_edges_th:
    add     ebx,[points_r_ptr]
    add     edx,[points_r_ptr]
 
-   movups  xmm1,[eax]
-   movups  xmm2,[ebx]
-   movups  xmm3,[edx]
-   movaps  .p1t,xmm1     ; .p1t - tri 1st vertex
-   movaps  .p2t,xmm2
-   movaps  .p3t,xmm3
-   movaps  xmm0,.vertEd1
-   movaps  xmm4,.vertEd2
+   movups   xmm2,[eax]
+   movups   xmm3,[ebx]
+   movups   xmm4,[edx]
+   movaps   .p1t,xmm2     ; .p1t - tri 1st vertex
+   movaps   .p2t,xmm3
+   movaps   .p3t,xmm4
+;   movaps   xmm0,.vertEd1
+;   movaps   xmm4,.vertEd1
+;   movaps   xmm5,xmm1
+;   minps    xmm0,.vertEd2
+;   maxps    xmm4,.vertEd2
+;   maxps    xmm5,xmm2
+;   maxps    xmm5,xmm3
+;   minps    xmm1,xmm2
+;   minps    xmm1,xmm3       ; Tmax>Emin and Tmin<Emax
+;   cmpnltps xmm5,xmm0
+;   cmpltps  xmm1,xmm4
+;   andps    xmm5,xmm1
+;   movmskps eax,xmm5
+;   and      eax,111b
+;   cmp       eax,111b
+;   jne      .end_l_tri
 
-   call    find_intersection
 
+;intersect_tri: procs header
+; in:
+;     xmm0 - ray direction  ; should be normalized
+;     xmm1 - ray orgin
+;     xmm2 - tri vert1
+;     xmm3 - tri vert2
+;     xmm4 - tri vert3
+;     if  eax = 1 - intersction with edge
+;        xmm6 - edge lenght
+;     if  eax = 0 - intersect with ray (classic)
+; out:
+;     eax  = 1 - intersection occured
+;     xmm0 - float lo -> hi = t, v, u, ...
+ @@:
+   movaps    xmm0,.normEd
+   movaps    xmm1,.vertEd2
+   movaps    xmm2,.p1t
+   movaps    xmm3,.p2t
+   movaps    xmm4,.p3t
+   movss     xmm6,.EdLen
+   mov       eax,1
+   call      intersect_tri
+
+ .skip:
    cmp     eax,1
    je     .inter
 
@@ -910,57 +549,38 @@ mark_colided_edges_th:
    mov    esi,[eax]
    bts    esi,ebx
    lock   xchg [eax],esi
-;   mov    eax,[edges_coll_count]
-;   inc    eax
-;   lock   xchg[edges_coll_count],eax
   @@:
-   pop    esi
-   pop    edi
 
    cmp    dword[thread_params+4],1
-   jne    .nx_loop_end   ; check smooth inside edges cause
+   jne    .nx_end   ; check smooth inside edges cause
 
    mov    ebx,.tri_cnt
    imul   ebx,[i12]
    add    ebx,[triangles_normals_ptr]
    movups  xmm5,[ebx]
-   movaps  xmm2,.p1t     ; .p1t - tri 1st vertex
-   andps   xmm5,[zero_hgst_dd]
-   movaps  xmm0,.vertEd1
-   movaps  xmm1,.vertEd2
    movaps  .tri_norm,xmm5
-   call    calc_intersection_point
-   movaps  xmm1,xmm0   ; xmm0 -- intersection point coords
+   shufps  xmm0,xmm0,0  ; xmm0 - t
+   mulps   xmm0,.normEd
+   addps   xmm0,.vertEd2
+  ; xmm0 -- intersection point coords
    movaps  xmm7,xmm0
-   subps   xmm1,.vertEd1
-;   subps   xmm0,.vertEd2
-   mulps   xmm1,.tri_norm
-;   mulps   xmm0,.tri_norm
-   haddps  xmm1,xmm1
-;   haddps  xmm0,xmm0
-   haddps  xmm1,xmm1
-;   haddps  xmm0,xmm0
-   movmskps eax,xmm1
-   ; calc ed norm
-   movaps  xmm0,.vertEd2
    subps   xmm0,.vertEd1
-   andps   xmm0,[zero_hgst_dd]
-   movaps  xmm1,xmm0
-   mulps   xmm1,xmm1
-   haddps  xmm1,xmm1
-   haddps  xmm1,xmm1
-   rsqrtps xmm1,xmm1
-   mulps   xmm0,xmm1   ; xmm0 - norm vect ed
+   mulps   xmm0,.tri_norm
+   haddps  xmm0,xmm0
+   haddps  xmm0,xmm0 ; dot
+   movmskps eax,xmm0
+
+   movaps  xmm0,.normEd
    mulps   xmm0,.value ; remains margin value
 
    cmp     eax,0xf
    je      @f
-   subps   xmm7,xmm0
+   addps   xmm7,xmm0
    mov     ebx,.indexEd1
    jmp     .fix
   @@:
    mov     ebx,.indexEd2
-   addps   xmm7,xmm0
+   subps   xmm7,xmm0
   .fix:
    imul    ebx,[i12]
    movhlps xmm6,xmm7
@@ -968,7 +588,9 @@ mark_colided_edges_th:
    movlps  [ebx],xmm7
    movss   [ebx+8],xmm6
 
-
+  .nx_end:
+   pop    esi
+   pop    edi
    jmp    .nx_loop_end
  .end:
 ;   mov     ebx,.ed_coll_ptr
@@ -981,7 +603,7 @@ mark_colided_edges_th:
 ret
 
 ;===============================================================
-
+if 0
 find_intersection:
 ; in:
 ;   xmm0 - ray  orgin
@@ -1103,7 +725,7 @@ signed_vol_tetra:
   add     esp,100
   pop     ebp
 ret
-
+end if
 ;=============================================================
 
 remove_dead_tri:
@@ -1875,10 +1497,10 @@ triangulize_all_faces:   ;all faces from teslate area
     mov    [hthread3],eax
     invoke SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
 
-    invoke SetThreadAffinityMask,[hthread0],[thread_array]
-    invoke SetThreadAffinityMask,[hthread1],[thread_array+4]
-    invoke SetThreadAffinityMask,[hthread2],[thread_array+8]
-    invoke SetThreadAffinityMask,[hthread3],[thread_array+12]
+    invoke SetThreadAffinityMask,[hthread0],0 ;[thread_array]
+    invoke SetThreadAffinityMask,[hthread1],0 ;[thread_array+4]
+    invoke SetThreadAffinityMask,[hthread2],0 ;[thread_array+8]
+    invoke SetThreadAffinityMask,[hthread3],0 ;[thread_array+12]
 
     invoke ResumeThread,[hthread0]
     invoke ResumeThread,[hthread1]

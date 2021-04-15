@@ -20,4 +20,5 @@ Greeting and thanks to:
 - J. Burkardt for Bezier tea artefact models;
 - tthsqe for multithreads example code;
 - Morgan McGuire for graphics articles;
+- Thomas Moeller for triangle-ray intersection algo;
 - many others...

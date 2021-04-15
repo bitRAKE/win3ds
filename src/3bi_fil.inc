@@ -1,7 +1,7 @@
 ; Bilinear filtering and real Phongs shading pararell.
 ; Thanks to authors of 3dica tutorial.
 ; Implemented in FASM by Maciej Guba.
-; http://macgub.vxm.pl
+; http://macgub.co.pl
 
 ROUND2 equ 10
 

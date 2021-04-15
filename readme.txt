@@ -1,11 +1,11 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds27 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds28 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves and
 ;;          patches 3d objects editor.
 ;; author:  Maciej Guba aka macgub
-;; web   :  www.macgub.j.pl - if this site not works, search the web
+;; web   :  http://macgub.co.pl - if this site not works, search the web
 ;;          for keyword 'macgub'.
 ;; email :  macgub3@wp.pl
 ;; This application don't uses any particular 3d graphic library.
@@ -119,17 +119,18 @@
 ;;            'Lp segs cn' menu button - determine long pipe segments count;
 ;;
 ;;            'Lp Bez/Bsp' button - determine curve type long pipe based,
-;;             options Bezier / Bspline;
+;;             options Bezier / B
+;
 ;;
 ;;            'Lp quality' - determine long pipe quality (triangles count
-;;             per segment;
+;;             per segment);
 ;;
 ;;            'NextM edit' menu button - edit next (earliest loaded joined)
 ;;             mesh and: blue bar determines X,Y position, violet bar
 ;;             determines Z position, yellow bar determies scale of new
 ;;             loaded freshly new part of mesh, move bars with mouse and
-;;             its left button, in violet and yellow bars cause only vertical
-;;             move is allowed;
+;;             its left button, in violet and yellow bars cause only vertiical
+;;             move is allowed. Red bar position rotate new part of mesh;
 ;;
 ;;            'Rm red ver' button - removing redundand vertices, according
 ;;             to aproximation tolerancy value;
@@ -150,20 +151,43 @@
 ;;            'Srch Chunk' button - search for seprate chunks. Marks  edge of
 ;;             trianglkes that are adjacent one to another. It mean form one
 ;;             of such triangle is possible "go" to other triangle across it
-;;             edges to other triangle from separate chunk. Chunks are counted.
+;;             edges to other triangle from separate chunk. Chunks are counted.;
 ;;
 ;;            'Sm ins edg' button - smooth inside edges. It is simplification
 ;;             mesh option. After removing inside faces (which is also simplifi-
 ;;             cation option), inside edges of adjacent triangles that are
-;;             removed, are usually sharpen. This option try to fix such 
-;;             situation. Some small margin are leaved. Option require to be 
-;;             sense of normal vectors well declared.
+;;             removed, are usually sharpen. This option try to fix such situation.
+;;             Some small margin are leaved. Option require to be sense of normal
+;;             vectors well declared.;
+;;
+;;            'Clip faces' - clip faces that are in triangulation(teslate) area
+;;             such area can be set by 'set t. area' button.;
+;;
+;;            'Invert chn' button - invert sense of normal vectors in one
+;;             separate chunk, first the 'Srch Chunk' button should be set "on",
+;;             then pause animation using 'run/stop' button, move mouse cursot on
+;;             unique triangle mark (bar with unique color, in center of triangle,
+;;             separate to each chunk) and click with left mouse button. Senses of
+;;             normal vectors in whole chunk will be reversed.;
+;;
+;;            'Crop front' button - crop front faces, some small margin (a few
+;;             deegres on each direction) is leaved;
+;;
+;;            'Del. chunk' button - delete separate chunk, first the 'Srch Chunk'
+;;             button should be set "on", then pause animation using 'run/stop'
+;;             button, move mouse cursot on unique triangle mark (bar with unique
+;;             color, in center of triangle, separate to each chunk) and click
+;;             with left mouse button. Selected chunk will be deleted. When flag
+;;             of this button will be set on 'calc'. Edges , faces and vertices
+;;             count will be recalculated.
 ;;
 ;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;
 ;;          N key - load new mesh (old will be abandoned);
 ;;
-;;          M key - load new mesh and join it to the old;
+;;          M key - load new mesh and join it to the old, (Posibility to edit
+;;                  position of fresh load mesh using 'NextM edit' button.
+;;                  See its description for details.
 ;;
 ;;
 ;;          ESC key - exit;
@@ -180,4 +204,4 @@
 ;;                                    "No work is ever complete,
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;    

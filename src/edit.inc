@@ -147,22 +147,7 @@ edit_init_and_submit:
 
         or     edx,edx
         jnz    .edit_f_submit
-    macro .check_bar_f
-    {
-        movzx    ebx,word[.x_coord]
-        movzx    ecx,word[.y_coord]
-
-        movzx    edx,word[xres_var]
-        imul     edx,ecx
-        add      ebx,edx
-        shl      ebx,2
-        lea      ecx,[ebx]
-        add      ecx,[edit_buf_ptr]
-        mov      ecx,[ecx]
-    ;    or       ecx,ecx    ; i think its not needed
-       cmp       ecx,-1    ;
-     }
-        .check_bar_f
+        .check_bar
         jz     .end
 
 ;        movups   xword[edit_face_no],xmm0 ;if vert_edit_no = 0, no vertex selected
@@ -174,7 +159,7 @@ edit_init_and_submit:
    .edit_f_submit:
 
         mov    [.x_coord],eax
-        .check_bar_f
+        .check_bar
         jz     .end
         ;  each triangle takes  edit_buff 4 bytes
         mov    esi,dword[edit_face_no]
@@ -240,24 +225,10 @@ edit_init_and_submit:
        movss  [ebx+8],xmm1
        movss  [ecx+8],xmm2
        jmp    .end
-       .edge:
+  .edge:
         or     edx,edx
         jnz    .edit_e_submit
-    macro .check_bar_e
-    {
-        movzx  ebx,word[.x_coord]
-        movzx  ecx,word[.y_coord]
-
-        movzx  edx,word[xres_var]
-        imul   edx,ecx
-        add    ebx,edx
-        shl    ebx,2
-        add    ebx,[edit_buf_ptr]
-        mov    ecx,[ebx]
-      ;  or     ecx,ecx
-        cmp    ecx,-1   ;
-     }
-        .check_bar_e
+        .check_bar
         jz     .end
 
         mov    [edit_edge_no],ecx ;if edit_no = 0, no select
@@ -269,7 +240,7 @@ edit_init_and_submit:
 
    .edit_e_submit:
         mov    [.x_coord],eax
-        .check_bar_e
+        .check_bar
         jz     .end
         mov    esi,dword[edit_edge_no]
         dec    esi
@@ -522,7 +493,8 @@ write_edit_bars:
     mov      ecx,[.ed_counter] ;[.edge1]
     mov      edx,[.xresm4]
     mov      esi,[.yresm4]
-    call     bar_edge
+    mov      eax,0x00ffff00
+    call     bar_edge1
 
 
 
@@ -540,39 +512,57 @@ write_edit_bars:
     pop     ebp
 ret
 
-bar_edge:
+bar_edge1:
  ;  ecx - edge index; signature
  ;  xmm0 - coordinates
- ;  edx  - yresm4
- ;  esi  - xresm4
+ ;  eax - color
+ ;  edx  - xresm4
+ ;  esi  - yresm4
     push     ebp
     mov      ebp,esp
 
     .xresm4   equ ebp-4
     .yresm4   equ ebp-8
     .ed       equ ebp-12
-    .add      equ ebp-16
+    .col      equ ebp-16
+    .add      equ ebp-20
 
     push     edx
     push     esi
     push     ecx
+    push     eax
     movzx    eax,[xres_var]
     sub      eax,6
     shl      eax,2
     push     eax
 
     cvtps2dq xmm0,xmm0
+    mov      eax,5
+    movdqa   xmm1,xmm0
+    movdqa   xmm2,xmm0
+    movdqu   xmm3,[.yresm4]
+    movd     xmm4,eax
+    pshufd   xmm3,xmm3,11100001b
+    pshufd   xmm4,xmm4,0
+    pcmpgtd  xmm1,xmm3
+    pcmpgtd  xmm2,xmm4
+    pxor     xmm1,xmm2
+    pmovmskb eax,xmm1
+    cmp      al,-1
+    jne      .skip
+
     movd     eax,xmm0
     psrldq   xmm0,4
     movd     ebx,xmm0
-    cmp      eax,5
-    jle      .skip
-    cmp      ebx,5
-    jle      .skip
-    cmp      ebx,dword[.yresm4]
-    jge      .skip
-    cmp      eax,dword[.xresm4]
-    jge      .skip
+;    cmp      eax,5
+;    jle      .skip
+;    cmp      ebx,5
+;    jle      .skip
+;    cmp      ebx,dword[.yresm4]
+;    jge      .skip
+;    cmp      eax,dword[.xresm4]
+;    jge      .skip
+
 
     sub      eax,3
     sub      ebx,3
@@ -587,11 +577,12 @@ bar_edge:
     mov      edx,dword[.ed]
   ;  draw bar 6x6
     mov      ecx,6
+    mov      eax,[.col]
  .oop_ed:
     push     ecx
     mov      ecx,6
   @@:
-    mov      dword[edi],0x00ffff00
+    mov      dword[edi],eax
     mov      [ebx],edx
     add      ebx,4
     add      edi,4
@@ -616,145 +607,7 @@ clear_edit_buf:
 
 
 ret
-if 0
-write_edit_bars_vert:    ; bit edited, abandoned
-; this proc used for vertices edit module and for closed
-; series Bezier curves edit module (many "sticked" pipes).
-;in:
-;   eax - x resolution of image
-;   ebx - y resolution of image
-;   esi - ptr vertices to display
-;   ecx - count vertices to display
-;   edi - ptr to edit buffer
-;   edx - ptr to screen buffer
-;   xmm0 != 0 - edit bezier surface nodes cause
-    push     ebp
-    mov      ebp,esp
-    sub      esp,128
 
-    .counter    equ ebp-4
-    .x_res4m24  equ ebp-8
-;    .x_res2m12  equ ebp-12
-;    .x_res6m36  equ ebp-16
-;    .edge3      equ ebp-20
-;    .edge2      equ ebp-24
-;    .edge1      equ ebp-28
-    .yresm4     equ ebp-32
-    .xresm4     equ ebp-36
-    .yres       equ ebp-40
-    .xres       equ ebp-44
-    .vert_ptr   equ ebp-48
-    .vert_count equ ebp-52
-    .edit_b_ptr equ ebp-56
-    .scr_ptr    equ ebp-60
-    .bez_surf   equ dword[ebp-64]
-    .rn_ptr     equ [ebp-68]
-
-    mov      [.xres],eax
-    mov      [.yres],ebx
-    mov      [.vert_count],ecx
-    mov      [.scr_ptr],edx
-    mov      [.vert_ptr],esi
-    mov      [.edit_b_ptr],edi
-    movd     .bez_surf,xmm0
-
-    cmp      .bez_surf,0
-    je       .no
-
-    mov     eax,40000
-    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-    or      eax,eax
-    jnz     @f
-    invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-   @@:
-    mov     .rn_ptr,eax
-    mov     edi,eax
-    mov     esi,[derv_nodes_ptr]
-    mov     ecx,[bez_nodes_count]
-    mov     ebx,[matrix_scaled]
-    call    rotary
-   .no:
-
-    mov      dword[.counter],0
-    shl      eax,2
-    sub      eax,24
-    mov      [.x_res4m24],eax
-    mov      eax,[.xres]
-    mov      ebx,[.yres]
-    sub      eax,4
-    sub      ebx,4
-    mov      [.xresm4],eax
-    mov      [.yresm4],ebx
-
-    mov      esi,[.vert_ptr]
-    cmp      .bez_surf,0
-    je       .loop
-    mov      esi,[derv_rect_ptr]
-  .loop:
-    push     esi
-    cmp      .bez_surf,0
-    je       @f
-    movzx    esi,word[esi]
-    imul     esi,[i12]
-    add      esi,.rn_ptr   ; rotated nodes
-  @@:
-    movups   xmm0,[esi]
-    movapd   xmm1,[i4x4]
-    cvtps2dq xmm0,xmm0
-    movq     xmm2,[.xresm4]
-    pcmpgtd  xmm1,xmm0
-    pcmpgtd  xmm2,xmm0
-    pxor     xmm1,xmm2
-    pmovmskb eax,xmm1
-    cmp      al,0xff
-    jnz       .skip
-    movd      ebx,xmm0
-    psrldq    xmm0,4
-    movd      eax,xmm0
-
-    sub      eax,3
-    sub      ebx,3
-    mov      edx,[.xres]
-    mul      edx
-    add      ebx,eax
-    shl      ebx,2
-    mov      edi,ebx
-    add      edi,[.scr_ptr]
-    add      ebx,[.edit_b_ptr]
-  ;  draw bar 6x6
-;  @@:
-    mov      ecx,6
-    mov      edx,dword[.counter]
- .oop:
-    push     ecx
-    mov      ecx,6
-  @@:
-    mov      dword[edi],0x00ffff00
-    mov      dword[ebx],edx
-    add      ebx,4   ;2
-    add      edi,4
-    sub      ecx,1
-    jnz      @b
-
-    add      edi,[.x_res4m24]
-    add      ebx,[.x_res4m24]  ; .x_res2m12
-    pop      ecx
-    sub      ecx,1
-    jnz      .oop
-
-
-  .skip:
-    pop     esi
-    add     esi,12
-    add     dword[.counter],1
-    mov     ecx,[.counter]
-    cmp     ecx,[.vert_count]
-    jng     .loop
-
-    mov     esp,ebp
-    pop     ebp
-ret
-end if
 write_edit_bars_vert:
 ; this proc used for vertices edit module and for closed
 ; series Bezier curves edit module (many "sticked" pipes).

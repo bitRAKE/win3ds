@@ -2,7 +2,7 @@
 
 ; Calculating Bspline/Bezier curve procedures
 ; author : Maciej Guba aka macgub
-; web    : http://macgub.vxm.pl
+; web    : http://macgub.co.pl
 if 0
 calc_sinus:     ; calc sinus of angle beetwen to flat surfaces
    ; in:
@@ -676,7 +676,7 @@ do_long_pipe:
 
   .curve_vert_ptr equ [ebp-4]
   .curve_vert_c   equ [ebp-8]
-  .pipe_vert_ptr  equ [ebp-12]
+ ; .pipe_vert_ptr  equ [ebp-12]
   .radius         equ [ebp-16]
   .rot_steps_c    equ [ebp-20]
   .one_deg        equ [ebp-24]
@@ -705,7 +705,7 @@ do_long_pipe:
 
 
   mov   .curve_vert_ptr,esi
-  mov   .pipe_vert_ptr,edi
+ ; mov   .pipe_vert_ptr,edi
   mov   .curve_vert_c,ecx
   mov   .tri_list,ebx
   mov   .rot_steps_c,eax

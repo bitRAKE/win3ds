@@ -16,8 +16,8 @@ flat_triangle_z_float:
 ;  -------------------- Z-buffer : each delta z variable as dword
 ;  -------------------- float , coords as dword float
 
-.z1     equ dword[ebp+4]
-.z2     equ dword[ebp+8]    ; each z coordinate as dword float
+.z1     equ [ebp+4]
+.z2     equ [ebp+8]    ; each z coordinate as dword float
 .z3     equ dword[ebp+12]
 .x_res  equ dword[ebp+16]
 .y_res  equ dword[ebp+20]
@@ -56,16 +56,16 @@ flat_triangle_z_float:
         cmp     ax,bx
         jle     .sort1
         xchg    eax,ebx
-        mov     edx,.z1
-        xchg    edx,.z2
-        mov     .z1,edx
+        movlps  xmm0,.z1
+        shufps  xmm0,xmm0,11100001b
+        movlps  .z1,xmm0
       .sort1:
         cmp     bx,cx
         jle     .sort3
         xchg    ebx,ecx
-        mov     edx,.z2
-        xchg    edx,.z3
-        mov     .z2,edx
+        movlps  xmm0,.z2
+        shufps  xmm0,xmm0,11100001b
+        movlps  .z2,xmm0
         jmp     .sort2
       .sort3:
         push    eax            ; store triangle coordinates in user friendly variables
@@ -120,8 +120,8 @@ flat_triangle_z_float:
 ;        idiv    ebx
 ;        mov     .dz12,eax
          fninit
-         fld     .z2
-         fsub    .z1
+         fld     dword .z2
+         fsub    dword .z1
          mov     .temp,ebx
          fidiv   dword .temp
          fstp    .dz12
@@ -152,7 +152,7 @@ flat_triangle_z_float:
 ;        mov     .dz13,eax
 ;        mov     dword .dz13M,eax
          fld     .z3
-         fsub    .z1
+         fsub    dword .z1
          mov     .temp,ebx
          fidiv   dword .temp
          fstp    .dz13
@@ -182,7 +182,7 @@ flat_triangle_z_float:
 ;        idiv    ebx
 ;        mov     .dz23,eax
          fld     .z3
-         fsub    .z2
+         fsub    dword .z2
          mov     .temp,ebx
          fidiv   dword .temp
          fstp    .dz23
@@ -319,9 +319,9 @@ flat_line_z_float:
 ;-------------in edi - pointer to screen buffer ----------------------------------
 ;--------------- esi - pointer to z-buffer (each Z varible dword)-----------------
 ;----------stack Z coords - (each z coordinate 32 bit float)------------------
-.z1    equ dword [ebp+4]
+.z1    equ  [ebp+4]
 .z2    equ dword [ebp+8]
-.x1    equ word  [ebp+12]
+.x1    equ [ebp+12]
 .x2    equ word  [ebp+14]
 .y     equ word  [ebp+16]
 .col   equ dword [ebp+18]
@@ -352,16 +352,18 @@ flat_line_z_float:
      jg         .fl_quit
 
 
-     mov        ax,.x1
+     mov        eax,.x1
      cmp        ax,.x2
      je         .fl_quit
      jl         .fl_ok
 
-     xchg       ax,.x2
-     mov        .x1,ax
-     mov        edx,.z1
-     xchg       edx,.z2
-     mov        .z1,edx
+;     xchg       ax,.x2
+;     mov        dx,x2.x1,ax
+     ror        eax,16
+     mov        .x1,eax
+     movlps     xmm0,.z1
+     shufps     xmm0,xmm0,11100001b
+     movlps     .z1,xmm0
    .fl_ok:
      mov         ax,.x_res
      cmp        .x1,ax
@@ -379,7 +381,7 @@ flat_line_z_float:
 ;     idiv       ebx
 
      fld       .z2
-     fsub      .z1
+     fsub      dword .z1
      mov       bx,.x2
      sub       bx,.x1
      movsx     ebx,bx
@@ -391,18 +393,18 @@ flat_line_z_float:
 
 
 
-     cmp        .x1,0
+     cmp        word .x1,0
      jge        @f
-     movsx      ebx,.x1
+     movsx      ebx,word .x1
      neg        ebx
      mov        [.temp],ebx
      fld        .dz
      fimul      dword [.temp]
-     fadd       .z1
-     fstp       .z1
+     fadd       dword .z1
+     fstp       dword .z1
 ;     imul       ebx
 ;     add        .z1,eax
-     mov        .x1,0
+     mov        word .x1,0
     @@:
      mov        eax,.x_res
      cmp        .x2,ax
@@ -413,7 +415,7 @@ flat_line_z_float:
      mov        edx,.x_res
      movsx      eax,.y
      mul        edx                  ; edi = edi + (SIZE_X * y + x1)*4
-     movsx      edx,.x1
+     movsx      edx,word .x1
      add        eax,edx
         ; esi = esi + (SIZE_X * y + x1)*4
      shl        eax,2

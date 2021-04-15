@@ -4,7 +4,7 @@
 ; Moreover, I read many tutorials and articles realeased
 ; in internet.
 ; Implemented in FASM by Maciej Guba.
-; http://macgub.vxm.pl
+; http://macgub.co.pl
 
 ROUND2 equ 10
 

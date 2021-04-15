@@ -1,5 +1,5 @@
 ;-procedure draws textured line with z coordinate interpolation-----
-;-author: Maciej Guba (www.macgub.hekko.pl)-------------------------
+;-author: Maciej Guba (www.macgub.co.pl)-------------------------
 ;-in : -------------------------------------------------------------
 ;----- edi - pointer to screen buffer ------------------------------
 ;----- esi - pointer to Z buffer -----------------------------------

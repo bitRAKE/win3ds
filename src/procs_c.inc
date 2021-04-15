@@ -1,171 +1,101 @@
-detect_chunks:
-    push ebp
-    mov  ebp,esp
-    and  ebp,-16
-    sub  esp,60
-   .tri_ChunL      equ  dword[ebp-4]    ; tri chunks list ptr
-   .chunks         equ  dword[ebp-8]    ; chunks ptreach tri chunk No. as word
-   .tri_ChunLCnt   equ  dword[ebp-12]
-   .chunks_cnt     equ  dword[ebp-16]
-   .sst            equ  dword[ebp-20]   ; store mark
-   .cur_ch_ptr     equ  dword[ebp-24]   ; current chunk ptr
-   .ch_cnt         equ  dword[ebp-28]   ; "global" chunks counter
-   .cur_tCLptr     equ  dword[ebp-32]   ; current tri chunks list pointer
-   .std_ptr        equ  dword[ebp-36]   ; marks of stored triangles list
 
-   prompt  prompt_det_chunks ; macro
+Bputpixel:   ; Next Mesh edit
+; in: eax - x + y shl 16
+;     cl  - markup
+;     esi - color 0x00rrggbb
+  emms
+  mov     ebx,(BYRES-5) shl 16 +BXRES-5
+  movd    mm0,ebx
+  mov     ebx,5 shl 16 +5
+  movd    mm1,ebx
+  movd    mm2,eax
+  pmaxsw  mm2,mm1
+  pminsw  mm2,mm0
 
-   mov     ebx,[triangles_count_var]
-   shl     ebx,2
-   lea     ebx,[ebx*3]
-   add     ebx,32
-   invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-   or      eax,eax
-   jnz     @f
-   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-  @@:
-   mov     .tri_ChunL,eax
-   mov     .cur_tCLptr,eax
+  movd   eax,mm2
+  mov    edx,BXRES
+  movzx  ebx,ax
+  shr    eax,16
+  mul    edx
+  add    eax,ebx
+  shl    eax,2
+  add    eax,Bbuffer
 
-   mov     ebx,[triangles_count_var]
-   shl     ebx,1
-   invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-   or      eax,eax
-   jnz     @f
-   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-  @@:
-   mov     .chunks,eax     ; each tri chunk No. as word
-   mov     .cur_ch_ptr,eax
-   mov     .ch_cnt,0
+  mov     edi,eax              ; draw line handle
+  and     esi,0x00ffffff
+  mov     al,cl                ; cl -> crucial point number
+  shl     eax,24
+  or      eax,esi
+;  cmp     cl,253
+;  jae     .axis
+;  or      eax,0x00ff0000
+;  jmp     .draw
+; .axis:
+;  or      eax,0x0000ffff
+; .draw:
+  sub     edi,2*BXRES*4+20
+  mov     ecx,5
+  cld
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
+  add     edi,BXRES*4-20
+  mov     ecx,5
+  rep     stosd
 
-   shr     ebx,1
-   invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-   or      eax,eax
-   jnz     @f
-   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-  @@:
-   mov     .std_ptr,eax     ; each tri chunk No. as word
-
-   mov     ecx,[points_count_var]
-   mov     edi,eax
-   xor     eax,eax
-   shr     ecx,2
-   add     ecx,1
-   call    fill_aligned
-
-   mov    esi,[triangles_ptr]
-   mov    ecx,[triangles_count_var] ; triangles chunks list counter
-   mov    edx,.std_ptr
-   mov    edi,.tri_ChunL
-
-  .nx_chunk:
-   mov     .sst,0           ; store mark
-   mov     .tri_ChunLCnt,1  ; triangles count in one chunk
-   inc     .ch_cnt          ; chunk counter
-   movdqu  xmm0,[esi]       ; init chunks tris list
-   mov     edi,.cur_tCLptr
-   movdqu  [edi],xmm0
-   mov     [edx],byte 1
-   inc     edx
-   add     .cur_tCLptr,12
-   dec     ecx
-   jz      .end
-   mov     ebx,.cur_ch_ptr
-   mov     eax,.ch_cnt
-   mov     [ebx],ax
-   add     .cur_ch_ptr,2   ; pararell to esi = Triangles Chunk List
- ;  inc     .tri_ChunLCnt
-
-  .nx_edi:
-   push    ecx
-   push    esi
-   push    edx
-  .nx_L:
-   movdqu  xmm0,[edi]
-   movdqu  xmm1,[esi]
-   movd    xmm2,[esi]
-   movd    xmm3,[esi+4]
-   movd    xmm4,[esi+8]
-   pshufd  xmm2,xmm2,0
-   pshufd  xmm3,xmm3,0
-   pshufd  xmm4,xmm4,0
-   pcmpeqd xmm2,xmm0
-   pcmpeqd xmm3,xmm0
-   pcmpeqd xmm4,xmm0
-   por     xmm2,xmm3
-   por     xmm2,xmm4
-   movmskps eax,xmm2
-   and     eax,111b
-   cmp     eax,111b
-   je      @f       ; the same triangle
-   or      eax,eax
-   jnz     .store
-  @@:
-  .nxCh:            ; dec counter of inner loop
-   add     esi,12
-   add     edx,1
-   loop    .nx_L    ; next on the list
-   jmp     .isEL    ; is end of loop ?
-
-  .store:
-   cmp     byte[edx],1  ; if byte [edx] = 1 ; tri was stored
-   je      .nxCh
-   inc     .tri_ChunLCnt
-   mov     ebx,.cur_tCLptr
-   movdqu  [ebx],xmm1
-   add     .cur_tCLptr,12
-   mov     ebx,.cur_ch_ptr
-   mov     eax,.ch_cnt
-   mov     [ebx],ax
-   add     .cur_ch_ptr,2
-   mov     byte[edx],1
-   mov     .sst,1
-   jmp       .nxCh
-
-  .isEL:
-   add     edi,12
-   pop     edx
-   pop     esi
-   pop     ecx
-   cmp     .sst,0
-   je      @f         ; without store
-   dec     .tri_ChunLCnt
-   jnz     .nx_edi
-
- @@:
-   mov     esi,.chunks
-   xor     ecx,ecx
- @@:
-   cmp     word[esi],0
-   je      @f
-   add     esi,2
-   inc     ecx
-   cmp     ecx,[triangles_count_var]
-   jnz     @b
-   jmp     .end            ; all chunks detected
- @@:
-   jecxz   .end
-   mov     esi,ecx
-   mov     ebx,ecx
-   mov     edx,ecx
-   sub     ecx,[triangles_count_var]
-   neg     ecx
-   imul    esi,[i12]
-   shl     ebx,1
-   add     esi,[triangles_ptr]
-   add     ebx,.chunks
-   add     edx,.std_ptr
-   mov     .cur_ch_ptr,ebx
-   jmp     .nx_chunk
-  .end:
-   mov    ebx,.chunks
-   mov    ecx,.ch_cnt
-
-   cls    ; macro
-
-   add    esp,60
-   pop    ebp
+  emms
 ret
+
+NextMdraw_all:  ;   Next Mesh edit
+
+;in  eax - dword value to fill,
+;    ecx - area size in dwords
+;    edi - mem adress
+;    addres must be aligned
+     mov   ecx,BXRES * BYRES
+     mov   eax,0xff1f1f1f
+     mov   edi,Bbuffer
+     call  fill_aligned
+
+ ;    movq   xmm0,[NextMxadd]  ; x, y, z
+ ;    packssdw xmm0,xmm0
+;     psrlw   xmm0,1
+;     mov     ebx,((BYRES shr 1) shl 16) + (BXRES shr 1)
+;     movd    xmm1,ebx
+;     paddusw xmm0,xmm1
+     mov     eax,[NextMxadd]  ;xmm0
+     mov     cl,1
+     mov     esi,0x0000ffff
+     call    Bputpixel  ; write bar on Bbuffer area
+     mov     ax,[NextMzadd]
+     shl     eax,16
+     mov     ax,5
+     mov     cl,2
+     mov     esi,0x00ff00ff
+     call    Bputpixel  ; write bar on Bbuffer area
+     mov     ax,[NextScale]
+     shl     eax,16
+     mov     ax,BXRES - 10
+     mov     cl,3
+     mov     esi,0x00ffff00
+     call    Bputpixel  ; write bar on Bbuffer area
+     mov     eax,[NextRotate]
+   ;  sub     eax,10 shl 16 + 10
+     mov     cl,4
+     mov     esi,0x00ff0f0f
+     call    Bputpixel  ; write bar on Bbuffer area
+
+ret
+
+
+
 ;------------------------------------------------------------------------
 write_info:   ; Display unique edges, vertices, faces count, colided edges
               ; and individual chunks info.

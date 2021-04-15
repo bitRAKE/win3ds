@@ -59,6 +59,7 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
    .x_temp_var equ dword [ebp-112]
    .y_temp_var equ dword [ebp-116]
    .counter    equ dword [ebp-120]
+   .cur_tri    equ dword [ebp-124]
 
 
     mov    .thread_no,eax
@@ -148,6 +149,7 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
     push  ecx
     push  esi
     pushad
+    mov   .cur_tri,ecx
     fninit
     cmp      [culling_flag],1
     je       @f
@@ -241,8 +243,11 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
     je    .glass
     cmp   [draw_flag],21
     je    .fur
+    cmp   [draw_flag],22
+    je    .ray_s
     cmp   [draw_flag],18
     jge    .glass_tex
+
 ;    cmp   [draw_flag],19
 ;    je    .glass_tex
 
@@ -1469,7 +1474,124 @@ end if
 
 
         add   esp,150
+
         jmp   .end_draw
+
+     .ray_s:
+
+        mov    eax,.third_p_index      ; tex coords
+        cdq
+        idiv   [i3]
+        add    eax,[tex_points_ptr]
+        movd   xmm0,[eax]
+
+
+        mov    eax,.second_p_index      ; tex coords
+        cdq
+        idiv   [i3]
+        add    eax,[tex_points_ptr]
+        movd   xmm1,[eax]
+
+        mov    eax,.first_p_index      ; tex coords
+        cdq
+        idiv   [i3]
+        add    eax,[tex_points_ptr]
+        movd   xmm2,[eax]
+    ;    mov    ebx,[temp_fur]
+    ;    and    ebx,1111b
+    ;    mov    [temp_fur],ebx
+    ;    movd   xmm3,ebx
+    ;    shr    ebx,1
+    ;    movd   xmm4,ebx
+    ;    shr    ebx,1
+    ;    movd   xmm5,ebx
+    ;    shr    ebx,1
+    ;    movd   xmm6,ebx
+    ;    pshufd xmm3,xmm3,0
+    ;    pshufd xmm4,xmm4,0
+    ;    pshufd xmm5,xmm5,0
+    ;    pshufd xmm6,xmm6,0
+        punpcklwd  xmm0,[the_zero]
+        punpcklwd  xmm1,[the_zero]
+        punpcklwd  xmm2,[the_zero]
+    ;    psrld      xmm0,1
+    ;    psrld      xmm1,1
+    ;    psrld      xmm2,1
+
+    ;    paddd      xmm0,xmm5
+    ;    paddd      xmm1,xmm4
+    ;    paddd      xmm2,xmm3
+        cvtdq2ps   xmm0,xmm0
+        cvtdq2ps   xmm1,xmm1
+        cvtdq2ps   xmm2,xmm2
+        shufps     xmm0,xmm0,11100001b
+        shufps     xmm1,xmm1,11100001b
+        shufps     xmm2,xmm2,11100001b
+        sub    esp,150
+        mov    edx,esp
+        add    edx,16
+        and    edx,-16
+        movlps [edx],xmm2
+        movlps [edx+8],xmm1
+        movlps [edx+16],xmm0
+        movlps [edx+24],xmm2
+        movlps [edx+32],xmm1
+        movlps [edx+40],xmm0
+        movlps [edx+48],xmm2
+        movlps [edx+56],xmm1
+        movlps [edx+64],xmm0
+        movlps [edx+72],xmm2
+        movlps [edx+80],xmm1
+        movlps [edx+88],xmm0
+
+
+        mov    esi,.first_p_index
+        add    esi,[points_normals_rotated_ptr]
+        movups xmm0,[esi]
+        andps  xmm0,[zero_hgst_dd]
+        mov    eax,.second_p_index
+        add    eax,[points_normals_rotated_ptr]
+        movups xmm1,[eax]
+        andps  xmm1,[zero_hgst_dd]
+        mov    ebx,.third_p_index
+        add    ebx,[points_normals_rotated_ptr]
+        movups xmm2,[ebx]
+        andps  xmm2,[zero_hgst_dd]
+        lea    ecx,.zz3f
+        movups xmm4,[ecx]
+        andps  xmm4,[zero_hgst_dd]
+        shufps xmm4,xmm4,11000110b
+; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
+;        movd      xmm5,[xres_vard]
+;        punpcklwd xmm5,[the_zero]
+;        pshufd    xmm5,xmm5,00110111b
+
+; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
+        movq       xmm5,.y_max
+        punpcklwd  xmm5,[the_zero]
+        pshufd     xmm5,xmm5,10110001b
+
+
+
+
+        movd      xmm6,[furs_ptr]
+
+
+
+        mov      eax,[.xy1]
+        mov      ebx,[.xy2]
+        mov      ecx,[.xy3]
+
+        mov     esi,[Zbuffer_ptr]
+        mov     edi,[screen_ptr]
+        movd    mm7,.cur_tri
+        call    ray_shd
+
+
+
+        add   esp,150
+        jmp   .end_draw
+
 
 
 

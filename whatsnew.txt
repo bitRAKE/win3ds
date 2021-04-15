@@ -1,20 +1,21 @@
-What's new in version 27?
-1. Detecting collided edges button - detect and count edges that 
-    intersect other triangles. Such edges are marked green on 
-    rendered image.
-2. Mark separate chunks button. Mark with unique color edge of
-    triangles that are adjacent one to another - it mean from one 
-    of such triangle is posible "to go" along its edges (and vertices)
-    to other triangle from separate chunk. Chunks are counted.
-3. Smooth inside edges button. When removing inside edges is
-    performed, some inside edges from separate chunk can be 
-    sharpen. This option fix such situation. Some small margin are 
-    leaved. Option need correct declared normal vectors sense in
-    each chunk.
-4. Scroll bar in buttons section of screen. Press left mouse button
-    when cursor is on scroll bar and move mouse with pressed left
-    button - buttons section will be scrolled.
+What's new in version 28?
+1. 'Clip faces' button - faces that are outside teslate rectangle,
+    are clipped. 
+2. 'Invert chn' button - invert sense of normal vectors in whole
+    separate chunk. First 'Srch chunk' must be set "on".
+3. 'Crop front' button - only front of object is leaved. Some small 
+    margin (several degrees) is leaved.
+4. Rotate posibility of freshly joined mesh ('M' key) under
+   'NextM edit' button. Such option is  achived when red bar on 
+    "edit area" is moved (using left button of mouse).
+5. I multithreaded removing inside faces option.
+6. Faster detecting collided edges algo (Moeller-Trumbore).
+7. Deleting separate chunk posibility.
+8. New rendering model - ray casted shadows, it's not real time
+    model, after rendering one frame app stops, to run it again
+    switch rendering (drawing) model by pressing 'dr. model' 
+    button.
 
 
-                                  Maciej Guba, Feb 2021.
+                                  Maciej Guba, April 2021.
                                   Enjoy ! 

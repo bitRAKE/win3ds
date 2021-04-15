@@ -1,6 +1,6 @@
 ; Calculating Bezier surfaces;
 ; Implemented in Flat assembler by Maciej Guba,
-; http://macgub.vxm.pl
+; http://macgub.co.pl
 ; If site not works try search the web for keyword 'macgub'.
 ; Requires SSE3
 
@@ -703,7 +703,8 @@ draw_bezier_bars:
    push   esi
  ;  mov    ecx,.index
    mov    esi,.ym4
-   call   bar_edge ; edit.inc
+   mov    eax,0x00ffff00
+   call   bar_edge1 ; edit.inc
    pop    esi
    pop    edx
    pop    ebx
