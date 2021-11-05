@@ -1,3 +1,71 @@
+aabb_inter:  ; axis aligned bounding box intersection
+; in:
+;       xmm0 - ray direction
+;       xmm1 - ray origin
+;       xmm2 - box min x,y,z
+;       xmm3 - box max x,y,z
+; out:
+;       eax = 0 -> ray intersects box
+;       eax = 0xffffff -> no intersection
+      push    ebp
+      mov     ebp,esp
+      and     ebp,-16
+      sub     esp,120
+
+       .dir     equ [ebp-16]
+       .dirz    equ [ebp-8]
+       .origin  equ [ebp-32]
+       .box_min equ [ebp-48]
+       .box_max equ [ebp-64]
+
+       .tmin    equ [ebp-80]
+       .tymin   equ [ebp-76]
+       .tzmin   equ [ebp-72]
+
+       .tmax    equ [ebp-96]
+       .tymax   equ [ebp-92]
+       .tzmax   equ [ebp-88]
+
+
+       rcpps   xmm7,xmm0
+       movaps  .box_min,xmm2
+       movaps  .box_max,xmm3
+       movaps  .dir,xmm0
+       movaps  .origin,xmm1
+       movaps  xmm6,xmm2
+       movaps  xmm5,xmm3
+       subps   xmm6,xmm0
+       subps   xmm5,xmm0
+       mulps   xmm6,xmm7    ; xmm6 -  min
+       mulps   xmm5,xmm7    ; xmm5  - max
+       movaps  xmm0,xmm6
+       minps   xmm6,xmm5
+       maxps   xmm5,xmm0
+       movaps  .tmin,xmm6
+       movaps  .tmax,xmm5    ;  cmpnltss
+       cmpnltss xmm6,.tymax  ;tmin > tymax ; 11 if grt
+       cmpless  xmm5,.tymin  ;tmax <= tymin ; 11 if grt
+       orps    xmm6,xmm5
+;       movd    eax,xmm6
+;       or      eax,eax
+;       jnz     @f            ; false
+
+       movss   xmm0,.tmin
+       movss   xmm1,.tmax
+       maxss   xmm0,.tymin
+       minss   xmm1,.tymax
+
+       cmpnltss xmm0,.tzmax  ; tmin >  tzmax
+       cmpless  xmm1,.tzmin  ; tmax <= tzmin
+       orps    xmm0,xmm1
+       orps    xmm0,xmm6
+       movd    eax,xmm0
+
+       add     esp,120
+       pop     ebp
+ret
+
+
 intersect_tri: ; Moeller-Trumbore method
 ; in:
 ;     xmm0 - ray direction  ; should be normalized
@@ -144,64 +212,15 @@ intersect_tri: ; Moeller-Trumbore method
       pop      ebp
 ret
 
-
-
-;==================================================================
-if 0
-calc_intersection_point:
-; p1, p2,p3 - tri vertices
-; q1, q2 - bgn, end of ray(edge)
-;   in:
-;        xmm0 - q1
-;        xmm1 - q2
-;        xmm2 - p1
-;        xmm5 - N  -    Normal vect of tri
-;   out:
-;        xmm0 - intersection point
-     push    ebp
-     mov     ebp,esp
-     and     ebp,-16
-     sub     esp,90
-    .q1 equ  [ebp-16]
-    .q2 equ  [ebp-32]
-    .p1 equ  [ebp-48]
-    .n  equ  [ebp-64]
-    andps    xmm5,[zero_hgst_dd]
-    movaps   .q1,xmm0
-    movaps   .q2,xmm1
-    movaps   .p1,xmm2
-    movaps   .n,xmm5
-    subps    xmm0,xmm2
-    mulps    xmm0,xmm5
-    haddps   xmm0,xmm0
-    haddps   xmm0,xmm0
-    subps    xmm1,.q1
-    mulps    xmm1,xmm5
-    haddps   xmm1,xmm1
-    haddps   xmm1,xmm1
-    divps    xmm0,xmm1
-    movaps   xmm1,xmm0
-    xorps    xmm1,[sign_mask]
-    andps    xmm0,[abs_mask]
-    andps    xmm1,[sign_mask]
-    orps     xmm0,xmm1         ; xmm0 - t
-    movaps   xmm2,.q2
-    subps    xmm2,.q1
-    mulps    xmm0,xmm2
-    addps    xmm0,.q1         ; xmm0 - intersection point
-    andps    xmm0,[zero_hgst_dd]
-    add      esp,90
-    pop      ebp
-ret
-end if
 ;====================================================================
 mark_colided_edges:
 ; Proc has function of smothing inside edges also
-;   if eax = 1 - smooth inside edges
+;   if eax = 1,2 smooth inside edges chose method
+
    push    eax
 
-   cmp     eax,1
-   je      @f
+   cmp     eax,0
+   jne     @f
    prompt  prompt_det_coll_ed  ; macro
    jmp     .f
   @@:
@@ -335,12 +354,15 @@ ret
 
 mark_colided_edges_th:
 ;in: - some globals
-;      dword[thread_params] - ptr to modified vertices list
-;      dword[thread_params+4] = 1 -> smooth ins ed, otherwise mark
-;      collided edges
+;      dword[thread_params]   - ptr to modified vertices list
+;      dword[thread_params+4] = 1 -> smooth ins ed, = 2 -> smooth ed
+;                             inside vertices algo, otherwise mark
+;                             collided edges
 ;      eax - thread No
 ;      [edges_intersect_ptr] - colided tri list, each tri as bit,
 ;      each colided edge marked as 1, otherwise -> 0
+;      [inner_vert_ptr]- inside vertices mask list, each as bit, if set - outside
+
    push    ebp
    mov     ebp,esp
    sub     esp,300
@@ -369,6 +391,9 @@ mark_colided_edges_th:
 ;   .index_tri    equ [ebp-204]  ; index of new tris (from triangulated ed)
    .value        equ [ebp-240]
    .normEd       equ [ebp-256]
+   .vy           equ [ebp-264]
+   .vx           equ [ebp-268]
+   .t            equ [ebp-272]
 
    mov     ebx,0.008889
    movd    xmm0,ebx
@@ -539,8 +564,8 @@ mark_colided_edges_th:
  .inter:
  ;  [edi] - tri
  ;  [esi] - edge
-   cmp    dword[thread_params+4],1  ; no mark
-   je     @f
+   cmp    dword[thread_params+4],0  ; no mark
+   jne    @f
    mov    eax,ecx  ;.tri_cnt
    mov    ebx,ecx  ;.tri_cnt
    shr    eax,3
@@ -551,8 +576,12 @@ mark_colided_edges_th:
    lock   xchg [eax],esi
   @@:
 
-   cmp    dword[thread_params+4],1
-   jne    .nx_end   ; check smooth inside edges cause
+   cmp    dword[thread_params+4],0
+   je     .nx_end   ; check smooth inside edges cause
+   cmp    dword[thread_params+4],2
+   je     .sm_ins_vert  ; check smooth inside edges - inside vertices algo
+
+
 
    mov    ebx,.tri_cnt
    imul   ebx,[i12]
@@ -587,6 +616,59 @@ mark_colided_edges_th:
    add     ebx,[thread_params]
    movlps  [ebx],xmm7
    movss   [ebx+8],xmm6
+   jmp     .nx_end
+ .sm_ins_vert:
+;   mov    ebx,.tri_cnt
+;   imul   ebx,[i12]
+;   add    ebx,[triangles_ptr]
+;   mov    eax,[ebx]
+;   mov    esi,[ebx+4]
+;   mov    edi,[ebx+8]
+;   imul   ebx,[i12]
+;      imul   ebx,[i12]
+;         imul   ebx,[i12]
+   movaps  .t,xmm0
+;   int3
+   movss     xmm1,[f1]
+   subss     xmm1,.vx
+   subss     xmm1,.vy
+   movss     xmm5,.vx
+   movss     xmm6,.vy
+   shufps    xmm1,xmm1,0
+   shufps    xmm5,xmm5,0
+   shufps    xmm6,xmm6,0
+   mulps     xmm1,.p1t
+   mulps     xmm5,.p2t
+   mulps     xmm6,.p3t
+   addps     xmm1,xmm5
+   addps     xmm1,xmm6
+   mov       eax,.indexEd1  ; vertices indexes
+   mov       edx,.indexEd2
+   mov       esi,eax
+   mov       edi,edx
+   shr       esi,3
+   shr       edi,3
+   and       eax,111b
+   and       edx,111b
+   mov       ebx,.indexEd2
+   add       esi,[inner_vert_ptr]
+   add       edi,[inner_vert_ptr]
+;  check if at last one vertex is inside
+; if yes choose its index to ebx
+   bt        [esi],eax
+   jc        @f
+   mov       ebx,.indexEd1
+   jmp       .ddo
+ @@:
+   bt        [edi],edx
+   jc        .nx_end
+   mov       ebx,.indexEd2
+ .ddo:
+   imul      ebx,[i12]
+   add       ebx,[points_r_ptr]
+   movlps    [ebx],xmm1
+   movhlps   xmm1,xmm1
+   movss     [ebx+8],xmm1
 
   .nx_end:
    pop    esi
@@ -602,130 +684,6 @@ mark_colided_edges_th:
    pop     ebp
 ret
 
-;===============================================================
-if 0
-find_intersection:
-; in:
-;   xmm0 - ray  orgin
-;   xmm4 - ray  end
-;   xmm1 - triangle first vertex_
-;   xmm2 - tri second vert
-;   xmm3 - tri 3th vert
-; out:
-;   eax = 1 intersection occured
-;   eax = 0 no intersection
-
-   push    ebp
-   mov     ebp,esp
-   sub     esp,104
-   and     ebp,-16
-   .p1t       equ [ebp-16]
-   .p2t       equ [ebp-16*2]
-   .p3t       equ [ebp-16*3]
-   .vert_Ed1  equ [ebp-16*4]
-   .vert_Ed2  equ [ebp-16*5]
-   .msk1      equ [ebp-16*5-4]
-
-
-   movaps  .vertEd1,xmm0
-   movaps  .vertEd2,xmm4
-   movaps  .p1t,xmm1     ; .p1t - tri 1st vertex
-   movaps  .p2t,xmm2
-   movaps  .p3t,xmm3
-   movaps  xmm0,.vertEd1
-   call    signed_vol_tetra
-   movmskps eax,xmm4
-   mov     .msk1,eax
-
-   movaps  xmm1,.p1t
-   movaps  xmm2,.p2t
-   movaps  xmm3,.p3t
-   movaps  xmm0,.vertEd2
-   call    signed_vol_tetra
-   movmskps eax,xmm4
-   xor     eax,.msk1
-   and     eax,1b
-   cmp     eax,0
-   je      .no_inter
-
-   movaps  xmm0,.vertEd1
-   movaps  xmm1,.vertEd2
-   movaps  xmm2,.p1t
-   movaps  xmm3,.p2t
-   call    signed_vol_tetra
-   movmskps eax,xmm4
-   mov     .msk1,eax
-
-   movaps  xmm0,.vertEd1
-   movaps  xmm1,.vertEd2
-   movaps  xmm2,.p2t
-   movaps  xmm3,.p3t
-   call    signed_vol_tetra
-   movmskps eax,xmm4
-   xor     eax,.msk1
-   and     eax,1b
-   cmp     eax,1
-   je      .no_inter
-
-   movaps  xmm0,.vertEd1
-   movaps  xmm1,.vertEd2
-   movaps  xmm2,.p3t
-   movaps  xmm3,.p1t
-   call    signed_vol_tetra
-   movmskps eax,xmm4
-   xor     eax,.msk1
-   and     eax,1b
-   cmp     eax,0
-   jne     .no_inter
-
-   mov     eax,1
-   jmp     .end
-  .no_inter:
-   xor      eax,eax
-  .end:
-   add     esp,104
-   pop     ebp
-ret
-;=======================================================
-signed_vol_tetra:
- ; dot(cross(b-a,c-a),d-a)
- ; in:
- ;  xmm0 - a
- ;  xmm1 - b
- ;  xmm2 - c
- ;  xmm3 - d
- ; out:
- ;  xmm4 - broadcasted dot
-
- .vec1 equ [ebp-16]
- .vec2 equ [ebp-32]
- .vec3 equ [ebp-48]
- .vec4 equ [ebp-64]
-
-  push    ebp
-  mov     ebp,esp
-  sub     esp,100
-  and     ebp,-16
-  subps   xmm1,xmm0
-  subps   xmm2,xmm0
-  subps   xmm3,xmm0
-  movaps  .vec1,xmm1
-  movaps  .vec2,xmm2
-  movaps  .vec3,xmm3
-  lea     esi,.vec1
-  lea     edi,.vec2
-  lea     ebx,.vec4
-  call    cross_aligned
-  movaps  xmm4,.vec4
-  mulps   xmm4,.vec3
-  andps   xmm4,[zero_hgst_dd]
-  haddps  xmm4,xmm4
-  haddps  xmm4,xmm4
-
-  add     esp,100
-  pop     ebp
-ret
-end if
 ;=============================================================
 
 remove_dead_tri:

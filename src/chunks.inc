@@ -84,7 +84,7 @@ detect_chunks:
    jnz     @f
    invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
   @@:
-   mov     .std_ptr,eax     ; each tri chunk No. as word
+   mov     .std_ptr,eax    ; temp variable
 
    mov     ecx,[points_count_var]
    mov     edi,eax
@@ -147,12 +147,15 @@ detect_chunks:
    je      @f       ; the same triangle
 ;   popcnt  eax,eax
 ;   cmp     eax,2
-   cmp     eax,101b
-   je     .store
-   cmp     eax,011b
-   je     .store
-   cmp     eax,110b
-   je     .store
+;   je      .store
+   cmp     eax,0
+   jne     .store
+;   cmp     eax,101b
+;   je     .store
+;   cmp     eax,011b
+;   je     .store
+;   cmp     eax,110b
+;   je     .store
 
  ;  or      eax,eax
  ;  jnz     .store
@@ -216,6 +219,9 @@ detect_chunks:
    ;  inc     .ch_cnt
    jmp     .nx_chunk
   .end:
+   invoke  VirtualFree ,.tri_ChunL,0 , MEM_RELEASE
+   invoke  VirtualFree ,.std_ptr,0 , MEM_RELEASE
+
    mov    ebx,.chunks
    mov    ecx,.ch_cnt
  ;  dec    ecx

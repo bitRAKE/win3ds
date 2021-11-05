@@ -1,9 +1,10 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds28 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds29 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves and
-;;          patches 3d objects editor.
+;;          patches 3d objects editor + some manipulation on 3d mesh
+;;          routines.
 ;; author:  Maciej Guba aka macgub
 ;; web   :  http://macgub.co.pl - if this site not works, search the web
 ;;          for keyword 'macgub'.
@@ -14,14 +15,15 @@
 ;; Jan Pawel II, Tomasz Grysztar, Madis Kalme, Mikolaj Feliks, Lostcauz,
 ;; Brian Paul, Reverend, Pablo Reda, MHajduk, Ica, James Foley,
 ;; Andries van Dam, Steven Feiner, John Hughes, Richard Phillips,
-;; tthsqe, J. Burkardt, Morgan McGuire, Pierre Bezier and many others...
+;; tthsqe, J. Burkardt, Morgan McGuire, Pierre Bezier, Przemyslaw Kiciak
+;; and many others...
 ;;
 ;; Program needs SSE3 extension.
 ;;
 ;; Coding style is terribly ugly. Other words it's my own mess. ;)
 ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; Keys / GUI Buttons description:
+;; Keys / GUI Buttons description (under left mouse button click) :
 ;;          SPACE key / 'dr. model' button -  switching beetwen displaying
 ;;             models: flat, smooth shading, spherical environment,
 ;;             texture, bump, smooth + texture, two texture and bump
@@ -101,7 +103,7 @@
 ;;            bar and is accepted. Bezier patches are recalculated permanently.
 ;;            To achive previous geometry restart app;
 ;;
-;;            't&d wh|pos' button - displacement options if set on
+;;           't&d wh|pos' button - displacement options if set on
 ;;            'posi' - only positive z cooficient vertices are affected,
 ;;            if set on 'whol' all vertices of displacement process are
 ;;            affected;
@@ -119,8 +121,8 @@
 ;;            'Lp segs cn' menu button - determine long pipe segments count;
 ;;
 ;;            'Lp Bez/Bsp' button - determine curve type long pipe based,
-;;             options Bezier / B
-;
+;;             options Bezier / Bspline
+;;
 ;;
 ;;            'Lp quality' - determine long pipe quality (triangles count
 ;;             per segment);
@@ -138,9 +140,9 @@
 ;;            'Draw norm.' button - drawing faces and vertices normal vectors;
 ;;
 ;;            'Norm. care' button - take care about normal vector, when
-;;             is performing remove unused vertices option - 'Rm unu ver'
+;;             is performing remove redundand vertices option - 'Rm red ver'
 ;;             button, if 'Norm. care' button is on - merging vertices only
-;;             with equal normal vector;
+;;             with equal normal vector(non correct work);
 ;;
 ;;            'Rm ins fac' button - try to remove inside faces - that are
 ;;             covered by other faces outside mesh;
@@ -148,27 +150,27 @@
 ;;            'Ma Coll Ed' button - mark and count collided edges. It means
 ;;             edges that intersect other triangles;
 ;;
-;;            'Srch Chunk' button - search for seprate chunks. Marks  edge of
-;;             trianglkes that are adjacent one to another. It mean form one
-;;             of such triangle is possible "go" to other triangle across it
-;;             edges to other triangle from separate chunk. Chunks are counted.;
+;;            'Srch Chunk' button - search for seprate manifold chunks. Marks
+;;             edge of triangles that are adjacent one to another. It mean form
+;;             one of such triangle is possible "go" to other triangle across it
+;;             edges to other triangle from separate chunk. Chunks are counted;
 ;;
 ;;            'Sm ins edg' button - smooth inside edges. It is simplification
 ;;             mesh option. After removing inside faces (which is also simplifi-
 ;;             cation option), inside edges of adjacent triangles that are
-;;             removed, are usually sharpen. This option try to fix such situation.
+;;             removed, are usually jagged. This option try to fix such situation.
 ;;             Some small margin are leaved. Option require to be sense of normal
-;;             vectors well declared.;
+;;             vectors well declared;
 ;;
 ;;            'Clip faces' - clip faces that are in triangulation(teslate) area
-;;             such area can be set by 'set t. area' button.;
+;;             such area can be set using 'set t. area' button;
 ;;
 ;;            'Invert chn' button - invert sense of normal vectors in one
 ;;             separate chunk, first the 'Srch Chunk' button should be set "on",
 ;;             then pause animation using 'run/stop' button, move mouse cursot on
 ;;             unique triangle mark (bar with unique color, in center of triangle,
 ;;             separate to each chunk) and click with left mouse button. Senses of
-;;             normal vectors in whole chunk will be reversed.;
+;;             normal vectors in whole chunk will be reversed;
 ;;
 ;;            'Crop front' button - crop front faces, some small margin (a few
 ;;             deegres on each direction) is leaved;
@@ -179,7 +181,42 @@
 ;;             color, in center of triangle, separate to each chunk) and click
 ;;             with left mouse button. Selected chunk will be deleted. When flag
 ;;             of this button will be set on 'calc'. Edges , faces and vertices
-;;             count will be recalculated.
+;;             number will be recalculated;
+;;
+;;            'Ray shadows' button - calculate ray casted shadows of mesh;
+;;
+;;            'Tes TIV IE' button - teslate(triangulize) triangles with at last
+;;             one inside vertex and at at last one edge that intersect. First
+;;             'Ma Coll Ed' -> mark collided edges and 'Mark in vr' -> mark
+;;             inner vertices buttons must be set "on";
+;;
+;;            'Mark in vr' button -  searching for inside vertices option.
+;;             Vertices are counted. This value is displayed below menu on the
+;;             right;
+;;
+;;            'Rm TIV NIE' button - remove triangles with at last one inside
+;;             vertex and wihout any intersected edge.  First 'Ma Coll Ed' ->
+;;             -> mark collided edges and 'Mark in vr' -> mark inside vertices
+;;             buttons must be set "on";
+;;
+;;            'Smot IE IV' button - smooth inside edges that intersect any
+;;             other triangle. Such edge should have inside vertex. Like in
+;;             function/button above 'Ma Coll Ed' -> mark collided edges and
+;;             'Mark in vr' -> mark inside vertices buttons must be set "on".
+;;             This function use bit other algorithm than 'Sm ins edg'.
+;;             I suggest user to try both and choose wich better fit current
+;;             needs. Before using backup files; - DISABLED not work correct.
+;;
+;;            'Rm cracks' button - remove cracks. After teslation of chosen
+;;            area of object (not whole} wrong declared triangles in triangles
+;;            net may take place such unneeded artifact: Along edge is an
+;;            vertex thats only touch edge but is not possesed by this edge.
+;;            Routine adjacent to this button cure this situation. Only
+;;            verts thats are in the middle are computed;
+;;
+;;            'Show chunk' - show manifold chunks bars, color is individual for
+;;            each chunk. Chunks may be found by 'Srch Chunk' button ( work not
+;;            OK in all cases, also are load from 3ds file when app started;
 ;;
 ;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;
@@ -187,10 +224,10 @@
 ;;
 ;;          M key - load new mesh and join it to the old, (Posibility to edit
 ;;                  position of fresh load mesh using 'NextM edit' button.
-;;                  See its description for details.
+;;                  See its description for details;
 ;;
 ;;
-;;          ESC key - exit;
+;;          ESC key - exit.
 ;;
 ;;          Right mouse button and move - setting position of texture,
 ;;                (works in all drawing models, but is visable only in
@@ -253,7 +290,7 @@ INFOY   = 140
 WM_FINISH equ WM_USER+100h
 
 ;if Ext = SSE2
-include 'sse2.inc'
+;include 'sse2.inc'
 ;end if
 
 macro prompt arg1
@@ -282,7 +319,7 @@ macro cls
 {
     pushad
     movzx  eax,[xres_var]   ; clear text with render metod
-    invoke StretchDIBits,[hdc],0,0,eax,30,0,0,2,2,fakebitmap,bmi,0,SRCCOPY
+    invoke StretchDIBits,[hdc],0,0,2,2,0,0,eax,30,fakebitmap,bmi,0,SRCCOPY
     popad
 }
 
@@ -565,17 +602,23 @@ start:
 
     call   open_file
     cmp    [file_ext_flag],0
-    jne    @f
+    jne    .ascf  ;@f
 ; in:   eax -> ptr to 3ds file
 ;       ebx -> file size
 ; out:  ecx -> points count
 ;       ebx -> triangles count
     mov    ebx,[FileSize]
     mov    eax,[File_ptr]
+    mov    edx,1  ; read chunks too
     call   read_tp_variables1
     mov    [points_count_var],ecx
     mov    [triangles_count_var],ebx
+    mov    [chunks_count],edx
     xor    eax,eax
+    cmp    edx,0
+    je     @f
+    mov    eax,3  ; alloc for chunk to
+   @@:
     call   alloc_mem_for_tp1
 ; read from 3ds file
 ;in:  eax - ptr to triangles
@@ -592,7 +635,7 @@ start:
     mov    [EndFile],ebx
     jmp    .norm
 
-  @@:
+  .ascf:  ;@@:
     call   read_asc_tp_variables
     xor    eax,eax
     call   alloc_mem_for_tp1
@@ -623,7 +666,7 @@ start:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;   msgLoop
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;7;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 msg_loop:
 
 
@@ -747,7 +790,8 @@ msg_loop:
           jmp      .no_draw
 
  .no_pipe_edit:
-    cmp     [draw_flag],22   ; ray shadow
+
+    cmp     [ray_shd_flag],1   ; ray shadow
     je      @f
     stdcall g_draw
  @@:
@@ -837,10 +881,9 @@ msg_loop:
     invoke StretchDIBits,[hdc],eax,0,MXRES,MYPRES,0,0,MXRES,MYPRES,ebx,Mbmi,0,SRCCOPY
 
 
-
     movzx    eax,[whole_xres]
     sub      eax,MXPRES+10
-    invoke StretchDIBits,[hdc],eax,0,MXPRES,MYPRES,0,0,MXPRES,MYPRES,menu_pipe,MPbmi,0,SRCCOPY
+    invoke   StretchDIBits,[hdc],eax,0,MXPRES,MYPRES,0,0,MXPRES,MYPRES,menu_pipe,MPbmi,0,SRCCOPY
 
 
   @@:
@@ -850,6 +893,10 @@ msg_loop:
     mul    ebx     ; draw render mode
     add    eax,sh_model
     invoke TextOut,[hdc],10,10,eax,36
+    cmp     [ray_shd_flag],1   ; ray shadow
+    jne     @f
+    prompt  prompt_ray_shd
+  @@:
     cmp    [edit_flag],0
     jne    @f
     cmp    [speed_flag],1
@@ -915,8 +962,10 @@ endl
      jne     .next_move
      cmp     [del_chn_flag],1
      jne     .nxx_invert           ; delete selected chunk
-     cmp     [srch_chunk_flag],1
-     jne     .nxx_invert
+ ;    cmp     [srch_chunk_flag],1
+ ;    jne     .nxx_invert
+     cmp     [chunks_count],0
+     je      .nxx_invert
      mov     eax,[lparam]
      sub     eax,30 shl 16
      xor     ecx,ecx
@@ -938,13 +987,28 @@ endl
      cmp     eax,-1
      je      .nxx_invert
      call    delete_chunk
- ;    call    prepare_object
+     call    remove_dead_tri
+     mov     eax,[triangles_ptr]
+     mov     ebx,[points_r_ptr]
+     mov     ecx,[triangles_count_var]
+     mov     edx,[points_count_var]
+     call    remove_unused_vertices
+     mov     [points_count_var],ecx
+     xor     eax,eax ; -> calc edges too
+     call    prepare_object
+     call    zero_flags  ; zero colided edges and chunks count
+     call    write_info
+     call    draw_menu
+  ;   call    write_info
+  ;   call    prepare_object
 
   .nxx_invert:
      cmp     [invert_n_flag],1   ; invert sense of normal vectors
      jne     .nxx_edit           ; from selected chunk
-     cmp     [srch_chunk_flag],1
-     jne     .nxx_edit
+;     cmp     [srch_chunk_flag],1
+;     jne     .nxx_edit
+     cmp     [chunks_count],0   ; cause when chunks are loaded from file
+     je      .nxx_invert
      mov     eax,[lparam]
      sub     eax,30 shl 16
      xor     ecx,ecx
@@ -1258,12 +1322,6 @@ endl
      jne     .l_pipe
      cmp     [NextMotion],1
      jge     @f
-   ;  cmp     [NextMotion],2
-   ;  je      @f
-   ;  cmp     [NextMotion],3
-   ;  je      @f
-   ;  cmp     [NextMotion],4
-   ;  jne     .l_pipe
      jmp     .l_pipe
   @@:
      cmp   [NextMotion],4
@@ -1464,6 +1522,7 @@ endl
    .segment_rot:
 
      ; GUI buttons work
+
      mov   eax,[lparam]     ; check if sth in menu marked
      sub   ax,[whole_xres]
      cmp   ax,-(MXRES+MXPRES+10)
@@ -1553,25 +1612,31 @@ endl
 
     cmp    [wparam],0x4d  ;  m
     jne    @f
+    call   zero_flags
     xor    eax,eax
     call   open_next_mesh
     mov    [NextPointsCount],eax
     mov    [NextTrianglesCount],ebx
     call   prepare_object
-    call   zero_flags
+;    call   zero_flags
+    call   write_info
+    call   draw_menu
    @@:
     cmp    [wparam],0x4e  ;  n
     jne    @f
+    call   zero_flags
     mov    eax,-1
     call   open_next_mesh
     call   prepare_object
     mov    [NextPointsCount],0
     mov    [NextTrianglesCount],0
-    call   zero_flags
+;    call   zero_flags
+    call   write_info
+    call   draw_menu
    @@:
 
-    cmp   [wparam],0x58 ;  'x'
-    jne   @f
+    cmp    [wparam],0x58 ;  'x'
+    jne    @f
     call   open_texture
   @@:
     cmp   [wparam],VK_ESCAPE
@@ -1585,17 +1650,174 @@ endl
   .finish:
 
   ;===================================================================
+  ;===================================================================
+  ;===================================================================
+  ;===================================================================
   ;======================== menu GUI buttons==========================
   ;===================================================================
+  ;===================================================================
+if 0
+    cmp     [menu_button_number],49 ; fix senses of nrm vectors
+    jne     .nx48
 
+    mov     eax,1  ; - no edges recalc
+    call    prepare_object
+    mov     eax,1    ; fix senses
+    call    mark_inner_vert
 
-    cmp     [menu_button_number],7   ; draw mode button
+    mov     eax,1  ; - no edges recalc
+    call    prepare_object
+;    call    zero_flags  ; zero colided edges and chunks count
+;    call    write_info
+;    call    draw_menu
+
+    jmp     .end
+end if
+   .nx48:
+
+    cmp     [menu_button_number],48 ; try to remove cracks
+    ; Fix sitution when in the middle of edge ocurr vertex.
+    ; This cause arise when invalid we have wrong declaeration
+    ; of triangles in tris net. In my implementation some numeric
+    ; errors could arise :(
+    ; To do - not only mid vertex calculation, but every vert along edge.
+    jne     .nx47
+    call    remove_dead_tri
+    call    remove_cracks
+    call    remove_dead_tri
+    mov     eax,1
+    call    alloc_mem_for_tp1
+    xor     eax,eax
+    call    prepare_object
+    call    zero_flags  ; zero colided edges and chunks count
+    call    write_info
+    call    draw_menu
+
+    jmp     .end
+
+  .nx47:
+if 0
+    cmp     [menu_button_number],47
+    ; smooth intersected ed with inside vert
+    jne     .nx46
+; teslate triangles with at last one inner vertex
+; and with edge that intersect
+; in: esi - ptr to inside vertices mask list
+;     ebx - ptr to intersecting edges mask list
+;     ecx - colided edges number
+;     edx - inner vertices number
+;     smooth_ed_iv_ie  proc call heaer
+    cmp     [inner_vert_flag],0
+    je      .nx46
+    cmp     [mark_coll_ed_flag],0
+    je      .nx46
+    mov     esi,[inner_vert_ptr]
+;    mov     eax,2   ;   smooth inside edges - inside vert algo
+;    call    mark_colided_edges  ;  try to smooth inside edges
+;    xor     eax,eax   ;      - edges mark
+;    call    prepare_object
+
+    call   smooth_ed_iv_ie
+    xor    eax,eax   ;      - edges mark
+    call   prepare_object
+    jmp   .end
+end if
+  .nx46:
+    cmp     [menu_button_number],46   ;  del_tiv_ie_without
+    jne     .nx45
+    cmp     [mark_coll_ed_flag],0
+    je      .nx45
+    cmp     [inner_vert_flag],0             ; project shared view
+    je      .nx45
+    mov     ebx,[edges_intersect_ptr]
+    mov     esi,[inner_vert_ptr]
+;   delete triangles with inside vertices and without intersecting edges
+; in  esi - ptr to inside vertices mask list
+;     ebx - ptr to intersecting edges mask list
+    call    del_tiv_ie_without
+
+    mov     eax,[triangles_ptr]
+    mov     ebx,[points_r_ptr]
+    mov     ecx,[triangles_count_var]
+    mov     edx,[points_count_var]
+    call    remove_unused_vertices
+    mov     [points_count_var],ecx
+    xor     eax,eax
+    call    prepare_object
+    call    zero_flags  ; zero colided edges and chunks count
+    call    write_info
+    call    draw_menu
+
+    jmp   .end
+
+ .nx45:
+
+    cmp     [menu_button_number],45   ; inside vertices
+    jne     .nx44
+    cmp     [inner_vert_flag],0
+    je      .nx44
+    cmp     [inner_vert_ptr],0
+    je      @f
+    invoke  VirtualFree ,[inner_vert_ptr] ,0 , MEM_RELEASE
+   @@:
+    xor     eax,eax
+    call    mark_inner_vert
+    mov     [inner_vert_number],ecx
+   ; if vertex is insde adjacent bit is zeroed
+    mov     [inner_vert_ptr],ebx
+    jmp     .end
+
+  .nx44:
+    cmp     [menu_button_number],44   ; tes_tiv_ie
+    jne     .nx43
+; teslate triangles with at last one inner vertex
+; and with edge that intersect
+; in: esi - ptr to inside vertices mask list
+;     ebx - ptr to intersecting edges mask list
+;     ecx - colided edges number
+;     edx - inner vertices number
+
+    cmp     [inner_vert_flag],0
+    je      .nx43
+    cmp     [mark_coll_ed_flag],0
+    je      .nx43
+    mov     esi,[inner_vert_ptr]
+    mov     edx,[edges_intersect_ptr]
+    mov     ebx,[edges_coll_count]
+    mov     ecx,[inner_vert_number]
+
+    call    teslate_tiv
+    mov     eax,1
+    call    alloc_mem_for_tp1
+    xor     eax,eax
+    call    prepare_object
+    call    remove_dead_tri
+    call    remove_cracks
+    call    remove_dead_tri
+    mov     eax,1
+    call    alloc_mem_for_tp1
+    xor     eax,eax
+    call    prepare_object
+    call    zero_flags  ; zero colided edges and chunks count
+    call    write_info
+    call    draw_menu
+    jmp     .end
+
+  .nx43:
+    cmp     [menu_button_number],43     ; ray shd button
     jne     .nx42
-    cmp     [draw_flag],22           ; ray casted shadows
+    cmp     [ray_shd_flag],1            ; ray casted shadows
+    jne     .nx42
+    movzx   eax,[draw_flag]
+    push    eax
     prompt  prompt_ray_sh
+    mov     [draw_flag],100
     stdcall g_draw
+    pop     eax
+    mov     [draw_flag],al
     cls
-   .nx42:
+    jmp     .end
+  .nx42:
     cmp    [menu_button_number],42   ;  del chunk -> clean and sweep
     jne    .nx41
     cmp     [del_chn_flag],2
@@ -1610,8 +1832,9 @@ endl
     call   prepare_object
     call   zero_flags  ; zero colided edges and chunks count
     call   write_info
+    call   draw_menu
 
-   .nx41:
+  .nx41:
     cmp    [menu_button_number],41   ;  crop front faces
     jne    .nx39
     pushad
@@ -1631,8 +1854,7 @@ endl
     mov    [points_count_var],ecx
     xor    eax,eax
     call   prepare_object
-  ;  call   crop_front
-
+    jmp    .end
 
 
    .nx39:
@@ -1651,6 +1873,7 @@ endl
     mov    [points_count_var],ecx
     xor    eax,eax   ;      - edges mark
     call   prepare_object
+    jmp    .end
 
   .nx38:
     cmp    [menu_button_number],38   ; smooth inside edges
@@ -1659,6 +1882,7 @@ endl
     call   mark_colided_edges  ;  try to smooth inside edges
     xor    eax,eax   ;      - edges mark
     call   prepare_object
+    jmp    .end
 
   .nx35:
     cmp   [menu_button_number],35  ; remove  inner faces
@@ -1675,6 +1899,7 @@ endl
     mov   [points_count_var],ecx
     xor   eax,eax
     call  prepare_object
+    jmp   .end
 
    @@:
     cmp     [menu_button_number],37    ; detect chunks
@@ -1713,40 +1938,6 @@ endl
     mov     [edges_coll_count],0
     xor     eax,eax   ; - no smooth inside edges
     call    mark_colided_edges  ; or try to smooth inside edges
-
-
-
-;    xor    eax,eax   ;      - edges mark
-;    call   prepare_object
-
-;    call  divide_colided_edges
-;    call  remove_dead_tri
-;    call  remove_cracks
-;    call  remove_dead_tri
-
-;    mov   eax,1
-;    call  alloc_mem_for_tp1
-;    xor    eax,eax
-;    call   prepare_object
-
-if 0
-    invoke  VirtualFree,[edges_intersect_ptr] , 0,  MEM_RELEASE
-    mov     ebx,[edges_count]
-    shr     ebx,3
-    add     ebx,32
-    invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-    mov     [edges_intersect_ptr],eax
-    mov     ecx,ebx
-    shr     ecx,4
-    pxor    xmm0,xmm0
-  @@:
-    movdqa  [eax],xmm0
-    add     eax,16
-    loop    @b
-    mov     [edges_coll_count],0
-    xor     eax,eax   ; - no smooth inside edges
-    call    mark_colided_edges  ; or try to smooth inside edges
-end if
 
     jmp   .end
 
@@ -1793,35 +1984,20 @@ end if
   ;    jmp   .rem_redu
    .rem_redu:
 
-
+       push   [points_count_var]
        call   remove_redundant_vert
 
-if 0
-;        eax - approximation tolerancy of triangle vect
-;              (as dword float)
-;        ebx - vertices list ptr
-;        esi - triangles list ptr
-;        edi - vertex normal vectors ptr
-;        ecx - vertices count  - integer
-;        edx - triangles count - integer
-;        xmm0 -approximation toleranc of normal vector
-;               as dwoord float
 
-         mov   ebx,0.0009
-         movd  xmm0,ebx
-         mov   ebx,[points_r_ptr]
-         mov   esi,[triangles_ptr]
-         mov   edi,[points_normals_ptr]
-         movzx ecx,[points_count_var]
-         movzx edx,[triangles_count_var]
-         call  merge_triangles
-       ;  mov   [points_count_var],dx
-
-end if
-     xor    eax,eax   ;      - edges mark
+     pop    ecx
+     cmp    ecx,[points_count_var]
+     je     .end
+     mov    eax,1
+     call   alloc_mem_for_tp1
+     xor    eax,eax  ;      - calc edges,too
      call   prepare_object
      jmp    .end
 
+    .nx26:
     .no_remove:
 
     cmp   [menu_button_number],26  ; remove unused vertices
@@ -1832,13 +2008,14 @@ end if
     mov   edx,[points_count_var]
     call  remove_unused_vertices
     mov   [points_count_var],ecx
+    xor   eax,eax
     call  prepare_object
     jmp   .end
 
   @@:
-    cmp   [menu_button_number],31  ; edit next mesh
-    jne   @f
-    call  NextMdraw_all
+    cmp    [menu_button_number],31  ; edit next mesh
+    jne    @f
+    call   NextMdraw_all
     movzx  ebx,[whole_yres]
     sub    ebx,(BYRES+70)
     movzx  eax,[xres_var]
@@ -1920,6 +2097,7 @@ end if
 ;       ebx -> triangles count
     mov    ebx,[FileSize]
     mov    eax,[File_ptr]
+    xor    edx,edx   ; no chunks
     call   read_tp_variables1
     mov    [points_count_var],ecx
     mov    [triangles_count_var],ebx
@@ -2008,6 +2186,8 @@ end if
        xor    eax,eax  ; with edges
        call   prepare_object
        call   zero_flags
+       call   write_info
+       call   draw_menu
     jmp   .end
 
    .nx_but7:
@@ -2026,6 +2206,7 @@ end if
     cmp   [menu_button_number],8  ; bumps random/texture dependent
     jne   @f
     call  calc_bumpmap
+    jmp   .end
 
   @@:
     cmp   [menu_button_number],9  ; bumps random/texture dependent
@@ -2053,6 +2234,7 @@ end if
     call  save3ds                 ; situation
     pop   [points_count_var]
     pop   [triangles_count_var]
+    call  save_chunks_file
     jmp   .end
 
   @@:
@@ -2086,8 +2268,8 @@ end if
 
     mov   eax,1
     call  alloc_mem_for_tp1
-    xor    eax,eax
-    call   prepare_object
+    xor   eax,eax
+    call  prepare_object
     call  remove_dead_tri
     call  remove_cracks
     call  remove_dead_tri
@@ -2100,8 +2282,8 @@ end if
    ; call  smooth_inside_edges
     mov   eax,1
     call  alloc_mem_for_tp1
-    xor    eax,eax
-    call   prepare_object
+    xor   eax,eax
+    call  prepare_object
     jmp   .end
 
   .triang_end:
@@ -2109,6 +2291,8 @@ end if
     jne   .active_obj_end
     mov   [NextPointsCount],0 ; disable next mesh
     call  zero_flags  ; zero colided edges and chunks count
+    call  write_info
+    call   draw_menu
   .active_object_do:
     cmp   [hrt_flag],1
     jne   @f
@@ -2129,6 +2313,7 @@ end if
     pushad
     mov    ebx,[FileSize]
     mov    eax,[File_ptr]
+    xor    edx,edx  ; no chunks read
     call   read_tp_variables1
     mov    [points_count_var],ecx
     mov    [triangles_count_var],ebx      ; 3ds
@@ -2442,6 +2627,7 @@ end if
 
 ;    jmp   .end
   .end:
+
     mov   [menu_button_number],0
     ret
 
@@ -2453,14 +2639,25 @@ endp
 ;*****************                      ***************
 ;******************************************************
 zero_flags:   ; zero some flags
-    cmp     [srch_chunk_flag],0
+    xor     ebx,ebx
+    cmp     [inner_vert_flag],0
+    je      @f
+    invoke  VirtualFree,[inner_vert_ptr] , 0,  MEM_RELEASE
+    mov     [inner_vert_ptr],ebx
+    mov     [inner_vert_flag],0
+   @@:
+
+    cmp    [chunks_count],0 ;[ [srch_chunk_flag],0
     je      @f
     invoke  VirtualFree,[chunks_ptr] , 0,  MEM_RELEASE
+    mov     [chunks_ptr],ebx
     mov     [srch_chunk_flag],0
+    mov     [chunks_count],0
    @@:
     cmp     [mark_coll_ed_flag],0
     je      @f
     invoke  VirtualFree,[edges_intersect_ptr],0,MEM_RELEASE
+    mov     [edges_intersect_ptr],ebx
     mov     [mark_coll_ed_flag],0
    @@:
 ret
@@ -2520,6 +2717,7 @@ open_next_mesh:
 
    mov    ebx,[FileSize]   ;.BytesRead   ;.FileSize
    mov    eax,[File_ptr]  ;[NMmem]
+   xor    edx,edx         ; no read chunks
    call   read_tp_variables1
    mov    .points_count,ecx
    mov    .tri_count,ebx
@@ -3090,6 +3288,9 @@ rotate_points:
 
    lea  esi,[matrix_scaled] ;esi - pointer to 3x3 matrix
    mov  ebx,scale     ;ebx - ptr to scale
+ ;  cmp  [prj_view_flag}]
+ ;  movss xmm0,[scale]
+
    call add_scale_to_matrix
 
    cmp    [bezier_flag],0
@@ -3469,6 +3670,8 @@ local .transparent_voxels_count dd ?
     cmp   [blur_flag],1
     jne   .bl
     xor   eax,eax
+    cmp   [ray_shd_flag],1
+    je    @f
     cmp   [draw_flag],21
     jl    @f
     mov   eax,-1          ; clear draw buffer
@@ -3484,6 +3687,8 @@ local .transparent_voxels_count dd ?
     mov   ecx,1
     call  blur_screen
   .no_blur:
+    cmp   [ray_shd_flag],1
+    je    @f
     cmp   [draw_flag],9
     je    @f
     cmp   [draw_flag],10
@@ -3506,10 +3711,12 @@ local .transparent_voxels_count dd ?
     call  fill_aligned
 
 
-
+    cmp   [ray_shd_flag],1
+    je    @f
     cmp   [draw_flag],15
     ; real phong with slices cause
-    jne   @f
+    jne   .rotate
+  @@:
     mov   edi,[slices_ptrs_buff_ptr]
    ; i use temporaly this buff as stencil buff
     movzx ecx,[xres_var]
@@ -3547,10 +3754,11 @@ local .transparent_voxels_count dd ?
    call   make_rotation_matrix
    ; edi -  desired matrix
    popad
-if 1    ; I roll off threads to easier debugging
+if 1
     invoke CreateThread,NULL,NULL,rotate_points,\
-           NULL,NORMAL_PRIORITY_CLASS,\
+           0xabc3,NORMAL_PRIORITY_CLASS,\
            [ThreadID0]
+
     mov    [hthread0],eax
     invoke SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
     invoke SetThreadAffinityMask,[hthread0],1
@@ -3573,7 +3781,8 @@ end if
   ;   call rotate_points
   ;   call rotate_normals
 
-
+    cmp    [ray_shd_flag],1
+    je     .no_shadow
     cmp    [draw_flag],0
     jne    .no_shadow
     ;  draw background image
@@ -3823,12 +4032,107 @@ end if
 
   @@:                     ; translate vertices into 2d
 ;    movdqu   xmm3,[xxadd]
+
+
+
+
+
+;    cmp     [menu_button_number],44   ; prj view
+;    jne     .no_trans_prj
+if 0
+    cmp      [prj_view_flag],1            ; project shared view
+    jne      .no_trans_prj
+
+
+;    mov      edi,[points_rotated_ptr]
+;    mov      eax,[points_count_var]
+;    imul     eax,[i12]
+;    add      edi,eax
+    cvtdq2ps xmm3,[xxadd]
+    mulps    xmm3,[f05x3]
+    mov      esi,[points_rotated_ptr]
+    mov      ecx,[points_count_var]
+   @@:
+    movups   xmm1,[esi]
+    addps    xmm1,xmm3
+    movlps   [esi],xmm1
+    movhlps  xmm1,xmm1
+    movss    [esi+8],xmm1
+    add      esi,12
+    loop     @b
+
+
+    mov      ecx,[points_count_var]
+    mov      edi,esi
+    mov      esi,[points_rotated_ptr]
+    cvtdq2ps xmm3,[xxadd]
+    mulps    xmm3,[f05x3]
+    cvtsi2ss xmm4,[yyadd]
+    pslldq   xmm4,4
+    addps    xmm3,xmm4
+    mov      esi,[points_rotated_ptr]
+    mov      ecx,[points_count_var]
+   @@:
+    movups   xmm1,[esi]
+    shufps   xmm1,xmm1,11001001b
+    addps    xmm1,xmm3
+    movlps   [edi],xmm1
+    movhlps  xmm1,xmm1
+    movss    [edi+8],xmm1
+    add      edi,12
+    add      esi,12
+    loop     @b
+
+
+    cvtdq2ps xmm3,[xxadd]
+    mulps    xmm3,[f05x3]
+    cvtpi2ps xmm4,[xxadd]
+    addps    xmm3,xmm4
+    mov      ecx,[points_count_var]
+    mov      esi,[points_rotated_ptr]
+  @@:
+    movups   xmm1,[esi]
+    shufps   xmm1,xmm1,11100001b
+    addps    xmm1,xmm3
+    movlps   [edi],xmm1
+    movhlps  xmm1,xmm1
+    movss    [edi+8],xmm1
+    add      esi,12
+    add      edi,12
+    loop     @b
+
+;    cvtdq2ps xmm3,[xxadd]
+;    mulps    xmm3,[f05x3]
+;    cvtdq2ps xmm4,[xxadd]
+;    addps    xmm3,xmm4
+;    mov      ecx,[points_count_var]
+;    mov      esi,[points_rotated_ptr]
+;  @@:
+;    movups   xmm1,[esi]
+;    shufps   xmm1,xmm1,11100001b
+;    addps    xmm1,xmm3
+;    movlps   [edi],xmm1
+;    movhlps  xmm1,xmm1
+;    movss    [edi+8],xmm1
+;    add      edi,12
+;    add      esi,12
+;    loop     @b
+
+
+    jmp      .end_add
+end if
+
+  .no_trans_prj:
+
     cvtdq2ps xmm3,[xxadd]
     xor      ecx,ecx
     mov      ebx,[points_rotated_ptr]
     mov      eax,[points_count_var]
+
     sub      eax,[NextPointsCount]
+
   @@:
+
     movups   xmm1,[ebx]
     addps    xmm1,xmm3
     movlps   [ebx],xmm1
@@ -3961,7 +4265,6 @@ end if
 
   .no_counter:
 
-
      cmp    [draw_flag],20
      jne    .no_peel
 
@@ -4017,10 +4320,13 @@ end if
      jmp    .no_stencil
 
  .no_peel:
+     cmp   [ray_shd_flag],1
+     je    @f
      cmp    [draw_flag],21   ; fur no stencil
      je     .no_stencil
      cmp    [draw_flag],17    ; glass render
      jnge    .no_stencil
+   @@:
      mov    esi,[triangles_ptr]
      mov    ecx,[triangles_count_var]
   .again_stencil_tri:
@@ -4081,6 +4387,8 @@ end if
 ;    call     slices_tri_var
 ;    jmp      .next_stc
 ;  @@:
+    cmp      [ray_shd_flag],1
+    je       @f
     cmp      [draw_flag],19
     je       .slic
     cmp      [draw_flag],15
@@ -4114,6 +4422,8 @@ end if
    ; jmp  .skip_th   ;dbg
   ;  cmp [draw_flag],21
   ;  je  .skip_th
+    cmp [ray_shd_flag],1
+    je  @f
     cmp [draw_flag],20
     je  .skip_dr
     cmp [draw_flag],15
@@ -4293,9 +4603,9 @@ end if
     call   draw_bezier_bars
 
   .no_derives:
-      ; *******************draw edges that intersec
-     cmp   [edges_intersect_ptr],0
-     je   .no_inter
+      ; *******************draw edges that intersects
+   ;  cmp   [edges_intersect_ptr],0
+   ;  je   .no_inter
      cmp   [mark_coll_ed_flag],0
      je   .no_inter
      emms
@@ -4352,8 +4662,14 @@ end if
 
    .no_inter:
      ; *******************write chunk marks
-     cmp    [srch_chunk_flag],0
+     cmp    [show_ch_flag],1
+     jne    .no_chunk
+  ;   cmp    [srch_chunk_flag],0
+  ;   je     .no_chunk
+  ; @@:
+     cmp    [chunks_count],0
      je     .no_chunk
+
      call   clear_edit_buf
      emms
      xor    ecx,ecx
@@ -4438,6 +4754,71 @@ end if
      cmp       ecx,[triangles_count_var]
      jnz       @b
   .no_chunk:
+
+
+     ; *******************write inner vertices marks
+     cmp        [inner_vert_flag],0
+     je        .no_in_vert
+;     call     clear_edit_buf
+     movd      xmm7,[xres_vard]
+     punpcklwd xmm7,[the_zero]
+     cvtdq2ps  xmm7,xmm7
+     subps     xmm7,[const4]
+     mov       edi,0x000fffff    ; col
+     movd      xmm6,edi
+     pshufd    xmm6,xmm6,0
+     movzx     edx,[xres_var]
+     shl       edx,2
+     mov       ecx,[points_count_var]
+
+    .nx_in_vert:
+     push      ecx
+     mov       edi,ecx
+     mov       eax,ecx
+     shr       eax,3
+     and       ecx,111b
+     add       eax,[inner_vert_ptr]
+     bt        [eax],ecx   ; if bit is set vertex is not inside
+     jc        .end_in_vrtl
+
+     imul      edi,[i12]
+     add       edi,[points_rotated_ptr]
+     movlps    xmm0,[edi]
+     movaps    xmm1,xmm0
+     movaps    xmm2,xmm0
+     cmpltps   xmm1,[const4]
+     cmpltps   xmm2,xmm7
+     pxor      xmm2,xmm1
+     movd      eax,xmm2
+     or        eax,eax
+     jz        .end_in_vrtl
+
+     cvtps2dq  xmm0,xmm0
+     movd      eax,xmm0
+     psrldq    xmm0,4
+     movd      ebx,xmm0
+     dec       eax
+     dec       ebx
+     shl       eax,2
+     imul      ebx,edx
+     add       ebx,eax
+     add       ebx,[screen_ptr]
+     movq      [ebx],xmm6
+     movd      [ebx+8],xmm6
+     add       ebx,edx
+     movq      [ebx],xmm6
+     movd      [ebx+8],xmm6
+     add       ebx,edx
+     movq      [ebx],xmm6
+     movd      [ebx+8],xmm6
+   .end_in_vrtl:
+
+     pop        ecx
+     dec        ecx
+     jnz        .nx_in_vert
+
+  .no_in_vert:
+
     ; ******************triangulize area/rect
     cmp   [set_tri_area],0
     jne   @f                       ;
@@ -4495,6 +4876,7 @@ ret
 alloc_mem_for_tp1:
 ;; in eax=1 - full alloc, eax=0 alloc only for triangles(faces)
 ;; and points(vertices), eax=2  alloc for all, not free mem
+;; eax=3 - alloc for chunks, too
 
 if 0 ;abandon text below
 ;; and in this cause (eax<>1) - in: eax -> points (vertices) count
@@ -4502,7 +4884,8 @@ if 0 ;abandon text below
 ;;                              out: eax -> point (vertices) ptr
 ;;                                   ebx -> triangles ptr
 end if ; abandon text above
-
+     cmp     eax,3
+     je      @f
      cmp     eax,2
      je      @f
      cmp     eax,1
@@ -4531,6 +4914,21 @@ end if ; abandon text above
      mov     [triangles_ptr],eax
 
  .no_tp:
+     cmp     [chunks_count],0
+     je      .n_ch
+     mov     eax,[triangles_count_var]
+     lea     eax,[eax*2+20]
+     invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+     or  eax,eax
+     jnz @f
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   @@:
+     mov     [chunks_ptr],eax
+;     mov     [show_ch_flag],1
+   .n_ch:
+
+
+
      mov     eax,[triangles_count_var]
      shl     eax,3
      lea     eax,[eax*3]
@@ -4698,6 +5096,7 @@ read_tp_variables1:            ; read [triangles_count_var] and ...
                               ; ..[points_count_var]
 ; in:   eax -> ptr to 3ds file
 ;       ebx -> file size
+;       edx = 1 -> read chunks count
 ; out:  ecx -> points count
 ;       ebx -> triangles count
         push ebp
@@ -4707,7 +5106,11 @@ read_tp_variables1:            ; read [triangles_count_var] and ...
         .vert_count equ [ebp-8]
         .FileSize   equ [ebp-12]
         .EndFile    equ [ebp-16]
+        .chunks_c   equ dword[ebp-20]
+        .rch        equ dword[ebp-24]
 
+        mov     .rch,edx
+        mov     .chunks_c,0
         mov     .FileSize,ebx
         xor     ebx,ebx
         mov     .vert_count,ebx
@@ -4781,6 +5184,7 @@ read_tp_variables1:            ; read [triangles_count_var] and ...
         jmp     @b
       @@:
         movzx   ecx,word[esi+6]
+        inc     .chunks_c
         add     .tri_count,ecx
         add     esi,8
 
@@ -4788,10 +5192,15 @@ read_tp_variables1:            ; read [triangles_count_var] and ...
         add     esi,ecx
         add     eax,edx
         jmp     .find4k
-        mov     eax,-1 ;<---mark if OK
+    ;    mov     eax,-1 ;<---mark if OK
      .exit:
         mov     ecx,dword .vert_count
         mov     ebx,dword .tri_count
+        xor     edx,edx
+        cmp     .rch,1
+        jne     @f
+        mov     edx,.chunks_c
+      @@:
 
         mov   esp,ebp
         pop   ebp
@@ -4819,7 +5228,16 @@ read_from_file:
         .file_end    equ [ebp-16]
         .vert_cnt    equ [ebp-20]
         .tri_cnt     equ [ebp-24]
+        .cur_ch      equ dword[ebp-28]
+        .cur_chp     equ dword[ebp-32]
 
+        mov     .cur_ch,-1
+        cmp     [chunks_count],0
+        je      @f
+        mov     .cur_ch,0
+        push    [chunks_ptr]
+        pop     .cur_chp
+       @@:
         mov     .triangles_p,eax
         mov     .vert_p,ebx
         mov     .file,ecx
@@ -4885,6 +5303,8 @@ read_from_file:
         add     esi,8
         push    edi
         mov     edi,.vert_p
+;        mov     eax,.cur_chp
+;        movd    mm0,.cur_ch
 if 1
 
       @@:
@@ -4926,6 +5346,9 @@ end if
         sub     ecx,1
         jnz     @b
      .done:
+
+
+
         pop     edi
 
       @@:
@@ -4939,8 +5362,12 @@ end if
         add     esi,8
         movd    xmm1,eax
         pshufd  xmm1,xmm1,0
-    if 1
+        movd    xmm5,.cur_ch
+        pshuflw xmm5,xmm5,01000100b
+        pshufd  xmm5,xmm5,0
+
      @@:
+     .movv:
         cmp       ecx,4
         jle       .two
         movq      xmm0,[esi]
@@ -4962,9 +5389,17 @@ end if
         add       edi,48
         add       esi,32
         sub       ecx,4
-        jmp       @b
+        cmp       [chunks_count],0
+        je        @f
+        push      edi
+        mov       edi,.cur_chp  ; chunks
+        movq     [edi],xmm5
+        add       .cur_chp,8
+        pop       edi
+       @@:
+        jmp       .movv
+
        .two:
-  end if
        @@:
         movq      xmm0,[esi]
         punpcklwd xmm0,[the_zero]
@@ -4974,9 +5409,17 @@ end if
         movd      [edi+8],xmm0
         add       edi,12
         add       esi,8
-        sub       ecx,1
-        jnz       @b
-
+        cmp       [chunks_count],0
+        je        @f
+        push      edi
+        mov       edi,.cur_chp  ; chunks
+        movd      [edi],xmm5
+        add       .cur_chp,2
+        pop       edi
+       @@:
+        dec       ecx
+        jnz       .two
+        add       .cur_ch,1
 
         add     eax,edx
         jmp     .find4k
@@ -5560,10 +6003,10 @@ include '3stencil_slices.inc'
 include '3stencil_slices_var.inc'
 include '3glass_tex_slices_var.inc'
 ;include 'line_grd_trans.inc'
-;include 'ray_shadow.inc'
 include 'normals.inc'
 include '3fur.inc'
 include '3ray_shd.inc'
+include 'file.inc'
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; data
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -5596,11 +6039,15 @@ section '.data' data readable writeable
    prompt_det_coll_ed  db  'Collided edges detecting ..',0
    prompt_smooth_in_ed db  'Smooth inside edges..',0
    prompt_ray_sh       db  'Calculating ray casted shadows ..',0
+   prompt_ray_shd      db  'Ray casted shadows',0
+   prompt_tes_tiv      db  'Teslating triangles with inner vertices ..',0
+   prompt_mark_inn_vr  db  'Mark inside vertices ..',0
    uniq_ed             db  'Unique edges:',0
    faces               db  'Faces:',0
    vertices            db  'Vertices:',0
    edges_inter         db  'Collided edges:',0
-   chunks_info         db  'Separate chunks count:',0
+   chunks_info         db  'Separate chunks number:',0
+   in_vert_info        db  'Inner vertices number:',0
     sh_model   TCHAR     'Shadow + spot light                 '
         .fl    TCHAR     'Flat Shading                        '
         .gr    TCHAR     'Gouraud Shading                     '
@@ -5624,18 +6071,26 @@ section '.data' data readable writeable
         .dp    TCHAR     'Depth peeling transparency          '
         .fr    TCHAR     'Fur rendering                       '
         .rc    TCHAR     'Ray casted shadows                  '
+    inner_vert_ptr       dd 0
+    chunks_ptr           dd 0
+    edges_intersect_ptr  dd 0
+
+
     File_ptr       dd ?
     File_tex_ptr   dd ?
     EndFile        dd ?
-    asc_file_name  db 'object.asc'
+    asc_file_name  db 'object.asc',0
+    Chfile_name    db 'chunks.bin',0
     ccounter       dd 0
     temp_fur       dd 0
     isAVX          db 0          ; CPU features
+
     triangles_count_var  dd ?
     points_count_var     dd ?
     edges_count          dd ?
     edges_coll_count     dd ?
-    chunks_count         dd ?
+    chunks_count         dd 0
+    inner_vert_number    dd ?
 ;    NextMtriangles_count dw 0  ; next mesh variables
 ;    NextMpoints_count    dw 0
 ;    NextMscale           dd 1.0
@@ -5649,8 +6104,9 @@ section '.data' data readable writeable
     peeling_particle dd 0.1
     tex_x_div2  dd  TEX_X / 2
     tex_y_div2  dd  TEX_Y / 2
+    i1:         dd  1
     i3          dd  3
-    i2          dd  2
+    i2:         dd  2
     i5          dd  5
     i6          dd  6
     i9          dd  9
@@ -5711,7 +6167,7 @@ align 16
 
  ;   NestScaleadd dd 1.07
  ;   NextScalesub dd 0.93
-    NextMotion   dw 0
+    NextMotion         dw 0
     NextPointsCount    dd 0
     NextTrianglesCount dd 0
     mxp_start          dd 0    ; menu scroll pipe
@@ -5732,20 +6188,20 @@ align 16
     align 16
     sli_cnt_const: times 16 db 1 ; slices counter constans
     point_light_coords:
-              dd 500.0
-              dd 500.0
-              dd -2000.0
+              dd 50.0
+              dd 50.0
+              dd -215.0
               dd 0.0
 
 
-              dd -115.0
-              dd -115.0
-              dd -115.0
+              dd 815.0
+              dd 815.0
+              dd -215.0
               dd 0.0
 
-              dd 2000.0
-              dd 2000.0
-              dd -115.0
+              dd 1500.0
+              dd 1500.0
+              dd -215.0
               dd 0.0
 
 
@@ -5829,8 +6285,7 @@ long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
      slices_factor3: dd 0.3, 0.3, 0.3, 0.3
      slices_factor4: dd 0.2, 0.2, 0.2, 0.2
      slices_factor5: dd 0.1, 0.1, 0.1, 0.1
-;    minimum0:
-;       dw   0,0,0,0,0,0,0,0
+
     maximum255:
        dw   255,255,255,255,255,255,255,255
     mask1:   dd -1, 0, 0, 0
@@ -5944,12 +6399,31 @@ constrecipr6:
               dd  0.1666666666666667
               dd  0.1666666666666667
 constrecip3:  times 4 dd 0.333333
+
+aabb:     ; axis aligned bounding box vars
+  .cn1:     dd 1.0,1.0,1.0,0  ; corner1 of box
+  .cn2:     dd -1.0,1.0,1.0,0
+  .cn3:     dd 1.0,-1.0,1.0,0
+  .cn4:     dd -1.0,-1.0,1.0,0
+  .cn5:     dd 1.0,1.0,-1.0,0
+  .cn6:     dd -1.0,1.0,-1.0,0
+  .cn7:     dd 1.0,-1.0,-1.0,0
+  .cn8:     dd -1.0,-1.0,-1.0,0
+
+ray_tr_n:          ; factor for transparent materials
+                   ; used in ray tracing
+            times 4 dd 0.8
+margin:     times 3 dd 0.03
+            dd 0
 eps:
-epsilon:   times 4 dd 0.000001
-epsilon1:      times 4  dd 0.002
-epsilon2      dd 10.0
-epsminus      dd -0.0001
-epsone        dd 1.0001
+epsilon:    times 4 dd 0.000001
+eps2:       times 4 dd 0.000002
+
+epsilon1:   times 4  dd 0.002
+epsilon2    dd 10.0
+epsminus    dd -0.0001
+epsone      dd 1.0001
+eps3        dd 0.0001
 
 
 filter     TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
@@ -5960,7 +6434,7 @@ _notraw    TCHAR   'Not an RAW 512X512 file or read error.',0
 filter_tex TCHAR   'raw file 512X512 (*.raw)',0,'*.raw',0,\
                    'All files (*.*)',0,'*.*',0,0
 
-; Sanctssimi Cordis Christi section
+; Sanctssimi Cordis Christi section |+++++++++++++++++++++++++++++
     hrt_points:
 ;cordis
 dw 125,175,0, 175,175,0, 212,212,0, 250,175,0, 300,175,0, 325,200,0, 325,250,0
@@ -6012,9 +6486,10 @@ dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
     hrt_triangles_count = (($-hrt_triangles)/6)
 dd -1
-;box
+;;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 
+;tetrahedron
     tetra_points_r:
 dd -1.0, -1.0, 1.0
 dd  1.0, -1.0, 1.0
@@ -6045,6 +6520,7 @@ font_table:
 file 'font8x16.bmp'
 
 menu_button_number  dw 0
+
 menu_data:
 
                dw 0                ; mark if button chosen
@@ -6131,7 +6607,7 @@ menu_data:
                dw 85               ; x2
                dw 140
                db 'dr. model ',0
-               db 23
+               db 22
      draw_flag db 18   ; 14 - only nodes (vertices) dbg
                dd -1
                dw 7
@@ -6629,6 +7105,121 @@ speed_flag     db 0                ; flag
                     dw 0
 
 
+
+
+                    dw 0                ; mark if button chosen
+                    dw 2                ; x1
+                    dw 362              ; y1
+                    dw 85               ; x2
+                    dw 380              ; y2
+                    db 'Ray shdows',0   ; label
+                    db 2                ; max flag  + 1 , if = 255, no flag
+    ray_shd_flag    db 0                ; flag
+                    dd of_on_f         ; offset to flags description
+                    dw 43               ; button number
+                    dw 0x1e
+                    dw 0
+
+
+
+
+                    dw 0                ; mark if button chosen
+                    dw 2                ; x1
+                    dw 382              ; y1
+                    dw 85               ; x2
+                    dw 400              ; y2
+                    db 'Tes TIV IE',0   ; label
+                    db 255               ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1               ; offset to flags description
+                    dw 44               ; button number
+                    dw 0x1e
+                    dw 0
+
+                    dw 0                ; mark if button chosen
+                    dw 2                ; x1
+                    dw 402              ; y1
+                    dw 85               ; x2
+                    dw 420              ; y2
+                    db 'Mark in vr',0   ; label
+                    db 2                ; max flag  + 1 , if = 255, no flag
+    inner_vert_flag db 0                ; flag
+                    dd of_on_f          ; offset to flags description
+                    dw 45               ; button number
+                    dw 0x1e
+                    dw 0
+
+
+                    dw 0                ; mark if button chosen
+                    dw 2                ; x1
+                    dw 422              ; y1
+                    dw 85               ; x2
+                    dw 440              ; y2
+                    db 'Rm TIV NIE',0   ; label
+                    db 255              ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1               ; offset to flags description
+                    dw 46               ; button number
+                    dw 0x1e
+                    dw 0
+
+
+if 0
+                    dw 0                ; mark if button chosen
+                    dw 130              ; x1
+                    dw 242               ; y1
+                    dw 212              ; x2
+                    dw 260              ; y2
+                    db 'Smot IE IV',0   ; label
+                    db 255              ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1               ; offset to flags description
+                    dw 47               ; button number
+                    dw 0x1e
+                    dw 0
+end if
+
+                    dw 0                ; mark if button chosen
+                    dw 130              ; x1
+                    dw 262               ; y1
+                    dw 212              ; x2
+                    dw 280              ; y2
+                    db 'Rm cracks ',0   ; label
+                    db 255              ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1               ; offset to flags description
+                    dw 48               ; button number
+                    dw 0x1e
+                    dw 0
+
+if 0
+                    dw 0                ; mark if button chosen
+                    dw 130              ; x1
+                    dw 282               ; y1
+                    dw 212              ; x2
+                    dw 300              ; y2
+                    db 'Fix Nrm Sn',0   ; label
+                    db 255              ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1               ; offset to flags description
+                    dw 49               ; button number
+                    dw 0x1e
+                    dw 0
+
+end if
+                    dw 0                ; mark if button chosen
+                    dw 130              ; x1
+                    dw 302               ; y1
+                    dw 212              ; x2
+                    dw 320              ; y2
+                    db 'Show chunk',0   ; label
+                    db 2                ; max flag  + 1 , if = 255, no flag
+     show_ch_flag   db 0                ; flag
+                    dd of_on_f         ; offset to flags description
+                    dw 50               ; button number
+                    dw 0x1e
+                    dw 0
+
                dw -1  ; <- end flag
 del_ch_f:
      db 'off ',0
@@ -6811,7 +7402,7 @@ align 16
     edit_derives_x_start dw ?
     edit_derives_y_stsrt dw ?
 
-    chunks_ptr                    dd ?
+;    chunks_ptr                    dd ?
     new_tri_ptr                   dd ?
     new_vert_ptr                  dd ?
     fu_ptr                        dd ?  ; fur shels
@@ -6831,7 +7422,7 @@ align 16
     points_normals_ptr            dd ?
     points_normals_rotated_ptr    dd ?
     points_rotated_ptr            dd ?
-    edges_intersect_ptr           dd ?
+;    edges_intersect_ptr           dd ?
     tex_points_ptr                dd ?  ; bump_map  and texture coords
                                         ; each point word x, word y
     shadow_vertices_ptr           dd ?

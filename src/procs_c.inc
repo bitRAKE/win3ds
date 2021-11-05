@@ -1,4 +1,56 @@
 
+
+macro calc_reflected_ray a,b,c
+;in:
+;a -   normal vector
+;b -   light vector
+;out:
+;c -   reflected ray
+{
+  movaps   c,a
+  andps    c,[zero_hgst_dd]
+  mulps    c,b
+  haddps   c,c
+  haddps   c,c
+  mulps    c,a
+  mulps    c,[the_two]
+  subps    c,b
+}
+
+macro calc_refracted_ray n,l,cn,d,t,f
+;in:
+;n  -    Normal vector - unit vector of surface
+;l  -    Light vector  - unit light vect
+;cn -    broadCasted N - transparency factor
+;d  -    Dot pr <n,l>
+;t  -    Tmp
+;out:
+;f  -    reFracted ray
+{
+  movaps t,n
+  movaps f,[the_one]
+  mulps  t,t
+  subps  f,t
+  movaps t,cn
+  mulps  t,cn
+  mulps  f,t
+  movaps t,[the_one]
+  subps  t,f
+  sqrtps t,t
+  movaps f,d
+  mulps  f,cn
+  addps  t,f
+  mulps  t,n
+  movaps f,cn
+  mulps  f,l
+  subps  f,t
+}
+
+
+
+
+
+
 Bputpixel:   ; Next Mesh edit
 ; in: eax - x + y shl 16
 ;     cl  - markup
@@ -202,8 +254,10 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
   @@:
 
     cmp    [srch_chunk_flag],0
-    je     @f
-
+    jne    @f
+    cmp    [chunks_count],0
+    je     .in_vrr
+   @@:
     mov    eax,200 shl 16 + 17*0
     mov    ebx,font_table + 62
     mov    ecx,INFOX shl 16 + INFOY
@@ -222,7 +276,33 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     lea    esi,.str_ed
     mov    edi,info_screen
     call   write_text
+
+  .in_vrr:
+
+    cmp    [inner_vert_flag],0
+    je     @f
+
+    mov    eax,200 shl 16 + 17*2
+    mov    ebx,font_table + 62
+    mov    ecx,INFOX shl 16 + INFOY
+    mov    esi,in_vert_info
+    mov    edi,info_screen
+    call   write_text
+
+    mov    eax,[inner_vert_number] ; edges collided count
+    lea    esi,.str_ed
+    call   itoa
+    mov    byte[edi+1],0
+
+    mov    eax,200 shl 16 + 17*3
+    mov    ebx,font_table + 62
+    mov    ecx,INFOX shl 16 + INFOY
+    lea    esi,.str_ed
+    mov    edi,info_screen
+    call   write_text
   @@:
+
+
 
 
 

@@ -243,7 +243,7 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
     je    .glass
     cmp   [draw_flag],21
     je    .fur
-    cmp   [draw_flag],22
+    cmp   [draw_flag],100  ; ray shadow mark
     je    .ray_s
     cmp   [draw_flag],18
     jge    .glass_tex
@@ -1479,72 +1479,6 @@ end if
 
      .ray_s:
 
-        mov    eax,.third_p_index      ; tex coords
-        cdq
-        idiv   [i3]
-        add    eax,[tex_points_ptr]
-        movd   xmm0,[eax]
-
-
-        mov    eax,.second_p_index      ; tex coords
-        cdq
-        idiv   [i3]
-        add    eax,[tex_points_ptr]
-        movd   xmm1,[eax]
-
-        mov    eax,.first_p_index      ; tex coords
-        cdq
-        idiv   [i3]
-        add    eax,[tex_points_ptr]
-        movd   xmm2,[eax]
-    ;    mov    ebx,[temp_fur]
-    ;    and    ebx,1111b
-    ;    mov    [temp_fur],ebx
-    ;    movd   xmm3,ebx
-    ;    shr    ebx,1
-    ;    movd   xmm4,ebx
-    ;    shr    ebx,1
-    ;    movd   xmm5,ebx
-    ;    shr    ebx,1
-    ;    movd   xmm6,ebx
-    ;    pshufd xmm3,xmm3,0
-    ;    pshufd xmm4,xmm4,0
-    ;    pshufd xmm5,xmm5,0
-    ;    pshufd xmm6,xmm6,0
-        punpcklwd  xmm0,[the_zero]
-        punpcklwd  xmm1,[the_zero]
-        punpcklwd  xmm2,[the_zero]
-    ;    psrld      xmm0,1
-    ;    psrld      xmm1,1
-    ;    psrld      xmm2,1
-
-    ;    paddd      xmm0,xmm5
-    ;    paddd      xmm1,xmm4
-    ;    paddd      xmm2,xmm3
-        cvtdq2ps   xmm0,xmm0
-        cvtdq2ps   xmm1,xmm1
-        cvtdq2ps   xmm2,xmm2
-        shufps     xmm0,xmm0,11100001b
-        shufps     xmm1,xmm1,11100001b
-        shufps     xmm2,xmm2,11100001b
-        sub    esp,150
-        mov    edx,esp
-        add    edx,16
-        and    edx,-16
-        movlps [edx],xmm2
-        movlps [edx+8],xmm1
-        movlps [edx+16],xmm0
-        movlps [edx+24],xmm2
-        movlps [edx+32],xmm1
-        movlps [edx+40],xmm0
-        movlps [edx+48],xmm2
-        movlps [edx+56],xmm1
-        movlps [edx+64],xmm0
-        movlps [edx+72],xmm2
-        movlps [edx+80],xmm1
-        movlps [edx+88],xmm0
-
-
         mov    esi,.first_p_index
         add    esi,[points_normals_rotated_ptr]
         movups xmm0,[esi]
@@ -1573,11 +1507,6 @@ end if
 
 
 
-
-        movd      xmm6,[furs_ptr]
-
-
-
         mov      eax,[.xy1]
         mov      ebx,[.xy2]
         mov      ecx,[.xy3]
@@ -1589,7 +1518,7 @@ end if
 
 
 
-        add   esp,150
+    ;    add   esp,150
         jmp   .end_draw
 
 

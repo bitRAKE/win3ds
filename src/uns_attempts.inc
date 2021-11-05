@@ -1,5 +1,331 @@
 ;my unsuccesful attemptes
 ;===================================================================
+tes_tiv_ie_wit:
+; teslate triangles with at last inner vertex and with edge that intersect
+; in  esi - ptr to inside vertices mask list
+;     ebx - ptr to intersecting edges mask list
+;     ecx - colided edges number
+;     edx - inner vertices number
+
+   push  ebp
+   mov   ebp,esp
+
+   .in_vr     equ dword[ebp-4]  ; ptr to inside vertices list
+                                ; if correspond bit is zeroed ->
+                                ; -> vertex is inside object
+
+   .clidd_ed  equ dword[ebp-8]  ; ptr to colidded edges list
+                                ; each bit in list -> edge
+                                ; if bit is set->  edge intersect
+   .clid_ed_numb   equ dword[ebp-12]
+   .new_points_ptr equ dword[ebp-16]
+   .new_tris_ptr   equ dword[ebp-20]
+   .new_vert       equ dword[ebp-24] ; number of new
+   .new_tris       equ dword[ebp-28]
+   .in_vr_numb     equ dword[ebp-32]
+   emms
+   cmp     ecx,edx
+   jb      @f
+   mov     ecx,edx  ; chose mi
+
+   push    esi
+   push    ebx
+   push    ecx
+   sub     esp,20
+
+
+   mov    .new_vert,0
+   mov    .new_tris,0
+
+
+   imul    ecx,[i36]    ; max six new vertices per edge that intersect
+   lea     ecx,[2*ecx+20]
+   push    ecx
+   invoke  VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .new_points_ptr,eax
+
+;   mov     ecx,.clid_ed_numb
+;   imul    ecx,[i12]    ; max six new tris per collided (intersects) edge
+;   add     ecx,20
+   pop     ecx
+   invoke  VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   mov     .new_tris_ptr,eax
+
+
+
+
+   xor    ecx,ecx
+ .main_loop:
+   push   ecx
+   mov    esi,ecx
+   mov    ebx,ecx
+   shr    esi,3
+   and    ebx,111b
+   add    esi,.in_vr
+   bt     [esi],ebx
+   jnc    @f
+ .end_m_loop:
+   pop    ecx
+   inc    ecx
+   cmp    ecx,[points_count_var]
+   jne    .main_loop
+   jmp    .end
+
+
+ @@:
+   movd      xmm0,ecx
+   pshufd    xmm0,xmm0,0
+   mov       esi,[edges_ptr]
+
+   xor       edx,edx
+  .chck_ed:
+;   int3
+   push      edx
+   push      esi
+   movdqa    xmm1,[esi]
+   movdqa    xmm2,[esi]
+   pcmpeqd   xmm1,xmm0
+   movmskps  eax,xmm1
+   mov       ebx,eax
+   shr       ebx,2
+   and       eax,11b
+   or        eax,eax
+   jnz       .found_ed1
+   or        ebx,ebx
+   jnz       .found_ed2
+ .end_chck_ed:
+   pop       esi
+   pop       edx
+   add       esi,16
+   add       edx,2
+   cmp       edx,[edges_count]
+   jna       .chck_ed
+   jmp       .end_m_loop
+
+ .found_ed2:
+   inc       edx
+   movhlps   xmm3,xmm2
+   jmp       .fx
+ .found_ed1:
+   movq      xmm3,xmm2
+  .fx:
+   pshufd    xmm3,xmm3,00010100b   ; xmm3 - edge
+   mov       ebx,edx
+   mov       edi,edx
+   and       ebx,111b
+   shr       edi,3
+   add       edi,.clidd_ed
+   bt        [edi],ebx
+   jnc       .end_chck_ed
+
+   ; edge collided found - search for tri contains that ed
+   xor       edx,edx
+   mov       esi,[triangles_ptr]
+  .chck_tri:
+ ;  int3
+   push      edx
+   push      esi
+   movdqu    xmm4,[esi]
+   movdqu    xmm5,[esi]
+   movdqu    xmm6,[esi]
+   movlhps   xmm4,xmm4
+   pshufd    xmm5,xmm5,10011001b
+   pshufd    xmm6,xmm6,10001000b
+   pcmpeqd   xmm4,xmm3
+   pcmpeqd   xmm5,xmm3
+   pcmpeqd   xmm6,xmm3
+   pmovmskb  eax,xmm4
+   cmp       al,0xff
+   jz        .tes
+   cmp       ah,0xff
+   jz        .tes
+   pmovmskb  eax,xmm5
+   cmp       al,0xff
+   jz        .tes
+   cmp       ah,0xff
+   jz        .tes
+   pmovmskb  eax,xmm6
+   cmp       al,0xff
+   jz        .tes
+   cmp       ah,0xff
+   jz       .tes
+ .end_chck_tri:
+   pop       esi
+   pop       edx
+   add       esi,12
+   inc       edx
+   cmp       edx,[triangles_count_var]
+   jnz       .chck_tri
+   jmp       .end_chck_ed
+
+  .tes:   ; esi - ptr to triangle
+;   int3
+   mov       eax,[esi]    ; teslate this tri
+   mov       ebx,[esi+4]
+   mov       edx,[esi+8]
+   imul      eax,[i12]
+   imul      ebx,[i12]
+   imul      edx,[i12]
+   add       eax,[points_r_ptr]
+   add       ebx,[points_r_ptr]
+   add       edx,[points_r_ptr]
+   movups    xmm5,[eax]
+   movups    xmm6,[ebx]
+   movups    xmm7,[edx]
+   movaps    xmm4,xmm5
+   addps     xmm5,xmm6
+   addps     xmm6,xmm7
+   addps     xmm4,xmm7
+   mulps     xmm5,[f05x3]
+   mulps     xmm6,[f05x3]
+   mulps     xmm4,[f05x3]
+   mov       edi,.new_vert
+   imul      edi,[i12]
+   add       edi,.new_points_ptr
+   movups    [edi],xmm5        ; save new vertices to list
+   movups    [edi+12],xmm6
+   movups    [edi+24],xmm4
+   ; determine new tris
+
+   movd      mm1,[esi]
+   movd      mm2,[esi+4]
+   movd      mm3,[esi+8]
+   mov       eax,.new_vert
+   add       eax,[points_count_var]
+   movd      mm4,eax
+   movd      mm5,eax
+   movd      mm6,eax
+   paddd     mm5,[i1]
+   paddd     mm6,[i2] ; mm1 - mm6 mmx registers - indexes of vertices
+   add       .new_vert,3
+
+   mov       edi,.new_tris ; new tri number
+   imul      edi,[i12]
+   add       edi,.new_tris_ptr
+   ; dword[esi] - no change of first vertex index
+   movd     [esi+4],mm4
+   movd     [esi+8],mm6
+
+; check below carefully once again !!!
+
+ ;  int3                            ;           1
+   movd     [edi],mm5          ;          / \
+   movd     [edi+4],mm4        ;         /   \
+   movd     [edi+8],mm2        ;        /     \
+                               ;       4-------6
+                               ;      / \    /  \
+                               ;     /   \  /    \
+   movd     [edi+12],mm4       ;    2------5-----3
+   movd     [edi+16],mm5
+   movd     [edi+20],mm6
+
+   movd     [edi+24],mm5
+   movd     [edi+28],mm6
+   movd     [edi+32],mm3
+   add      .new_tris,3
+   jmp      .end_chck_tri
+ ;  jmp      .end_chck_ed
+
+
+  .end:
+   mov      ecx,[points_count_var]
+   add      ecx,.new_vert
+   imul     ecx,[i12]
+   invoke  VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   push    eax
+   mov     edi,eax
+
+
+   mov     esi,[points_r_ptr]
+   mov     ecx,[points_count_var]
+  @@:
+   movups  xmm0,[esi]
+   movups  [edi],xmm0
+   add     esi,12
+   add     edi,12
+   loop    @b
+;   lea     ecx,[ecx*3]
+;   cld
+;   rep     movsd
+   mov     esi,.new_points_ptr
+   mov     ecx,.new_vert
+ @@:
+   movups  xmm0,[esi]
+   movups  [edi],xmm0
+   add     esi,12
+   add     edi,12
+   loop    @b
+
+;   lea     ecx,[ecx*3]
+;   rep     movsd
+   invoke  VirtualFree,[points_r_ptr] ,0,MEM_RELEASE
+
+
+
+   pop     [points_r_ptr]
+   mov     ecx,.new_vert
+   add     [points_count_var],ecx
+
+
+   mov      ecx,[triangles_count_var]
+   add      ecx,.new_tris
+   imul     ecx,[i12]
+   invoke  VirtualAlloc,NULL,ecx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
+   or      eax,eax
+   jnz     @f
+   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+  @@:
+   push    eax
+   mov     edi,eax
+
+   mov     esi,[triangles_ptr]
+   mov     ecx,[triangles_count_var]
+;   lea     ecx,[ecx*3]
+;   cld
+;   rep     movsd
+  @@:
+   movups  xmm0,[esi]
+   movups  [edi],xmm0
+   add     esi,12
+   add     edi,12
+   loop    @b
+
+   mov     esi,.new_tris_ptr
+   mov     ecx,.new_tris
+;   lea     ecx,[ecx*3]
+;   rep     movsd
+
+  @@:
+   movups  xmm0,[esi]
+   movups  [edi],xmm0
+   add     esi,12
+   add     edi,12
+   loop    @b
+
+
+   invoke  VirtualFree,[triangles_ptr] ,0,MEM_RELEASE
+
+   pop     [triangles_ptr]
+   mov     ecx,.new_tris
+   add     [triangles_count_var],ecx
+
+
+   mov     esp,ebp
+   pop     ebp
+ret
+
 if 0
 teslate_colided_tri:
     push  ebp

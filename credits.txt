@@ -21,4 +21,5 @@ Greeting and thanks to:
 - tthsqe for multithreads example code;
 - Morgan McGuire for graphics articles;
 - Thomas Moeller for triangle-ray intersection algo;
+- Przemyslaw Kiciak for Bezier pipes, and ostrich scene idea;
 - many others...
