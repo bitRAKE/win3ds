@@ -1,3 +1,71 @@
+call_thread1:
+; in eax  - proc-th adress
+;    edx -  param bitewise 'and' with param passed to proc_th
+;    ecx -  max thread count, if -1 no in use
+
+     push   ebp
+     mov    ebp,esp
+
+     push   edx
+     push   eax
+     push   ecx
+
+     .par1   equ dword[ebp-4]
+     .procTh equ dword[ebp-8]
+     .maxTh  equ dword[ebp-12]
+
+     mov    ebx,4
+     cmp    ecx,-1
+     cmove  ecx,ebx
+     mov    .maxTh,ecx
+
+     xor    ebx,ebx
+   .th_l:
+     push   ebx
+     mov    eax,ebx
+     or     eax,.par1
+
+     invoke CreateThread,NULL,NULL,.procTh,\
+            eax,NORMAL_PRIORITY_CLASS,\
+            [ThreadID0+ebx*4]
+     shl    ebx,2
+     add    ebx,hthread0
+     mov    [ebx],eax
+     invoke SetThreadPriority,ebx,THREAD_PRIORITY_TIME_CRITICAL
+     pop    ebx
+     inc    ebx
+     cmp    ebx,4
+     jne    .th_l
+
+     xor    ebx,ebx
+   @@:
+     invoke SetThreadAffinityMask,[hthread0+ebx*4],0 ;1
+     inc    ebx
+     cmp    ebx,4
+     jne    @b
+
+     xor    ebx,ebx
+   @@:
+     invoke ResumeThread,[hthread0+ebx*4]
+     inc    ebx
+     cmp    ebx,4
+     jne    @b
+
+     invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0
+
+     xor    ebx,ebx
+   @@:
+     invoke CloseHandle,[hthread0+ebx*4]
+     inc    ebx
+     cmp    ebx,4
+     jne    @b
+
+
+    mov     esp,ebp
+    pop     ebp
+ret
+
+;======================================================================================
 if 0      ; not correct
 smooth_ed_iv_ie:
 ; Smooth inside edges with at last one inside vertex and
@@ -718,9 +786,35 @@ del_tiv_ie_without:
 
   @@:
    ; tri found
-   movups   xmm1,[esi]
-   movups   xmm2,[esi]
-   movaps   xmm3,xmm1
+if 0
+   mov      eax,[esi]
+   mov      ebx,[esi+4]
+   mov      ecx,[esi+8]
+   cmp      eax,ebx
+   jg       @f
+   xchg     eax,ebx
+  @@:
+   cmp      eax,ecx
+   jg       @f
+   xchg     eax,ecx
+  @@:
+   cmp      ebx,ecx
+   jg       @f
+   xchg      ebx,ecx
+   movd     xmm1,eax
+   movd     xmm2,ebx
+   movd     xmm3,ecx
+   pshufd   xmm1,xmm2,0
+   pshufd   xmm2,xmm3,0
+   pshufd   xmm3,xmm1,0
+   pshufd   xmm1,xmm1,00001100b
+   pshufd   xmm2,xmm2,00001100b
+   pshufd   xmm3,xmm3,00001100b
+   movlhps  xmm1,xmm2
+end if
+   movdqu   xmm1,[esi]
+   movdqu   xmm2,[esi]
+   movdqa   xmm3,xmm1
    pshufd   xmm1,xmm1,01000001b
    pshufd   xmm2,xmm2,10000010b
    pshufd   xmm3,xmm3,01101001b
@@ -735,18 +829,43 @@ del_tiv_ie_without:
    pcmpeqd  xmm4,xmm1
    pcmpeqd  xmm5,xmm2
    pcmpeqd  xmm6,xmm3
+
    movmskps eax,xmm4
-   popcnt   eax,eax
-   cmp      eax,2
+   mov      ebx,eax
+   and      eax,11b
+   shr      ebx,2
+   cmp      ebx,11b
+   jz       .ed_found
+   cmp      eax,11b
    jz       .ed_found
    movmskps eax,xmm5
-   popcnt   eax,eax
-   cmp      eax,2
+   mov      ebx,eax
+   and      eax,11b
+   shr      ebx,2
+   cmp      ebx,11b
+   jz       .ed_found
+   cmp      eax,11b
    jz       .ed_found
    movmskps eax,xmm6
-   popcnt   eax,eax
-   cmp      eax,2
+   mov      ebx,eax
+   and      eax,11b
+   shr      ebx,2
+   cmp      ebx,11b
    jz       .ed_found
+   cmp      eax,11b
+   jz       .ed_found
+
+;   popcnt   eax,eax
+;   cmp      eax,2
+;   jz       .ed_found
+;   movmskps eax,xmm5
+;   popcnt   eax,eax
+;   cmp      eax,2
+;   jz       .ed_found
+;   movmskps eax,xmm6
+;   popcnt   eax,eax
+;   cmp      eax,2
+;   jz       .ed_found
   .no_int_ed:
    add      edi,8
    inc      ecx
@@ -1651,7 +1770,14 @@ rm_inner_faces:
    cmp      ebx,16*4
    jne     .alloc
 
+
+     mov        eax,rm_inner_faces_th
+     xor        edx,edx
+     mov        ecx,-1
+     call       call_thread1
+if 0
      xor    ebx,ebx
+
    .th_l:
      push   ebx
      invoke CreateThread,NULL,NULL,rm_inner_faces_th,\
@@ -1688,7 +1814,7 @@ rm_inner_faces:
      inc    ebx
      cmp    ebx,4
      jne    @b
-
+end if
 
 
    mov    ebx,16      ; merge visable triangles list

@@ -60,6 +60,7 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
    .y_temp_var equ dword [ebp-116]
    .counter    equ dword [ebp-120]
    .cur_tri    equ dword [ebp-124]
+   .last_ptr   equ [ebp-124-12]  ; needed for ray shd
 
 
     mov    .thread_no,eax
@@ -1478,7 +1479,8 @@ end if
         jmp   .end_draw
 
      .ray_s:
-
+        lea    eax,.last_ptr
+        movd   mm6,eax
         mov    esi,.first_p_index
         add    esi,[points_normals_rotated_ptr]
         movups xmm0,[esi]

@@ -1,3 +1,32 @@
+calc_combo:
+    push    ebp
+    call    remove_dead_tri
+    mov     eax,33  ; not free tri and vert
+    call    free_mem_for_tp1
+; chunks, remove dead tris, unused verts, calc normals for all
+    mov     eax,1  ; export  tri_ch and t_ptr
+    call    detect_chunks
+    mov     [chunks_ptr],ebx
+    mov     [chunks_count],ecx
+    push    esi
+    push    edi
+
+    xor     eax,eax ; not alloc for tri and vert
+    call    alloc_mem_for_tp1
+
+    pop     edi
+    pop     esi
+   ;  esi - .tri_ch
+   ;  edi - .t_ptr
+    mov    eax,3  ; calc edges, use chunks to calc per vertex normal vectors
+    call   prepare_object
+    call   write_info
+    call   draw_menu
+    pop    ebp
+ret
+
+
+
 aabb_inter:  ; axis aligned bounding box intersection
 ; in:
 ;       xmm0 - ray direction
@@ -64,7 +93,6 @@ aabb_inter:  ; axis aligned bounding box intersection
        add     esp,120
        pop     ebp
 ret
-
 
 intersect_tri: ; Moeller-Trumbore method
 ; in:
@@ -239,53 +267,13 @@ mark_colided_edges:
    cld
    rep     stosd
 
-;   call  th_coll_ed0
-;   call  th_coll_ed1
-;   call  th_coll_ed2
-;   call  th_coll_ed3
 
-if 1
-     invoke CreateThread,NULL,NULL,th_coll_ed0,\
-            NULL,NORMAL_PRIORITY_CLASS,\
-            [ThreadID0]
-     mov    [hthread0],eax
-     invoke SetThreadPriority,hthread0,THREAD_PRIORITY_TIME_CRITICAL
+     mov        eax,mark_colided_edges_th
+     xor        edx,edx
+     mov        ecx,-1
+     call       call_thread1
 
-     invoke CreateThread,NULL,NULL,th_coll_ed1,\
-            NULL,NORMAL_PRIORITY_CLASS,\
-            [ThreadID1]
-     mov    [hthread1],eax
-     invoke SetThreadPriority,hthread1,THREAD_PRIORITY_TIME_CRITICAL
 
-     invoke CreateThread,NULL,NULL,th_coll_ed2,\
-            NULL,NORMAL_PRIORITY_CLASS,\
-            [ThreadID2]
-     mov    [hthread2],eax
-     invoke SetThreadPriority,hthread2,THREAD_PRIORITY_TIME_CRITICAL
-
-     invoke CreateThread,NULL,NULL,th_coll_ed3,\
-            NULL,NORMAL_PRIORITY_CLASS,\
-            [ThreadID3]
-     mov    [hthread3],eax
-     invoke SetThreadPriority,hthread3,THREAD_PRIORITY_TIME_CRITICAL
-
-     invoke SetThreadAffinityMask,[hthread0],0 ;1
-     invoke SetThreadAffinityMask,[hthread1],0 ;2
-     invoke SetThreadAffinityMask,[hthread2],0 ;3
-     invoke SetThreadAffinityMask,[hthread3],0 ;4
-
-     invoke ResumeThread,[hthread0]
-     invoke ResumeThread,[hthread1]
-     invoke ResumeThread,[hthread2]
-     invoke ResumeThread,[hthread3]
-
-     invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0
-
-     invoke CloseHandle,[hthread0]
-     invoke CloseHandle,[hthread1]
-     invoke CloseHandle,[hthread2]
-     invoke CloseHandle,[hthread3]
-end if
 
      mov     esi,[thread_params]
      mov     edi,[points_r_ptr]
@@ -334,24 +322,6 @@ end if
       cls   ; macro
 ret
 
-th_coll_ed0:
-   mov   eax,0
-   call  mark_colided_edges_th
-ret
-th_coll_ed1:
-   mov   eax,1
-   call  mark_colided_edges_th
-ret
-th_coll_ed2:
-   mov   eax,2
-   call  mark_colided_edges_th
-ret
-th_coll_ed3:
-   mov   eax,3
-   call  mark_colided_edges_th
-ret
-
-
 mark_colided_edges_th:
 ;in: - some globals
 ;      dword[thread_params]   - ptr to modified vertices list
@@ -395,6 +365,7 @@ mark_colided_edges_th:
    .vx           equ [ebp-268]
    .t            equ [ebp-272]
 
+   mov     eax,ebx
    mov     ebx,0.008889
    movd    xmm0,ebx
    shufps  xmm0,xmm0,0
@@ -689,28 +660,33 @@ ret
 remove_dead_tri:
 ;  push  ebp
 ;  mov   ebp,esp
-  mov     eax,-1
-  movd    xmm7,eax
+  mov     edi,-1
+  movd    xmm7,edi
   pshufd  xmm7,xmm7,0
 
   mov     esi,[triangles_ptr]
   mov     ecx,[triangles_count_var]
  .chck:
+;  jecxz   .cop
   mov     eax,[esi]
-  mov     ebx,[esi+4]
-  mov     edx,[esi+8]
+;  mov     ebx,[esi+4]
+;  mov     edx,[esi+8]
   cmp     eax,[esi+4]
   je      .tri_fail
   cmp     eax,[esi+8]
   je      .tri_fail
-  cmp     ebx,[esi]
+  mov     eax,[esi+4]
+  cmp     eax,[esi+8]
   je      .tri_fail
-  cmp     ebx,[esi+8]
-  je      .tri_fail
-  cmp     edx,[esi]
-  je      .tri_fail
-  cmp     edx,[esi+4]
-  je      .tri_fail
+
+;  cmp     ebx,[esi]
+;  je      .tri_fail
+;  cmp     ebx,[esi+8]
+;  je      .tri_fail
+;  cmp     edx,[esi]
+;  je      .tri_fail
+;  cmp     edx,[esi+4]
+;  je      .tri_fail
   add     esi,12
   loop    .chck
   jmp     .cop
@@ -725,8 +701,7 @@ remove_dead_tri:
   mov     ecx,[triangles_count_var]
   xor     edx,edx
  .cp:
-  mov     eax,[esi]
-  cmp     eax,-1
+  cmp     [esi],dword -1
   je      @f
   movdqu  xmm0,[esi]
   movq    [edi],xmm0
@@ -835,40 +810,6 @@ remove_cracks:
   add     eax,[edges_ptr]
   movq    xmm0,[eax]
   movlhps xmm0,xmm0
-if 0
-  mov     esi,[triangles_ptr]
-  mov     ecx,[triangles_count_var]
-  xor     edi,edi
-  movdqa  xmm1,xmm0 ; xmm0 - edge
-  movdqa  xmm2,xmm0
-  movd    xmm3,.Vi  ; ebx - middle vertex
-  pshufd  xmm1,xmm1,0
-  pshufd  xmm2,xmm2,01010101b
-  pshufd  xmm3,xmm3,0
- @@:
-  movups   xmm4,[esi]
-  movups   xmm5,[esi]
-  movaps   xmm6,xmm4
-  pcmpeqd  xmm4,xmm1
-  pcmpeqd  xmm5,xmm2
-  pcmpeqd  xmm6,xmm3
-  por      xmm5,xmm4
-  por      xmm6,xmm5
-  pmovmskb eax,xmm6
-  and      eax,0xfff
-  inc      edi
-  add      esi,12
-  cmp      eax,0xfff
-  je       @f
-  loop     @b
-  jmp      .TiVL_done
- @@:
- int3
-  pxor     xmm3,xmm3       ; mark triangle that contains
-  movq     [esi],xmm3      ; this edge & vertex index
-  movd     [esi+8],xmm3
-;  mov      .TiV,edi
-end if
 
  .TiVL_done:
 
@@ -1431,6 +1372,9 @@ triangulize_all_faces:   ;all faces from teslate area
 ;   mov      .tri_ptr,eax
 
 
+
+
+
     invoke CreateThread,NULL,NULL,tri_fc_th0,\
            NULL,NORMAL_PRIORITY_CLASS,\
            [ThreadID0]
@@ -1470,6 +1414,9 @@ triangulize_all_faces:   ;all faces from teslate area
     invoke CloseHandle,[hthread1]
     invoke CloseHandle,[hthread2]
     invoke CloseHandle,[hthread3]
+
+
+
 
    invoke  VirtualFree ,[points_r_ptr],0 , MEM_RELEASE
    invoke  VirtualFree ,[triangles_ptr],0 , MEM_RELEASE

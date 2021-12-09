@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds29 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds30 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves and
 ;;          patches 3d objects editor + some manipulation on 3d mesh
 ;;          routines.
@@ -96,8 +96,8 @@
 ;;            of bezier patches), this value is used also in removing
 ;;            redundand vertices option;
 ;;
-;;          E / 'b. derives' button - draw bezier derives, selected by B
-;;            key; posiblity to edit bezier patches by stopping animation
+;;          E / 'b. derives' button - draw Bezier derives, selected by B
+;;            key; posiblity to edit Bezier patches by stopping animation
 ;;            (button run/stop) and move yellow bars with pressed left
 ;;            mouse button, when left button is released new position of
 ;;            bar and is accepted. Bezier patches are recalculated permanently.
@@ -121,7 +121,7 @@
 ;;            'Lp segs cn' menu button - determine long pipe segments count;
 ;;
 ;;            'Lp Bez/Bsp' button - determine curve type long pipe based,
-;;             options Bezier / Bspline
+;;             options - Bezier / Bspline
 ;;
 ;;
 ;;            'Lp quality' - determine long pipe quality (triangles count
@@ -173,14 +173,14 @@
 ;;             normal vectors in whole chunk will be reversed;
 ;;
 ;;            'Crop front' button - crop front faces, some small margin (a few
-;;             deegres on each direction) is leaved;
+;;             degrees on each direction) is leaved;
 ;;
 ;;            'Del. chunk' button - delete separate chunk, first the 'Srch Chunk'
 ;;             button should be set "on", then pause animation using 'run/stop'
 ;;             button, move mouse cursot on unique triangle mark (bar with unique
 ;;             color, in center of triangle, separate to each chunk) and click
 ;;             with left mouse button. Selected chunk will be deleted. When flag
-;;             of this button will be set on 'calc'. Edges , faces and vertices
+;;             of this button will be set on 'calc'- edges, faces and vertices
 ;;             number will be recalculated;
 ;;
 ;;            'Ray shadows' button - calculate ray casted shadows of mesh;
@@ -192,31 +192,28 @@
 ;;
 ;;            'Mark in vr' button -  searching for inside vertices option.
 ;;             Vertices are counted. This value is displayed below menu on the
-;;             right;
+;;             right. Calculations mat take some time - its done using many
+;;             palarell projections;
 ;;
 ;;            'Rm TIV NIE' button - remove triangles with at last one inside
 ;;             vertex and wihout any intersected edge.  First 'Ma Coll Ed' ->
 ;;             -> mark collided edges and 'Mark in vr' -> mark inside vertices
 ;;             buttons must be set "on";
 ;;
-;;            'Smot IE IV' button - smooth inside edges that intersect any
-;;             other triangle. Such edge should have inside vertex. Like in
-;;             function/button above 'Ma Coll Ed' -> mark collided edges and
-;;             'Mark in vr' -> mark inside vertices buttons must be set "on".
-;;             This function use bit other algorithm than 'Sm ins edg'.
-;;             I suggest user to try both and choose wich better fit current
-;;             needs. Before using backup files; - DISABLED not work correct.
+;;            'Rm dead tr' button - some triangles have duplicated, or even
+;;            tripled index of triangle - so it geometric representation is
+;;            line, or point - remove such triangles to save memory space;
 ;;
 ;;            'Rm cracks' button - remove cracks. After teslation of chosen
-;;            area of object (not whole} wrong declared triangles in triangles
-;;            net may take place such unneeded artifact: Along edge is an
-;;            vertex thats only touch edge but is not possesed by this edge.
-;;            Routine adjacent to this button cure this situation. Only
-;;            verts thats are in the middle are computed;
+;;            area of object (not whole} may take place such unneeded artifact:
+;;            Along edge may occur an vertex thats only touch edge but is not
+;;            possesed by this edge. Routine adjacent to this button cure this
+;;            situation. Only vertces thats are in the middle of dtarted edge
+;;            are computed;
 ;;
 ;;            'Show chunk' - show manifold chunks bars, color is individual for
 ;;            each chunk. Chunks may be found by 'Srch Chunk' button ( work not
-;;            OK in all cases, also are load from 3ds file when app started;
+;;            OK in all cases, also is calculated when freshly mesh file i loaded;
 ;;
 ;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;
@@ -224,12 +221,12 @@
 ;;
 ;;          M key - load new mesh and join it to the old, (Posibility to edit
 ;;                  position of fresh load mesh using 'NextM edit' button.
-;;                  See its description for details;
+;;                  See description of this button for details;
 ;;
 ;;
 ;;          ESC key - exit.
 ;;
-;;          Right mouse button and move - setting position of texture,
+;;          Right mouse pressed button and move - setting position of texture,
 ;;                (works in all drawing models, but is visable only in
 ;;                texture displaying models).
 ;;
@@ -241,4 +238,4 @@
 ;;                                    "No work is ever complete,
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;     
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
