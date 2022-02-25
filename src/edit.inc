@@ -332,6 +332,17 @@ write_edit_bars:
     mov      esi,[points_rotated_ptr]
   .loop:                ; edit vertex
     push     esi
+
+
+    cmp      [culling_flag],1
+    je       @f
+    mov      ebx,[.counter]
+    imul     ebx,[i12]
+    add      ebx,[points_normals_rotated_ptr]
+    bt       dword[ebx+8],31
+    jnc       .skip
+  @@:
+
     movups   xmm0,[esi]
     cvtps2dq xmm0,xmm0
 ;    movdqu   xmm1,[xxadd]

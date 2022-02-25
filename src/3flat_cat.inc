@@ -447,23 +447,25 @@ flat_line_z:
      shr        ecx,2
      mov        [.rest],ax
      jecxz      .draw_last
+     pcmpeqd    xmm7,xmm7
    .ddraw:
-     movdqa      xmm3,[esi]        ; esi -> pointer to z buffer
-     pcmpgtd     xmm3,xmm2    ; packed compare Z buffer
-     pmovmskb    eax,xmm3          ; check cause if all bits are zeroed
-     or          eax,eax
-     jz         @f
-     pxor       xmm3,[mask_blend]
-     movdqa     xmm5,xmm2
+     movdqa     xmm3,[esi]        ; esi -> pointer to z buffer
+     pcmpgtd    xmm3,xmm2    ; packed compare Z buffer
+ ;    movmskps   eax,xmm3          ; check cause if all bits are zeroed
+ ;    cmp        eax,1111b
+ ;    jne        @f
+     pxor       xmm3,xmm7  ;[mask_blend]
+     movdqa     xmm5,xmm3  ; cp msk
      movdqa     xmm4,[esi]
      movdqa     xmm0,[edi]
-     pand       xmm0,xmm3
-     movdqa     xmm7,xmm6
      pand       xmm4,xmm3
-     por        xmm7,xmm0
-     por        xmm5,xmm4
-     movdqa     [edi],xmm7
-     movdqa     [esi],xmm5
+     pand       xmm0,xmm5
+     pandn      xmm3,xmm2  ;  z   [esi]
+     pandn      xmm5,xmm6  ;  col [edi]
+     orps       xmm4,xmm3
+     orps       xmm0,xmm5
+     movdqa     [edi],xmm0
+     movdqa     [esi],xmm4
          ; other version used non-temp hint
 ;     maskmovdqu xmm6,xmm3         ; draw color
 ;     xchg       esi,edi

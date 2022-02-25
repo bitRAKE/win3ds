@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Ave Cruce Salus Mea
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; program: Win3ds30 - *.3ds / *.asc files viewer + demonstration of
+;; program: Win3ds31 - *.3ds / *.asc files viewer + demonstration of
 ;;          several graphics effects + tiny based on Bezier curves and
 ;;          patches 3d objects editor + some manipulation on 3d mesh
 ;;          routines.
@@ -94,7 +94,8 @@
 ;;          A / 'set ap tol' button - set approximation tolerance of adding
 ;;            near bezier vertices, some of them are redundant (on tangent
 ;;            of bezier patches), this value is used also in removing
-;;            redundand vertices option;
+;;            redundand (or just merge) vertices option, use 'Rm red ver'
+;;            button to execute this operation;
 ;;
 ;;          E / 'b. derives' button - draw Bezier derives, selected by B
 ;;            key; posiblity to edit Bezier patches by stopping animation
@@ -135,14 +136,14 @@
 ;;             move is allowed. Red bar position rotate new part of mesh;
 ;;
 ;;            'Rm red ver' button - removing redundand vertices, according
-;;             to aproximation tolerancy value;
+;;             to aproximation tolerancy value (use 'set ap tol' button to
+;;             set this value);
 ;;
 ;;            'Draw norm.' button - drawing faces and vertices normal vectors;
 ;;
-;;            'Norm. care' button - take care about normal vector, when
-;;             is performing remove redundand vertices option - 'Rm red ver'
-;;             button, if 'Norm. care' button is on - merging vertices only
-;;             with equal normal vector(non correct work);
+;;            'Z rdu care' button - take care about Z cooficient of vertex
+;;             during remove redundand vertices operation - 'Rm red ver'
+;;             button.
 ;;
 ;;            'Rm ins fac' button - try to remove inside faces - that are
 ;;             covered by other faces outside mesh;
@@ -152,8 +153,8 @@
 ;;
 ;;            'Srch Chunk' button - search for seprate manifold chunks. Marks
 ;;             edge of triangles that are adjacent one to another. It mean form
-;;             one of such triangle is possible "go" to other triangle across it
-;;             edges to other triangle from separate chunk. Chunks are counted;
+;;             one of such triangle is possible "go" to other triangle across its
+;;             vertices to other triangle from separate chunk. Chunks are counted;
 ;;
 ;;            'Sm ins edg' button - smooth inside edges. It is simplification
 ;;             mesh option. After removing inside faces (which is also simplifi-
@@ -208,12 +209,12 @@
 ;;            area of object (not whole} may take place such unneeded artifact:
 ;;            Along edge may occur an vertex thats only touch edge but is not
 ;;            possesed by this edge. Routine adjacent to this button cure this
-;;            situation. Only vertces thats are in the middle of dtarted edge
+;;            situation. Only vertces thats are in the middle of edge
 ;;            are computed;
 ;;
 ;;            'Show chunk' - show manifold chunks bars, color is individual for
-;;            each chunk. Chunks may be found by 'Srch Chunk' button ( work not
-;;            OK in all cases, also is calculated when freshly mesh file i loaded;
+;;            each chunk. Chunks may be found by 'Srch Chunk' button (work not
+;;            OK in all cases), also is calculated when freshly mesh file is loaded;
 ;;
 ;;          X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB);
 ;;
@@ -230,6 +231,16 @@
 ;;                (works in all drawing models, but is visable only in
 ;;                texture displaying models).
 ;;
+;;          General note about implemented operations. - Some of it may run teribly
+;;          slow aspecially on 'big' objects. Maybye some tests for low detail objects
+;;          may prevent your speed disapointing. Note that even operations on small
+;;          objects may be slow, bacause way of sloving problem - a few ops use multi
+;;          (~4000) parallel projections of object during process.
+;;          Its 32 bit app, so object above ~10 000 000 vertices/faces may be to big
+;;          for 4GB RAM limit - some operations alloc temporaly many memory (because
+;;          usig mem greedy pivot lists).
+;;
+;;
 ;;          After run program shows dialog to open file.
 ;;          Choose file in 3ds or asc format and ...admire. ;)
 ;;
@@ -238,4 +249,4 @@
 ;;                                    "No work is ever complete,
 ;;                                     and this one is no exception."
 ;;                                                      Pierre Bezier
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;           

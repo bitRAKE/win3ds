@@ -156,11 +156,13 @@ draw_thread:    ; in: eax - thread number; 0 - first thread
     je       @f
     imul     ecx,[i12]
     add      ecx,[triangles_normals_rotated_ptr]
-    movups   xmm0,[ecx]
-    movmskps eax,xmm0
-    and      eax,100b
-    cmp      eax,000b
-    je       .end_draw
+    bt       dword[ecx+8],31
+    jnc      .end_draw
+;    movups   xmm0,[ecx]
+;    movmskps eax,xmm0
+;    and      eax,100b
+;    cmp      eax,000b
+;    je       .end_draw
   @@:
     mov   edx,dword[esi]
     mov   eax,dword[esi+4]
@@ -1783,8 +1785,17 @@ end if
     mov   ecx,[edges_count]
     mov   esi,[edges_ptr]
   .dr_grd:
+
     push  ecx
     push  esi
+    cmp      [culling_flag],1
+    je       @f
+    mov      ebx,[esi]
+    imul     ebx,[i12]
+    add      ebx,[points_normals_rotated_ptr]
+    bt       dword[ebx+8],31
+    jnc      .end_dr_grd
+  @@:
     mov   ebx,dword[esi]
     mov   eax,dword[esi+4]
     imul  ebx,[i12]

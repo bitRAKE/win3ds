@@ -530,7 +530,7 @@ write_asc:
      invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
      or      eax,eax
      jnz     @f
-     int3
+     invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
     @@:
      mov     .file_buff,eax
 
