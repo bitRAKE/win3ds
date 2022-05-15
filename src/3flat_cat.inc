@@ -94,20 +94,20 @@ flat_triangle_z:
         push    ebx
         push    ecx
 
-        movups  xmm0,.y3                ; check if at last only fragment
-        pand    xmm0,[draw_thread_mask] ; of triangle is in visable area
-        movd    xmm1,.y_max
+        movups   xmm0,.y3                ; check if at last only fragment
+        pand     xmm0,[draw_thread_mask] ; of triangle is in visable area
+        movd     xmm1,.y_max
         packssdw xmm0,xmm0
-        pshuflw xmm2,xmm1,01010101b
-        pshuflw xmm1,xmm1,0
-        movdqa  xmm3,xmm0
-        pcmpgtw xmm3,xmm2
-        pcmpgtw xmm0,xmm1
-        pxor    xmm0,xmm3
+        pshuflw  xmm2,xmm1,01010101b
+        pshuflw  xmm1,xmm1,0
+        movdqa   xmm3,xmm0
+        pcmpgtw  xmm3,xmm2
+        pcmpgtw  xmm0,xmm1
+        pxor     xmm0,xmm3
         pmovmskb eax,xmm0
-        and     al,00111111b
-        or      al,al
-        jz     .ft_loop2_end
+        and      al,00111111b
+        or       al,al
+        jz      .ft_loop2_end
 
         mov     bx,.y2       ; calc delta 12
         sub     bx,.y1
@@ -376,6 +376,7 @@ flat_line_z:
      add        .z1,eax
      mov        .x1,0
     @@:
+
      mov         ax,[xres_var]
      cmp        .x1,ax
      jl         @f

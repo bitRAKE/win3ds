@@ -30,10 +30,10 @@ slices_tri:
 .buff equ [ebp-68]
 
 
-       push    ebp
-       mov     ebp,esp
-       sub     esp,128
-       and     ebp,0xfffffff0
+       push     ebp
+       mov      ebp,esp
+;       sub     esp,128
+;       and     ebp,0xfffffff0
       .sort2:
         cmp     ax,bx
         jle     .sort1
@@ -46,12 +46,15 @@ slices_tri:
         shufps  xmm0,xmm0,11011000b
         jmp     .sort2
       .sort3:
-        mov     .y1,eax            ; store triangle coordinates in user friendly variables
-        mov     .y2,ebx
-        mov     .y3,ecx
+
+        push     eax ebx ecx
+        sub      esp,70
+     ;   mov     .y1,eax            ; store triangle coordinates in user friendly variables
+     ;   mov     .y2,ebx
+     ;   mov     .y3,ecx
 
 
-        movaps  .z1,xmm0
+        movups  .z1,xmm0
         mov     .buff,edi
 ;        mov     .ptr_buff,edi
 
@@ -207,8 +210,8 @@ slices_tri:
         jl      .loop2
      .loop2_end:
 
-        add  esp,128
-        pop  ebp
+        mov    esp,ebp
+        pop    ebp
 
 ret
 
@@ -301,6 +304,7 @@ stencil_slices_line:
      sub        ecx,.x1
      movss      xmm2,.z1   ; cz
    .ccalc:
+
      shufps    xmm2,xmm2,0
      movaps    xmm1,xmm2
      movaps    xmm3,[edi]
@@ -336,8 +340,9 @@ stencil_slices_line:
  .update_counters:
      add       edi,16
      addss     xmm2,.dz
-     sub       ecx,1
-     jnz       .ccalc
+ ;    sub       ecx,1
+ ;    jnz       .ccalc
+     loop       .ccalc
   .l_quit:
      mov       esp,ebp
      pop       ebp

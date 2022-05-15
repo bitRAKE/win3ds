@@ -37,8 +37,7 @@ glass_tex_tri:
 
   push  ebp
   mov   ebp,esp
-  sub   esp,512
-  sub   ebp,16
+  sub   esp,340
   and   ebp,0xfffffff0
 
   .1_nv equ [ebp-16]
@@ -130,7 +129,7 @@ glass_tex_tri:
    mov    .y3,ecx
 
    movdqa   .y_min,xmm5
-if 1                            ; check if at last only fragment
+if 0                            ; check if at last only fragment
    packssdw xmm5,xmm5       ; of triangle is in visable area
    pshuflw  xmm5,xmm5,11011000b
    movdqu   xmm7,.y3
@@ -154,13 +153,13 @@ end if
    mov      .screen,edi
    mov      .tx_ptr,edx
 
-
+         xorps    xmm7,xmm7
 
        mov      bx,.y2       ; calc deltas
        sub      bx,.y1
        jnz      .rpt_dx12_make
 
-       xorps    xmm7,xmm7
+
        mov      dword .dx12,0
        movaps   .dtx12,xmm7
        movaps   .dn12,xmm7
@@ -177,10 +176,11 @@ end if
        mov      .dx12,eax
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        shufps   xmm6,xmm6,0
        movss    xmm5,.z2
        subss    xmm5,.z1
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz12,xmm5
 
        movd     xmm0,.tx1
@@ -194,12 +194,12 @@ end if
 ;       movlps   .ctx1,xmm0
 ;       movlps   .ctx2,xmm2
      ;  subps    xmm2,xmm0
-       divps    xmm2,xmm6
+       mulps    xmm2,xmm6
        movlps   .dtx12,xmm2
 
        movaps   xmm0,.2_nv
        subps    xmm0,.1_nv
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn12,xmm0
 
 
@@ -209,7 +209,7 @@ end if
        sub      bx,.y1
        jnz      .rpt_dx13_make
 
-       xorps    xmm7,xmm7
+     ;  xorps    xmm7,xmm7
        mov      dword .dx13,0
        movaps   .dtx13,xmm7
        movaps   .dn13,xmm7
@@ -227,11 +227,12 @@ end if
 
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        shufps   xmm6,xmm6,0
 
        movss    xmm5,.z3
        subss    xmm5,.z1
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz13,xmm5
 
        movd     xmm0,.tx1
@@ -243,14 +244,14 @@ end if
      ;  cvtdq2ps xmm0,xmm0
        cvtdq2ps xmm2,xmm2
      ;  subps    xmm2,xmm0
-       divps    xmm2,xmm6
+       mulps    xmm2,xmm6
        movlps   .dtx13,xmm2
 
 
 
        movaps   xmm0,.3_nv
        subps    xmm0,.1_nv
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn13,xmm0
 
    .rpt_dx13_done:
@@ -276,10 +277,11 @@ end if
        mov      .dx23,eax
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        shufps   xmm6,xmm6,0
        movss    xmm5,.z3
        subss    xmm5,.z2
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz23,xmm5
 
        movd     xmm0,.tx2
@@ -293,7 +295,7 @@ end if
 ;       movlps   .ctx1,xmm0
 ;       movlps   .ctx2,xmm2
     ;   subps    xmm2,xmm0
-       divps    xmm2,xmm6
+       mulps    xmm2,xmm6
        movlps   .dtx23,xmm2
 
 
@@ -301,7 +303,7 @@ end if
 
        movaps   xmm0,.3_nv
        subps    xmm0,.2_nv
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn23,xmm0
 
    .rpt_dx23_done:
@@ -448,11 +450,11 @@ end if
 
     .rpt_loop2_end:
 
-      add   esp,512
+      add   esp,340
       pop   ebp
 
 ret
-align 16
+
 glass_tex_line:
 ; in:
 ;    xmm0 - normal vector 1
@@ -570,12 +572,13 @@ glass_tex_line:
         mov     .tx_ptr,edx
         sub     ebx,eax
         cvtsi2ss xmm7,ebx
+        rcpss   xmm7,xmm7
         shufps  xmm7,xmm7,0
         subps   xmm1,xmm0
-        divps   xmm1,xmm7
+        mulps   xmm1,xmm7
         movaps  .dn,xmm1
         subps   xmm5,xmm3
-        divps   xmm5,xmm7
+        mulps   xmm5,xmm7
         movaps  .dtx,xmm5
 
 
@@ -611,20 +614,13 @@ glass_tex_line:
 
         mov     ecx,.lx2
         sub     ecx,.lx1
-   ;     movaps  xmm0,.n1
+        movaps  xmm0,.n1
         movaps  xmm2,.tx1
       ;  xorps   xmm1,xmm1
-align 16
+
    .ddraw:
-     ;   movhlps  xmm7,xmm2
-     ;   cmpnltss xmm7,dword[esi]
-     ;   movd     eax,xmm7
-     ;   or       eax,eax
-     ;   jnz      .skip
         xorps    xmm5,xmm5
-   ;     movhlps  xmm7,xmm2
-   ;     movss    [esi],xmm7
-        movaps   xmm7,.n1  ;xmm0
+        movaps   xmm7,xmm0  ;.n1  ;xmm0
         mulps    xmm7,xmm7 ; normalize
         haddps   xmm7,xmm7
         haddps   xmm7,xmm7
@@ -641,14 +637,14 @@ align 16
         movlps   .xf,xmm6
      ;    movaps   xmm5,.lv
         mov      eax,lights_aligned   ; global
-     align 16
+
       .again_col:
         movaps   xmm0,[eax] ; calc multple lights
         mulps    xmm0,.cnv  ;.lv  ; last dword should be zeroed
         haddps   xmm0,xmm0
         haddps   xmm0,xmm0
    ;     andps    xmm0,[abs_val]  ;calc absolute value
-if 1
+
         ; stencil
         movhlps   xmm6,xmm2
         movhlps   xmm4,xmm2
@@ -659,21 +655,24 @@ if 1
         xorps     xmm6,xmm4
         xorps     xmm4,xmm4
         movd      ebx,xmm6
-        cmp       ebx,-1
-        jne       .no_reflective
-end if
+        or        ebx,ebx
+        jz        .no_reflective
+
         movaps    xmm4,xmm0
         mulps     xmm4,xmm4
         mulps     xmm4,xmm4
         mulps     xmm4,xmm4
         mulps     xmm4,xmm4
         mulps     xmm4,[eax+48]
-
+        jmp       .skp
      .no_reflective:
-        maxps    xmm0,[the_zero]
- ;       movaps   xmm1,xmm0
+
+        pxor     xmm3,xmm3
+        maxps    xmm0,xmm3  ;[the_zero]
         mulps    xmm0,[eax+16]
         addps    xmm4,xmm0
+
+      .skp:
         addps    xmm4,[eax+32]
         maxps    xmm5,xmm4
         add      eax,64
@@ -702,22 +701,23 @@ end if
         movdqa    xmm4,xmm7
         psrldq    xmm6,4
         psrldq    xmm4,8
+        pxor      xmm3,xmm3
 
-        punpcklbw xmm7,[the_zero]  ; broadcasted 0
-        punpcklbw xmm6,[the_zero]
-        punpcklbw xmm4,[the_zero]
-        punpcklwd xmm7,[the_zero]
-        punpcklwd xmm6,[the_zero]
-        punpcklwd xmm4,[the_zero]
+        punpcklbw xmm7,xmm3
+        punpcklbw xmm6,xmm3
+        punpcklbw xmm4,xmm3
+        punpcklwd xmm7,xmm3
+        punpcklwd xmm6,xmm3
+        punpcklwd xmm4,xmm3
 
 
      ; calc w .........
         movlps   xmm3,[the_one]  ;  broadcasted dword 1.0
-        cvtdq2ps  xmm7,xmm7
+        cvtdq2ps xmm7,xmm7
         subps    xmm3,.xf
-        cvtdq2ps  xmm6,xmm6
+        cvtdq2ps xmm6,xmm6
         movhps   xmm3,.xf
-        cvtdq2ps  xmm4,xmm4
+        cvtdq2ps xmm4,xmm4
         movaps   xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
         shufps   xmm3,xmm3,10001000b
         shufps   xmm1,xmm1,11110101b
@@ -747,12 +747,11 @@ end if
      .skip:
         add      edi,4
         add      esi,4
-      ;  addps    xmm0,.dn
         movaps   xmm0,.n1     ; cur normal
         addps    xmm0,.dn
         addps    xmm2,.dtx
         movaps   .n1,xmm0
-        sub      ecx,1
+        dec      ecx
         jnz      .ddraw
 
   .end_line:

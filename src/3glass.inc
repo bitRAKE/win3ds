@@ -31,7 +31,6 @@ glass_tri:
   push  ebp
   mov   ebp,esp
   sub   esp,256
-  sub   ebp,16
   and   ebp,0xfffffff0
 
   .1_nv equ [ebp-16]
@@ -102,7 +101,8 @@ glass_tri:
    mov    .stencil_buff, edx
 
    movdqa   .y_min,xmm5
-if 1                            ; check if at last only fragment
+   ; no check - was previously
+if 0                            ; check if at last only fragment
    packssdw xmm5,xmm5       ; of triangle is in visable area
    pshuflw  xmm5,xmm5,11011000b
    movdqu   xmm7,.y3
@@ -280,7 +280,7 @@ end if
        movss    .cz1,xmm2
        movss    .cz2,xmm3
 
-       add      ecx,1
+       inc      ecx
        cmp      cx,.y2
        jl       .rpt_loop1
 
@@ -334,7 +334,7 @@ end if
        movss    .cz1,xmm2
        movss    .cz2,xmm3
 
-       add      ecx,1
+       inc      ecx
        cmp      cx,.y3
        jl       .rpt_loop2
 
@@ -363,7 +363,6 @@ glass_line:
    push  ebp
    mov   ebp,esp
    sub   esp,184
-   sub   ebp,16
    and   ebp,0xfffffff0
 
  .n1 equ [ebp-16]
@@ -471,7 +470,8 @@ glass_line:
 
         movaps  xmm0,.n1
         movss   xmm2,.z1
-align 16
+        movaps  xmm3,[mask_255f]
+        mov     esi,4
    .ddraw:
         movaps   xmm7,xmm0
         mulps    xmm7,xmm7 ; normalize
@@ -479,19 +479,18 @@ align 16
         haddps   xmm7,xmm7
         rsqrtps  xmm7,xmm7
         mulps    xmm7,xmm0
-        andps    xmm7,[abs_z_coof]  ; calc absolute z coeficient value
-      ;  maxps    xmm7,[the_zero]
-        movups   .cnv,xmm7
+     ;   andps    xmm7,[abs_z_coof]  ; calc absolute z coeficient value
+     ;   maxps    xmm7,[the_zero]
+        movaps   xmm4,xmm7
 
         mov      edx,lights_aligned  ; lights_aligned - global variable
         xorps    xmm1,xmm1           ; instead global can be used .lv - light vect.
 
       .again_col:
-        movups    xmm7,.cnv
+        movups    xmm7,xmm4  ;.cnv
         mulps     xmm7,[edx]
         haddps    xmm7,xmm7
         haddps    xmm7,xmm7
-    if 1
         ; stencil
         movss     xmm5,xmm2
         movss     xmm6,xmm2
@@ -503,27 +502,29 @@ align 16
         xorps     xmm5,xmm6
         xorps     xmm6,xmm6
         movd      eax,xmm5
-        cmp       eax,-1
-        jne       .no_reflective
-   end if
+        or        eax,eax
+        jz        .no_reflective
      @@:
         movaps    xmm6,xmm7
         mulps     xmm6,xmm6
         mulps     xmm6,xmm6
-
         mulps     xmm6,xmm6
         mulps     xmm6,[edx+48]
+        movaps    xmm7,xmm6
+        jmp       .on_rf
       .no_reflective:
         mulps     xmm7,[edx+16]
         addps     xmm7,xmm6
         addps     xmm7,[edx+32]
-        minps     xmm7,[mask_255f]   ; global
+       .on_rf:
+        minps     xmm7,xmm3  ;[mask_255f]   ; global
 
 
         maxps     xmm1,xmm7
         add       edx,64     ; size of one light in aligned list
         cmp       edx,lights_aligned_end
         jl        .again_col
+
         cvtps2dq  xmm1,xmm1
         movd      xmm6,[edi]
         packssdw  xmm1,xmm1
@@ -531,13 +532,13 @@ align 16
         paddusb   xmm1,xmm6
         movd      [edi],xmm1
 
-
      .skip:
-        add      edi,4
-        add      ebx,4  ; stencil_buff
+        add      edi,esi
+        add      ebx,esi  ; stencil_buff
         addps    xmm0,.dn
         addss    xmm2,.dz
-        sub      ecx,1
+    ;    loop     .ddraw
+        dec      ecx
         jnz      .ddraw
 
   .end_rp_line:

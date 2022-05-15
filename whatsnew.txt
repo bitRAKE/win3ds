@@ -1,31 +1,49 @@
-What's new in version 31?
+What's new in version 32?
+
+At first thanks all who use my app. I think this people must have many
+of patience and lenency for my soft and for me. Sorry all that it crashes,
+hang, works slow and other annoying disturb situations.
 
 
-1. New function for merge vertices (remove redundand) from teslate area.
-    Setting teslate area - 'set t.area' button. Merge - 'Rm red ver' button -
-    remove redundand vertices.
-2. Button 'Z redu care' for merge vertices options. Take care about Z 
-    coord when merge is launched. (off/on) options are avialable.
-3. Executbale file not included in package. I get infecetd on some malware - 
-     - vir sets all files and directoriies from usb sticks attribute to "hidden"
-    and "system".  To reset this attributes use "attrib -S -H  z: /D" command. 
-    In z: place insert  letter of infected drive. 
-    To get executables compile win3ds31.asm file from /src directory. 
-4. New teslation from selected teslate area function. (use 't&d wh|pos' button
-    to select if all triangles or only triangles with positiv  Z coeficient of normal 
-    vector  will be teslated and 'Tes Wh/Tar' button to select if whole object
-    or only from selected teslate area will be teslated (use first 'whol' and 
-    second 'Whol' and hit 'do triang' button a few times - will fast produce object
-    ~1000000/~1500000 vertices,  some side opperations will be avoid...))
-5. Bit polished edges calculating function. (Bug of inaccurate deteting if edge
-    possesed only by one triangle was on the end). This fix allow properly teslate
-    some objects - bug in previous versions.
-6. Bit fixed flat shading function.
-7. Merge verts, teslate, calculate chunks, remove unused verts functions based 
-    on sorted pivot tables. I use qsort function on previously mixed list to sort - 
-    this allow fast work on big objects. 
+1. For full functions app use sse4. On sse3 cpus some functions are disabled.
+I prepare sse2 version for old fashioned people. App is windows XP+.
+I tested  executables on my see2, sse3 and sse4+ machines. 
+
+2. Fixing normal vectors posibility - Do random rotary
+and parallel projection two times with disabled and enabled backface
+culling. Triangles that was rendered first time and not second time
+have non correct sense of normal vector. (Render operation is performed
+only in iside memory area, non displayed on screen.) Pressing  a few 
+times this button make posible cure mismatched sense of normal vectors. 
+
+3. Possibility for scale freshly joined object (M key), only along X and Y axis.
+First set 'NextM edit' button 'on' and use mouse and its left button to move
+green bar on /edit area/.
+
+4. I rewrite some 'shame' FPU only procs - (calculating colors buffer, doing
+environment mapping). 
+
+5. Less branches on triangles proc (3flat_f, 3stencil). This allow faster 
+performing 'remove inside faces' and 'mark inner vertices' options. They
+ run using many cpu cores. 'rm inside fac' on up to 4 cores,  'mrk in vert'
+up to 16 cores (I limit used cores count because every core use some
+amount of ram witch is limited for 32bits app) ,but  I tested it only on
+ 4 cores so bugs may occur..
+
+6. I tried bmp, pcx basic load ('X' key) -- very buggy.
+
+7. I made texture mapping +/- posibility.
+
+8. Posibility to clone/copy current object. Such clone has increased
+'x' coordinate, this value can be set throug 'set ap tol' button, according
+to appropiate falg.
+
+9. 32b - Minor bug correction; textured triangle code cleaning, refractoring
+(file bump_tex.inc); UI button desc extending (readme.txt)..
+
+I attach some objects in (3ds format), I done in win32ds app. Its Easter scene and some
+chip visulization and object from my demo Mater_Dolorosa...
 
 
-
-                                  Maciej Guba, Feb 2022.
-                                  Enjoy ! 
+                                  Maciej Guba, May 2022.
+                                  

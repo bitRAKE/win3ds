@@ -1,7 +1,7 @@
 
 
 ; Calculating Bspline/Bezier curve procedures
-; author : Maciej Guba aka macgub
+; implementation in Fasm by macgub
 ; web    : http://macgub.co.pl
 if 0
 calc_sinus:     ; calc sinus of angle beetwen to flat surfaces
@@ -77,7 +77,7 @@ init_long_pipe_derives:
 ;     ecx - derives vertices count
    push  ebp
    mov   ebp,esp
-   sub   esp,128
+   sub   esp,110
 
    .cnt   equ dword[ebp-4]
    .one_d equ dword[ebp-8]
@@ -96,8 +96,6 @@ init_long_pipe_derives:
 
    mov   .eesi,esi
    mov   .eedi,edi
-;   movups xmm0,[esi]
-;   movups .init_vert,xmm0
    fninit
    mov   .cnt,ecx
    shr   .cnt,1
@@ -114,11 +112,7 @@ init_long_pipe_derives:
    fstp  .cosz
 
    mov   .cnt2,0
-;   mov   ebx,2
-;   shr   ecx,1
-;  .loop1:
-;   mov   .cnt2,0
-;   push  ebx
+
   @@:
    push  ecx
    fld   .one_d
@@ -127,7 +121,7 @@ init_long_pipe_derives:
    fstp  .sinx
    fstp  .cosx
 
-   pushad
+   push ebp  ;pushad
    push  .sinx
    push  .cosx
    push  .siny
@@ -136,7 +130,7 @@ init_long_pipe_derives:
    push  .cosz
    lea   edi,.mx
    call  make_rotation_matrix
-   popad
+   pop   ebp  ;popad
 
    push  ebp
    mov   ecx,1
@@ -148,15 +142,9 @@ init_long_pipe_derives:
 
    add   .eedi,12
    pop   ecx
-   add   .cnt2,1
+   inc   .cnt2
    cmp   ecx,.cnt2
    jnz   @b
-;   movups   xmm0,.init_vert
-;   addps xmm1,[lpipe_init_add]
-;   movups .init_vert,xmm0
-;   pop   ebx
-;   sub   ebx,1
-;   jnz   .loop1
 
    mov   esp,ebp
    pop   ebp
@@ -174,8 +162,8 @@ calc_long_pipe:
 ;  esi - curve type, 0 - bezier, 1 - bspline
     push    ebp
     mov     ebp,esp
-    sub     esp,256
-    and     ebp,0xfffffff0
+    sub     esp,90
+    and     ebp,-16
 
     .step4  equ [ebp-16]
     .t1     equ [ebp-32]   ; t1, t2, t3, t4
@@ -233,7 +221,7 @@ calc_long_pipe:
     movaps  xmm0,.t1
     addps   xmm0,.step4
     movaps  .t1,xmm0
-    sub     eax,1
+    dec     eax
     jnz     .nexxt
     cmp     .curv_type,0
     je      @f
@@ -242,15 +230,16 @@ calc_long_pipe:
   @@:
     add     ebx,36   ; offset in Bezier derives list
   .nn:
-    sub     ecx,1   ; Bspline segments count
-    jnz     .next_seg
+    loop    .next_seg
+;   ; Bspline segments count
+;
 
-    add     esp,256
+    add     esp,90  ;256
     pop     ebp
 ret
 
 
-if 1
+
 
 calc_Bspline:
 
@@ -262,8 +251,8 @@ calc_Bspline:
 ;
   push  ebp
   mov   ebp,esp
-  sub   esp,256
-  and   ebp,0xfffffff0
+  sub   esp,100
+  and   ebp,-16
 
   .a1   equ [ebp-16]
   .b1   equ [ebp-32]
@@ -376,10 +365,10 @@ calc_Bspline:
   shufps  xmm4,xmm4,00111001b
   movss   [edi+44],xmm4
 
-  add     esp,256
+  add     esp,100
   pop     ebp
 ret
-end if
+
 calc_bezier_curve:
 ; in  ebx - derives: dword float x1,y1,z1,x2,y2,z2
 ;                                x3,y3,z3,x4,y4,z4
@@ -389,8 +378,8 @@ calc_bezier_curve:
 ;
   push  ebp
   mov   ebp,esp
-  sub   esp,256
-  and   ebp,0xfffffff0
+  sub   esp,90
+  and   ebp,-16
 
   .a1   equ [ebp-16]
   .b1   equ [ebp-32]
@@ -489,7 +478,7 @@ calc_bezier_curve:
   shufps  xmm4,xmm4,00111001b
   movss   [edi+44],xmm4
 
-  add     esp,256
+  add     esp,90
   pop     ebp
 
 ret
@@ -503,9 +492,6 @@ draw_long_pipe_derv_lines:
 
    pushad
    emms
- ;  mov      [line_color],0x0000ff00
- ;  mov      [lbuffer_ptr],edi
- ;  mov      [screen_width_var],eax
    movd     mm2,eax
    movd     mm1,edi
    mov      eax,0x0000ff00
@@ -514,7 +500,7 @@ draw_long_pipe_derv_lines:
    push     ecx
    movlps   xmm0,[esi]
    movhps   xmm0,[esi+12]
-   cvtps2dq xmm0,xmm0
+   cvtps2dq  xmm0,xmm0
 
    pxor      xmm3,xmm3    ; check if in sreeen area
    movd      xmm4,[xres_vard]
@@ -527,15 +513,15 @@ draw_long_pipe_derv_lines:
    and       eax,0x0000ffff
    cmp       eax,0x0000ffff
    jne       @f
-   pxor     xmm6,xmm6
-   movd     eax,xmm0
-   psrldq   xmm0,4
-   movd     ebx,xmm0
-   psrldq   xmm0,4
-   movd     ecx,xmm0
-   psrldq   xmm0,4
-   movd     edx,xmm0
-   movd     xmm7,[xres_vard]
+   pxor      xmm6,xmm6
+   movd      eax,xmm0
+   psrldq    xmm0,4
+   movd      ebx,xmm0
+   psrldq    xmm0,4
+   movd      ecx,xmm0
+   psrldq    xmm0,4
+   movd      edx,xmm0
+   movd      xmm7,[xres_vard]
    punpcklwd xmm7,xmm6
 
    pushad
@@ -544,8 +530,7 @@ draw_long_pipe_derv_lines:
   @@:
    pop      ecx
    add      esi,12
-   sub      ecx,1
-   jnz      .aagain
+   loop     .aagain
    popad
 ret
 
@@ -572,6 +557,7 @@ translate_spline_derv:
      add     edi,12
      sub     ecx,1
      jnz     @b
+
 ret
 end if
 
@@ -581,49 +567,29 @@ rotate_long_pipe_derv:
 
    push   ebp
    mov    ebp,esp
-   sub    esp,255
-
-   .sinx  equ dword[ebp-4]
-   .cosx  equ dword[ebp-8]
-   .siny  equ dword[ebp-12]
-   .cosy  equ dword[ebp-16]
-   .sinz  equ dword[ebp-20]
-   .cosz  equ dword[ebp-24]
-
-
-   fninit
-   fld   [one_deg]
-   fld   st
-   fimul dword[main_rotary+8]   ; z
-   fsincos
-   fstp  .sinx
-   fstp  .cosx
-   fld   st
-   fimul dword[main_rotary] ; x
-   fsincos
-   fstp  .siny
-   fstp  .cosy
-   fimul dword[main_rotary+4] ; y
-   fsincos
-   fstp  .sinz
-   fstp  .cosz
-
-   pushad
-   push   .sinx
-   push   .cosx
-   push   .siny
-   push   .cosy
-   push   .sinz
-   push   .cosz
-   lea    edi,[matrix_scaled]
-   call   make_rotation_matrix
-   ; edi -  desired matrix
-   popad
+   sub    esp,40
+;
+;   .sinx  equ dword[ebp-4]
+;   .cosx  equ dword[ebp-8]
+;   .siny  equ dword[ebp-12]
+ ;  .cosy  equ dword[ebp-16]
+ ;  .sinz  equ dword[ebp-20]
+ ;  .cosz  equ dword[ebp-24]
+   .mx  equ [ebp-40]
 
 
-   lea  esi,[matrix_scaled] ;esi - pointer to 3x3 matrix
-   mov  ebx,scale     ;ebx - ptr to scale
-   call add_scale_to_matrix
+
+   mov    eax,[main_rotary+8]
+   mov    ebx,[main_rotary]
+   mov    edx,[main_rotary+4]
+   lea    edi,.mx
+
+
+   call   make_matrixX
+
+   lea    esi,.mx  ;esi - pointer to 3x3 matrix
+   mov    ebx,scale     ;ebx - ptr to scale
+   call   add_scale_to_matrix
 
 
    mov    esi,long_pipe_derv ; bssurface_derives
@@ -631,15 +597,14 @@ rotate_long_pipe_derv:
    mov    edi,long_pipe_derv_rotated
    mov    ecx,[long_pipe_segs_c]
    lea    ecx,[ecx*3+1]
-   lea    ebx,[matrix_scaled]
+   lea    ebx,.mx
    call   rotary
 
 
     movdqu   xmm3,[xxadd]
     cvtdq2ps xmm3,xmm3
-    xor      ecx,ecx
-    mov      eax,[long_pipe_segs_c]
-    lea      eax,[eax*3+1]
+    mov      ecx,[long_pipe_segs_c]
+    lea      ecx,[ecx*3+1]
     mov      ebx,long_pipe_derv_rotated ;bssurface_derives_rotated
   @@:
     movups   xmm1,[ebx]
@@ -648,9 +613,7 @@ rotate_long_pipe_derv:
     movhlps  xmm1,xmm1
     movss    [ebx+8],xmm1
     add      ebx,12
-    add      ecx,1
-    cmp      ecx,eax
-    jnz      @b
+    loop     @b
 
     mov      esp,ebp
     pop      ebp
@@ -717,7 +680,7 @@ do_long_pipe:
   cvtsi2ss xmm1,.rot_steps_c
   divss    xmm0,xmm1
   movss    .one_deg,xmm0
-  fninit
+
 
 
   mov   .counter,0  ;-10
@@ -753,79 +716,16 @@ do_long_pipe:
   mulps  xmm1,.radius_vec
 
 
-;  mov    eax,0x7fffffff
-;  mov    ebx,0xffffffff
-;  movd   xmm2,eax
-;  movd    xmm3,ebx
-;  shufps  xmm2,xmm2,11001100b
-;  shufps  xmm3,xmm3,0
-;  movlhps xmm3,xmm2
-;  andps   xmm1,xmm3
 
 
   movaps    .point_to_rot,xmm1
-if 0
-  cmp       .prev_indic,1
-  jne       @f
-  movaps    xmm0,.radius_vec
-  mulps     xmm0,[z_axis]; .prev_norm
-  haddps    xmm0,xmm0
-  haddps    xmm0,xmm0  ; dot pr
-;  andps     xmm0,[abs_mask]
-;  movaps    xmm1,[the_one]
-;  subss     xmm1,xmm0
-
-  movss     .cosinus,xmm0
-  mulss     xmm0,xmm0
-  movss     xmm4,[the_one]
-  subss     xmm4,xmm0
-  sqrtss    xmm4,xmm4
-;  movaps    xmm5,xmm4  ; negate sinus sign
-;  andnps    xmm5,xmm5
-;  andps     xmm5,[sign_mask]
-;  andps     xmm4,[abs_mask]
-;  orps      xmm4,xmm5
 
 
-  movss     .sinus,xmm4
-
-  ; rotate .point_to_rot around .vert2, angle sinus
-  ; between flat surfaces indicates by normal vectors:
-  ;    -->  .prev_norm  and .radius_vec
-if 0
-  movaps    xmm0,[z_axis];  .prev_norm
-  movaps    xmm1,.radius_vec
-;  movaps    xmm0,[const1234]
-;  movaps    xmm1,[const5678]
-  call      calc_sinus
-  movaps    xmm5,xmm6  ; negate sinus sign
-  andnps    xmm5,xmm5
-  andps     xmm5,[sign_mask]
-  andps     xmm6,[abs_mask]
-  orps      xmm6,xmm5
-  movss     .sinus,xmm6
-  mulss     xmm6,xmm6
-  movss     xmm4,[the_one]
-  subss     xmm4,xmm6
-  sqrtss    xmm4,xmm4
-  movss     .cosinus,xmm4
-end if
-  lea   esi,.sinus
-  lea   edi,.mx
-  lea   ebx,.vert2
-  call  make_arbitrary_mx
-  lea   esi,.point_to_rot   ; esi - point to rotate
-  lea   edi,.point_to_rot
-  mov   ecx,1
-  lea   ebx,.mx
-  call  rotary  ;mul_matrix
-;  pop   edi
-;  pop   esi
-end if
  @@:
 
   mov    .counter_edi,0  ; rotary counter
  .loop1:
+  fninit
   fld    dword .one_deg
   fimul  .counter_edi
   fsincos
@@ -849,15 +749,15 @@ end if
   movlps [edi],xmm0
   movhlps xmm0,xmm0
   movss  [edi+8],xmm0
-  add   .vert_cnt,1
+  inc   .vert_cnt
   add   .xedi,12
-  add   .counter_edi,1
+  inc   .counter_edi
   mov   ecx,.counter_edi
   cmp   ecx,.rot_steps_c
   jnz   .loop1
   mov   .prev_indic,1  ; previous normal indicator
   add   .xesi,12
-  add   .counter,1
+  inc  .counter
   mov   ecx,.counter
   cmp   ecx,.curve_vert_c
   jnz   .loop2
@@ -875,41 +775,39 @@ end if
   push ecx
   mov  ecx,.rot_steps_c
   mov  .axx,eax  ; .axx - variable nedeed to last triangle
-  sub  ecx,1    ;  of turn
+  dec  ecx    ;  of turn
 
  @@:
   mov  dword[esi],eax
   mov  edx,eax
   add  edx,ebx
-  add  eax,1
+  inc  eax
   mov  dword[esi+4],eax
   mov  dword[esi+8],edx
   mov  dword[esi+16],edx
-  add  edx,1
+  inc  edx
   mov  dword[esi+12],edx
   mov  dword[esi+20],eax
   add  .counter,2
   add  esi,24
-  sub  ecx,1
-  jnz  @b
+  loop @b
 
   mov  dword[esi],eax
   mov  edx,eax
   add  edx,ebx
-  add  eax,1
+  inc  eax
   mov  dword[esi+4],eax
   mov  dword[esi+8],edx
   mov  ecx,.axx      ; last  triangle - special cause
   mov  [esi+12],ecx
   add  ecx,ebx
   mov  [esi+16],ecx
-  sub  ecx,1
+  dec  ecx
   mov  [esi+20],ecx
   add  .counter,2
   add  esi,24
   pop  ecx
-  sub  ecx,1
-  jnz  .oop
+  loop  .oop
 
   mov  ecx,.counter
   mov  ebx,.vert_cnt
@@ -923,9 +821,3 @@ end if
 ret
 
 
-; data segment
-;Bsplines_vertices  rd 12 * derives all segemnt count
-;                       * one segment steps count
-;Bspline_derives 4 * 12 * all segments count
-;Bspline_one_ss_count dw 10
-;Bspline_seg__count dw 12 ; all segments

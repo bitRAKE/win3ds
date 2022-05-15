@@ -138,10 +138,20 @@ NextMdraw_all:  ;   Next Mesh edit
      mov     cl,3
      mov     esi,0x00ffff00
      call    Bputpixel  ; write bar on Bbuffer area
-     mov     eax,[NextRotate]
-   ;  sub     eax,10 shl 16 + 10
+     mov     eax,[NextRotat]
+ ;    sub     eax,10 shl 16 + 10
      mov     cl,4
      mov     esi,0x00ff0f0f
+     call    Bputpixel  ; write bar on Bbuffer area
+     mov     eax,[NextScaleXY]
+   ;  sub     eax,10 shl 16 + 10
+     mov     cl,6
+     mov     esi,0x0000ff00
+     call    Bputpixel  ; write bar on Bbuffer area
+     mov     eax,[NextBend]
+   ;  sub     eax,10 shl 16 + 10
+     mov     cl,5
+     mov     esi,0x00ffffff
      call    Bputpixel  ; write bar on Bbuffer area
 
 ret
@@ -317,16 +327,17 @@ ret
 
 ;======================================================
 normalize_plane_equation:
- movups xmm0,[plane_equation]    ;normalize
- movaps xmm1,xmm0
-; andps  xmm0,[zero_hgst_dd]
- mulps  xmm0,xmm0
- haddps xmm0,xmm0
- haddps xmm0,xmm0
-; shufps xmm0,xmm0,00000000b
- rsqrtps xmm0,xmm0
- mulps  xmm1,xmm0     ; xmm1 - normalized plane equat.
- movups [plane_equation],xmm1
+
+  movups  xmm0,[plane_equation]    ;normalize
+  movaps  xmm1,xmm0
+; andps   xmm0,[zero_hgst_dd]
+  mulps   xmm0,xmm0
+  haddps  xmm0,xmm0
+  haddps  xmm0,xmm0
+; shufps  xmm0,xmm0,00000000b
+  rsqrtps xmm0,xmm0
+  mulps   xmm1,xmm0     ; xmm1 - normalized plane equat.
+  movups  [plane_equation],xmm1
 ret
 
 ;=========================================================

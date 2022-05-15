@@ -505,7 +505,7 @@ ray_shd_l:
         rsqrtps  xmm7,xmm7
         mulps    xmm7,.n1
         movaps   .cnv,xmm7
-        mov      ebx,point_light_coords
+        mov      ebx,ppoint_light_coords
         mov      edx,lights_aligned
         xor      eax,eax
   .nx_light:

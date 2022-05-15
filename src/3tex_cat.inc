@@ -17,17 +17,17 @@ tex_triangle_z:
 ;---------------edi - pointer to 32 bit screen buffer
 ;-------------stack - texture coordinates
 ;------------------ - z coordinates
-.tex_x1 equ  ebp+4
-.tex_y1 equ  ebp+6
-.tex_x2 equ  ebp+8
-.tex_y2 equ  ebp+10
-.tex_x3 equ  ebp+12
-.tex_y3 equ  ebp+14
-.z1     equ  word[ebp+16]
-.z2     equ  word[ebp+18]
-.z3     equ  word[ebp+20]
-.y_min  equ  [ebp+22]
-.y_max  equ  [ebp+24]
+.tex_x1 equ  ebp+4+4
+.tex_y1 equ  ebp+6+4
+.tex_x2 equ  ebp+8+4
+.tex_y2 equ  ebp+10+4
+.tex_x3 equ  ebp+12+4
+.tex_y3 equ  ebp+14+4
+.z1     equ  [ebp+16+4]
+.z2     equ  [ebp+18+4]
+.z3     equ  word[ebp+20+4]
+.y_min  equ  [ebp+22+4]
+.y_max  equ  [ebp+24+4]
 
 .tex_ptr equ dword[ebp-4]        ; pointer to texture
 .z_ptr   equ dword[ebp-8]        ; pointer to z-buffer
@@ -60,6 +60,8 @@ tex_triangle_z:
 .cz1      equ dword[ebp-88]
 .cz2      equ dword[ebp-92]
 
+
+        push    ebp
         mov     ebp,esp
 
         push    esi               ; store memory pointers
@@ -68,30 +70,31 @@ tex_triangle_z:
         cmp     ax,bx                     ;sort all parameters
         jle     .tt_sort1
         xchg    eax,ebx
-        mov     edx,dword [.tex_x1]
-        xchg    edx,dword [.tex_x2]
-        mov     dword[.tex_x1],edx
-        mov     dx,.z1
-        xchg    dx,.z2
-        mov     .z1,dx
+        movq    xmm0,[.tex_x1]
+        pshufd  xmm0,xmm0,11100001b
+        mov     edx,.z1
+        movq    [.tex_x1],xmm0
+        ror     edx,16
+        mov     .z1,edx
 .tt_sort1:
         cmp     bx,cx
         jle     .tt_sort2
         xchg    ebx,ecx
-        mov     edx,dword [.tex_x2]
-        xchg    edx,dword [.tex_x3]
-        mov     dword [.tex_x2],edx
-        mov     dx,.z2
-        xchg    dx,.z3
-        mov     .z2,dx
+        movq    xmm0,[.tex_x2]
+        pshufd  xmm0,xmm0,11100001b
+        mov     edx,.z2
+        movq    [.tex_x2],xmm0
+        ror     edx,16
+        mov     .z2,edx
         jmp     .tt_sort3
+
 .tt_sort2:
 
         push    eax     ; and store to user friendly variables
         push    ebx
         push    ecx
 
- if 1
+ if 0
         movups  xmm0,.y3                ; check if at last only fragment
         pand    xmm0,[draw_thread_mask] ; of triangle is in visable area
         movd    xmm1,.y_min
@@ -290,7 +293,7 @@ tex_triangle_z:
        ; mov [.scan_y2],edx
         push     edx
         push     edx
-        movsx    edx,.z1
+        movsx    edx,word .z1
         shl      edx,CATMULL_SHIFT
         push     edx
         push     edx
@@ -348,7 +351,7 @@ tex_triangle_z:
 
         movsx   ebx,.x2
         shl     ebx,ROUND
-        movsx   edx,.z2
+        movsx   edx,word .z2
         shl     edx,CATMULL_SHIFT
         mov     .cz2,edx
         movzx   edx, word [.tex_x2]
@@ -406,56 +409,39 @@ tex_triangle_z:
 .tt_loop2_end:
 
 .tt_end:
-        mov esp,ebp
-
+        mov     esp,ebp
+        pop     ebp
 ret 22
 
 textured_line_z:
 ;-----in -edi screen buffer pointer
 ;------------ stack:
-  .x1 equ word [ebp+4]
-  .x2 equ word [ebp+6]
-  .y  equ word [ebp+8]
+  .x1 equ      [ebp+4+4]
+  .x2 equ word [ebp+6+4]
+  .y  equ word [ebp+8+4]
 
-  .tex_ptr equ dword [ebp+10]
-  .tex_x1  equ ebp+14
-  .tex_y1  equ ebp+18
-  .tex_x2  equ ebp+22
-  .tex_y2  equ ebp+26
-  .z2      equ dword [ebp+30]     ;z1, z2  coords shifted shl CATMULL_SHIFT
-  .z1      equ dword [ebp+34]
-  .z_ptr   equ dword [ebp+38]
-  .y_min  equ  [ebp+42]
-  .y_max  equ  [ebp+44]
+  .tex_ptr equ dword [ebp+10+4]
+  .tex_x1  equ ebp+14+4
+  .tex_y1  equ ebp+18+4
+  .tex_x2  equ ebp+22+4
+  .tex_y2  equ ebp+26+4
+  .z2      equ  [ebp+30+4]     ;z1, z2  coords shifted shl CATMULL_SHIFT
+  .z1      equ  [ebp+34+4]
+  .z_ptr   equ  dword [ebp+38+4]
+  .y_min  equ   [ebp+42+4]
+  .y_max  equ   [ebp+44+4]
 
   .tex_dy  equ dword [ebp-4]
   .tex_dx  equ dword [ebp-8]
   .dz      equ dword [ebp-12]
   .cz      equ dword [ebp-16]
   .c_tex_x equ dword [ebp-20]  ; current tex x
-;  .tex_dyIV  equ dword [ebp-24]
-;  .tex_dyIII equ dword [ebp-28]
-;  .tex_dyII  equ dword [ebp-32]
-;  .tex_dyI   equ dword [ebp-36]
-;  .tex_dxIV  equ dword [ebp-40]
-;  .tex_dxIII equ dword [ebp-44]
-;  .tex_dxII  equ dword [ebp-48]
-;  .tex_dxI   equ dword [ebp-52]
-;  .dzIV      equ dword [ebp-56]
-;  .dzIII     equ dword [ebp-60]
-;  .dzII      equ dword [ebp-64]
-;  .dzI       equ dword [ebp-68]
-  .m_sft1 equ ebp-24
-  .m_sft2 equ ebp-28
-;  .c_tex_xM equ ebp+14
-  .tex_dxM  equ ebp-8
 
+
+
+
+        push    ebp
         mov     ebp,esp
-
-
-
-
-
         mov     ax,.y
         cmp     ax,.y_min  ;ax
         jl      .ttl_quit
@@ -467,22 +453,21 @@ textured_line_z:
         je      .ttl_quit
         jl      .ttl_ok
 
-        xchg    ax,.x2    ; sort params
-        mov     .x1,ax
+        mov     eax,.x1
+        ror     eax,16
+        mov     .x1,eax
 
-        movq    mm0,[.tex_x1]
-        movq    mm1,[.tex_x2]
-        movq    [.tex_x2],mm0
-        movq    [.tex_x1],mm1
+        movlps  xmm3,.z2
+        movups  xmm0,[.tex_x1]
+        shufps  xmm3,xmm3,11100001b
+        movhps  [.tex_x1],xmm0
+        movlps  [.tex_x2],xmm0
+        movlps  .z2,xmm3
 
-
-        mov     eax,.z1
-        xchg    eax,.z2
-        mov     .z1,eax
 
      .ttl_ok:
         mov     ax,[xres_var]
-        cmp     .x1,ax   ;SIZE_X
+        cmp     .x1,ax
         jge     .ttl_quit
         cmp     .x2,0
         jle     .ttl_quit
@@ -509,14 +494,14 @@ textured_line_z:
         idiv    ebx
         push    eax
 
-        cmp    .x1,0          ; clipping
+        cmp    .x1,word 0          ; clipping
         jg     @f
 
-        movsx   ebx,.x1
+        movsx   ebx,word .x1
         neg     ebx
         imul    ebx           ; eax = .dz * abs(.x1)
         add     .z1,eax
-        mov     .x1,0
+        mov     .x1,word 0
 
         mov     eax,.tex_dy
         imul    ebx
@@ -536,7 +521,7 @@ textured_line_z:
         movsx   ebx,.y        ; calc mem begin in buffers
         movsx   eax,[xres_var] ;SIZE_X
         mul     ebx
-        movsx   ebx,.x1
+        movsx   ebx,word .x1
         add     eax,ebx
 
         shl     eax,2
@@ -549,33 +534,18 @@ textured_line_z:
 
         mov     eax,dword[.tex_x1]
         mov     ebx,dword[.tex_y1]
-        push    .z1           ; .cz
-        push    eax           ;.c_tex_x
- ;       sub     esp,100
-
- ;       movd    xmm0,.dz
- ;       shufps  xmm0,xmm0
+        push    dword .z1           ; .cz
+        push    eax                 ;.c_tex_x
 
 
         mov     edx,.z_ptr
+        cld
 
      .ttl_loop:
-
-;if Ext >= MMX
-;        cmp     ebx,[edx]                       ;  ebx - current z
-;        jge     @f
-;        movq    mm2,mm0
-;        psrad   mm2,ROUND
-;        movq    mm3,mm2
-;        psrlq   mm2,32-TEX_SHIFT
-;        paddd   mm3,mm2
-;        movd    esi,mm3
-;        mov     dword[edx],ebx    ; renew z buffer
-;else
-                                                        ;  eax - temp
+                                                ;  eax - temp
         mov     eax,.cz                         ;  ebx - cur tex y shl ROUND
         cmp     eax,[edx]                       ;  ecx - l.lenght
-        jge     @f         ; ebx - cur tex_y ;  edx - temp
+        jge     @f                      ; ebx - cur tex_y ;  edx - temp
         mov     esi,ebx                 ;  edi - scr buff
         sar     esi,ROUND               ;  esi - tex_ptr temp
         shl     esi,TEX_SHIFT           ;  .z_ptr - cur pointer to z buff
@@ -584,32 +554,29 @@ textured_line_z:
         add     esi,eax
         mov     eax,.cz
         mov     dword[edx],eax    ; renew z buffer
-;end if
+
         and     esi,TEXTURE_SIZE
-      ;  lea     esi,[esi*3]
         shl     esi,2
         add     esi,.tex_ptr
-        push    dword[esi]
-        pop     dword[edi]
-  ;      movsd
-       ; jmp     .tno_skip
+
+
+        lodsd
+        mov     [edi],eax
+
       @@:
         add     edi,4
-    ; .tno_skip:
         add     edx,4
-;if Ext >= MMX
-;        add     ebx,eax
-;        paddd   mm0,mm1
-;else
+
         mov     eax,.dz
         add     .cz,eax
         mov     eax,.tex_dx
         add     .c_tex_x,eax
         add     ebx,.tex_dy
-;end if
         loop    .ttl_loop
+
  .ttl_quit:
 
         mov     esp,ebp
+        pop     ebp
 
 ret 30+8+4

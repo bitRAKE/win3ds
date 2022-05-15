@@ -324,9 +324,9 @@ calc_bezier_surface:
    addss    xmm0,.ds
    movss    .s,xmm0
    add      edi,12
-   add      .vert_count,1
+   inc      .vert_count
    pop      ecx
-   add      ecx,1
+   inc      ecx
    cmp      ecx,.cs
    jna      .loopss
 
@@ -334,7 +334,8 @@ calc_bezier_surface:
    addss    xmm1,.dt
    movss    .t,xmm1
    pop      ecx
-   add      ecx,1
+   inc      ecx
+;   add      ecx,1
    cmp      ecx,.ct
    jna      .looptt
 
@@ -342,7 +343,7 @@ calc_bezier_surface:
 
 
   ; calc triangles list
-
+   cld
    mov    edx,.ct
    mov    esi,ebx
    xor    ebx,ebx
@@ -350,23 +351,22 @@ calc_bezier_surface:
    mov    ecx,.cs
   @@:
    mov    eax,ebx
+
    mov    [esi],eax
-   add    eax,1
+   inc    eax
    mov    [esi+20],eax
    mov    [esi+8],eax
    add    eax,.cs
    mov    [esi+4],eax
    mov    [esi+12],eax
-   add    eax,1
+   inc    eax
    mov    [esi+16],eax
    add    esi,24
-   add    ebx,1
+   inc    ebx
    add    .tri_count,2
-   sub    ecx,1
-   jnz    @b
-   add    ebx,1
-
-   sub    edx,1
+   loop   @b
+   inc    ebx
+   dec    edx
    jnz    .oop1
 
 
@@ -512,23 +512,23 @@ draw_bezier_derives1:      ; bezier surface
   ; esi - source  derives nodes
   ; ebx - souurce derv indexes (rectangles)
   ; edi - screen buffer
-  .screen equ [ebp-4]
+;  .screen equ [ebp-4]
   ; uses some globals
      push     ebp
      mov      ebp,esp
-     sub      esp,16
-     .counter equ dword[ebp-4]
+  ;   sub      esp,16
+  ;   .counter equ dword[ebp-4]
      emms
-     mov      .screen,edi
+;     mov      .screen,edi
      movzx    eax,[xres_var]
      movd     mm2,eax
    ;  mov      [screen_width_var],eax
    ;  mov      dword[lbuffer_ptr],edi
-     movd     mm1,.screen
+     movd     mm1,edi  ;.screen
      mov      eax,0x0000ff00
      movd     mm3,eax
 
-     mov      .counter,0
+  ;   mov      .counter,0
      movd     xmm7,dword[xres_var]
      mov      eax,1
      movd     xmm5,eax
@@ -602,12 +602,15 @@ draw_bezier_derives1:      ; bezier surface
      pop     ebx
      add     ebx,2
      pop     ecx
-     sub     ecx,1
+  ;   sub     ecx,1
+     dec      ecx
      jnz     .again
+;     loop    .again
 
      pop     ecx
      pop     ebx
      add     ebx,8
+ ;    loop    .again1
      sub     ecx,1
      jnz     .again1
 
@@ -658,10 +661,10 @@ draw_bezier_derives1:      ; bezier surface
      pop     ebx
      add     ebx,2
      pop     ecx
-     sub     ecx,1
+     dec     ecx
      jnz     .again3
      pop     ecx
-     sub     ecx,1
+     dec     ecx
      jnz     .again2
 
      mov   esp,ebp
@@ -676,18 +679,16 @@ draw_bezier_bars:
 ;  ecx - number of surfaces
 ;  globals - screen_ptr, i12, ..
    push   ebp
-   mov    ebp, esp
+   mov    ebp,esp
    .ym4   equ dword[ebp-4]
-;   .index equ dword[ebp-8]
 
-   sub      esp,16
-;   mov      .index,ecx
    shl      ecx,4
    movzx    edx,[xres_var]
    movzx    edi,[yres_var]
    sub      edx,4
    sub      edi,4
-   mov      .ym4,edi
+   push     edi
+
    pxor     xmm0,xmm0
  .oop:
    push  ecx
@@ -695,13 +696,10 @@ draw_bezier_bars:
    movzx ecx,word[ebx]
    imul  eax,[i12]
    add   eax,esi
-;   movss xmm0,[eax+8]
-;   movlhps xmm0,xmm0
    movlps xmm0,[eax]
    push   ebx
    push   edx
    push   esi
- ;  mov    ecx,.index
    mov    esi,.ym4
    mov    eax,0x00ffff00
    call   bar_edge1 ; edit.inc
@@ -710,48 +708,8 @@ draw_bezier_bars:
    pop    ebx
    add    ebx,2
    pop    ecx
-;   mov    edx,ecx
-;   and    edx,11b
-;   or     edx,edx
-;   jnz    @f
-;   dec    dword .index
-;  @@:
    loop   .oop
 
    mov    esp,ebp
    pop    ebp
 ret
-if 0
-do_derives_lists:
-;  in: esi - ptr to derives
-;      edi - derive vertices list
-;      ebx - derive indexes list
-;      ecx - number of surfaces
-;out:  files structs in edi, ebx
-   pushad
-   push   ecx
-   shl    ecx,2
-@@:
-   movups xmm0,[esi]
-   movups xmm1,[esi+16]
-   movups xmm2,[esi+32]
-   movups [edi],xmm0
-   movups [edi+16],xmm1
-   movups [edi+32],xmm2
-   add    esi,48
-   add    edi,48
-   sub    ecx,1
-   jnz    @b
-   pop    ecx
-   shl    ecx,4
-   xor    eax,eax
- @@:
-   mov    [ebx],ax
-   add    eax,1
-   add    ebx,2
-   sub    ecx,1
-   jnz    @b
-   popad
-ret
-end if
-

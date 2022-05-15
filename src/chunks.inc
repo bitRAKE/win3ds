@@ -6,13 +6,15 @@ delete_chunk:
   mov    ecx,[triangles_count_var]
   mov    edi,[triangles_ptr]
   pxor   xmm0,xmm0
+  mov    bx,ax
+  cld
  .nxx:
-  cmp    [esi],ax
+  lodsw
+  cmp    bx,ax
   jne    @f
   movq   [edi],xmm0
   movd   [edi+8],xmm0
  @@:
-  add    esi,2
   add    edi,12
   loop   .nxx
 ret
@@ -26,14 +28,16 @@ invert_normals_ch:
   mov    esi,[chunks_ptr]
   mov    ecx,[triangles_count_var]
   mov    edi,[triangles_ptr]
+  mov    bx,ax
+  cld
  .nxx:
-  cmp    [esi],ax
+  lodsw
+  cmp    bx,ax
   jne    @f
   movq   xmm0,[edi]
   pshufd xmm0,xmm0,11100001b
   movq   [edi],xmm0
  @@:
-  add    esi,2
   add    edi,12
   loop   .nxx
 ret
@@ -90,7 +94,19 @@ detect_chunks:
 ;   je      @f
 ;   mov     .fix_mark,1 ; do rm unused vert perhaps do it always
 ; @@:
+if 0
 
+     push    [points_count_var]
+     mov     eax,[triangles_ptr]
+     mov     ebx,[points_r_ptr]
+     mov     ecx,[triangles_count_var]
+     mov     edx,[points_count_var]
+     call    remove_unused_vertices
+     mov     [points_count_var],ecx
+     pop     ebx
+   ;  cmp     ebx,ecx
+   ;  jne     .ag
+end if
 
    mov     ebx,[triangles_count_var]
    shl     ebx,3
@@ -128,9 +144,9 @@ detect_chunks:
 
 
 
-   mov     ebx,[points_count_var]
+   mov     ebx,[triangles_count_var]
    shl     ebx,2
-   add     ebx,1120
+   add     ebx,2120
    invoke  VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or      eax,eax
    jnz     @f
@@ -219,7 +235,20 @@ detect_chunks:
    call     sort_hybrid1
 ;   call     mix_tab
 
+if 0
 
+     push    [points_count_var]
+     mov     eax,[triangles_ptr]
+     mov     ebx,[points_r_ptr]
+     mov     ecx,[triangles_count_var]
+     mov     edx,[points_count_var]
+     call    remove_unused_vertices
+     mov     [points_count_var],ecx
+     pop     ebx
+   ;  cmp     ebx,ecx
+   ;  jne     .ag
+end if
+if 1
 
    mov    ecx,[triangles_count_var]
    lea    ecx,[ecx*3]
@@ -325,8 +354,8 @@ detect_chunks:
 
 
  .dnC:      ; check done
-
-
+end if
+   prompt  prompt_det_chunks ; macro
 ;  cmp   .fix_mark,0
 ;  je    @f
 ;  int3

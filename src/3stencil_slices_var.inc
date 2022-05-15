@@ -18,13 +18,14 @@ slices_tri_var:
 .stvy2     equ [ebp-8]
 .stvx3     equ [ebp-10]
 .stvy3     equ [ebp-12]
+.hlp2      equ [ebp-14]
 
 .stvdx12   equ dword[ebp-20]
 .stvdx13   equ dword[ebp-24]
-.stvdx23   equ dword[ebp-28]
+.stvdx23   equ [ebp-28]
 .stvdz12   equ dword[ebp-32]
-.stvdz13   equ dword[ebp-36]
-.stvdz23   equ dword[ebp-40]
+.stvdz13   equ [ebp-36]
+.stvdz23   equ [ebp-40]
 .stvzz2    equ [ebp-44]
 .stvzz1    equ [ebp-48]
 .stvz3     equ [ebp-56]
@@ -40,8 +41,7 @@ slices_tri_var:
 
        push    ebp
        mov     ebp,esp
-       sub     esp,128
-       and     ebp,0xfffffff0
+
       .stvsort2:
         cmp     ax,bx
         jle     .stvsort1
@@ -54,112 +54,73 @@ slices_tri_var:
         shufps  xmm0,xmm0,11011000b
         jmp     .stvsort2
       .stvsort3:
-        mov     .stvy1,eax            ; store triangle coordinates in user friendly variables
-        mov     .stvy2,ebx
-        mov     .stvy3,ecx
+
+           ; store triangle coordinates in user friendly variables
+        push    eax ebx ecx
+
+        sub     esp,100
+        movups  .stvz1,xmm0
+        movaps  xmm1,xmm0
 
 
-        movaps  .stvz1,xmm0
-        mov     .stvcnt_buff,esi
         mov     .stvptr_buff,edi
+        movdqu   .y_min,xmm5
 
-    movdqa   .y_min,xmm5
-if 1                            ; check if at last only fragment
-   packssdw xmm5,xmm5       ; of triangle is in visable area
-   pshuflw  xmm5,xmm5,11011000b
-   movdqu   xmm7,.stvy3
-   movdqa   xmm6,xmm5
-   pshufd   xmm5,xmm5,0  ; xmm5 lo-hi -> broadcasted y_min, x_min
-   pshufd   xmm6,xmm6,01010101b ;xmm6 -> brd y_max x_max
-   movdqa   xmm4,xmm7
-   pcmpgtw  xmm7,xmm5
-   pcmpgtw  xmm4,xmm6
-   pxor     xmm7,xmm4
-   pmovmskb eax,xmm7
-   and      eax,0x00aaaaaa
-   or       eax,eax
-   jz       .stvloop2_end
-end if
-         mov      edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
-         and      edx,ebx        ; if *all* of them are negative a sign flag is raised
-         and      edx,ecx
-         and      edx,eax
-         test     edx,80008000h  ; Check both X&Y at once
-         jne      .stvloop2_end
+        xorps     xmm2,xmm2
+        xorps     xmm4,xmm4
+        movups    xmm0,.stvy3
+        movups    xmm3,.hlp2
+        psrld     xmm0,16     ; cut
+        psrld     xmm3,16
+        pcmpgtw   xmm4,xmm0
+        pcmpgtw   xmm2,xmm3
 
-        mov     bx,.stvy2       ; calc delta 12
-        sub     bx,.stvy1
-        jnz     .stvdx12_make
-        mov     .stvdx12,0
-        mov     .stvdz12,0
-        jmp     .stvdx12_done
-   .stvdx12_make:
-        mov     ax,.stvx2
-        sub     ax,.stvx1
-        cwde
-        movsx   ebx,bx
-        shl     eax,ROUND2
-        cdq
-        idiv    ebx
-        mov     .stvdx12,eax
+        pslldq    xmm4,2
+        pslldq    xmm2,2
 
-        movss    xmm1,.stvz2
-        cvtsi2ss xmm2,ebx
-        subss    xmm1,.stvz1
-        divss    xmm1,xmm2
-        movss    .stvdz12,xmm1
+        por       xmm0,xmm4
+        por       xmm3,xmm3
 
-  .stvdx12_done:
-        mov     bx,.stvy3       ; calc delta 13
-        sub     bx,.stvy1
-        jnz     .stvdx13_make
-        mov     .stvdx13,0
-        mov     .stvdz13,0
-        jmp     .stvdx13_done
-   .stvdx13_make:
-        mov     ax,.stvx3
-        sub     ax,.stvx1
-        cwde
-        movsx   ebx,bx
-        shl     eax,ROUND2
-        cdq
-        idiv    ebx
-        mov     .stvdx13,eax
+        movaps    xmm2,xmm0
+        movaps    xmm4,xmm3
 
-        movss    xmm1,.stvz3
-        cvtsi2ss xmm2,ebx
-        subss    xmm1,.stvz1
-        divss    xmm1,xmm2
-        movss    .stvdz13,xmm1
+        shufps    xmm0,xmm0,11101001b
+        shufps    xmm2,xmm2,11010000b
+        psubd     xmm2,xmm0
+        cvtdq2ps  xmm2,xmm2
 
-    .stvdx13_done:
-        mov     bx,.stvy3       ; calc delta 23
-        sub     bx,.stvy2
-        jnz     .stvdx23_make
-        mov     .stvdx23,0
-        mov     .stvdz23,0
-        jmp     .stvdx23_done
-   .stvdx23_make:
-        mov     ax,.stvx3
-        sub     ax,.stvx2
-        cwde
-        movsx   ebx,bx
-        shl     eax,ROUND2
-        cdq
-        idiv    ebx
-        mov     .stvdx23,eax
 
-        movss    xmm1,.stvz3
-        cvtsi2ss xmm2,ebx
-        subss    xmm1,.stvz2
-        divss    xmm1,xmm2
-        movss    .stvdz23,xmm1
+        shufps    xmm3,xmm3,11101001b
+        shufps    xmm4,xmm4,11010000b
+        psubd     xmm4,xmm3
+        cvtdq2ps  xmm4,xmm4
 
-    .stvdx23_done:
-        mov     edx,.stvz1
+        mov       eax,1 shl ROUND2
+        cvtsi2ss  xmm5,eax
+        shufps    xmm5,xmm5,0
+        mulps     xmm2,xmm5
+
+        rcpps     xmm4,xmm4
+        mulps     xmm2,xmm4
+
+
+        cvtps2dq  xmm2,xmm2
+
+        movaps    xmm0,xmm1
+        shufps    xmm0,xmm0,11011010b
+        shufps    xmm1,xmm1,11000001b
+        subps     xmm0,xmm1
+        mulps     xmm0,xmm4
+        movups    .stvdz23,xmm0
+
+        movups    .stvdx23,xmm2
+
+
+        mov      edx,.stvz1
 
         mov     .stvzz1,edx
         mov     .stvzz2,edx
+        movlps  xmm0,.stvzz1
         movsx   eax,word .stvx1
         shl     eax,ROUND2    ; eax - cur x1
         mov     ebx,eax       ; ebx - cur x2
@@ -172,9 +133,7 @@ end if
         pushad
         sar     ebx,ROUND2
         sar     eax,ROUND2
-        movlps  xmm0,.stvzz1
-        movaps   xmm2,.y_min
-        mov     esi,.stvcnt_buff
+        movups  xmm2,.y_min
         mov     edx,.stvptr_buff
         call    st_sl_var_line
 
@@ -182,14 +141,13 @@ end if
         add     eax,.stvdx13
         add     ebx,.stvdx12
 
-        movss   xmm1,.stvzz1
-        movss   xmm2,.stvzz2
-        addss   xmm1,.stvdz13
-        addss   xmm2,.stvdz12
-        movss   .stvzz1,xmm1
-        movss   .stvzz2,xmm2
 
-        add     cx,1
+        movlps  xmm0,.stvzz1
+        movlps  xmm2,.stvdz13
+        addps   xmm0,xmm2
+        movlps  .stvzz1,xmm0
+
+        inc     ecx
         cmp     cx,.stvy2
         jl      .stvloop1
 
@@ -209,8 +167,7 @@ end if
         sar     ebx,ROUND2
         sar     eax,ROUND2
         movlps  xmm0,.stvzz1
-        movaps  xmm2,.y_min
-        mov     esi,.stvcnt_buff
+        movups  xmm2,.y_min
         mov     edx,.stvptr_buff
 
         call    st_sl_var_line
@@ -228,12 +185,12 @@ end if
         movss   .stvzz2,xmm2
 
 
-        add     cx,1
+        inc     ecx
         cmp     cx,.stvy3
         jl      .stvloop2
      .stvloop2_end:
 
-        add  esp,128
+        mov  esp,ebp
         pop  ebp
 
 ret
@@ -302,8 +259,9 @@ st_sl_var_line:
      sub        ebx,eax
      movss      xmm0,.slvz2
      cvtsi2ss   xmm1,ebx
+     rcpss      xmm1,xmm1
      subss      xmm0,.slvz1
-     divss      xmm0,xmm1
+     mulss      xmm0,xmm1
      movss      .slvdz,xmm0
 
      movzx      edx,word .x_max
@@ -312,9 +270,6 @@ st_sl_var_line:
      jge        @f              ; clipping
      movzx      eax,word .x_min
      sub        eax,ebx
-;     mov        eax,.slvx1
-;     neg        eax
-
      cvtsi2ss   xmm2,eax
      mulss      xmm2,.slvdz
      addss      xmm2,.slvz1
@@ -359,8 +314,7 @@ st_sl_var_line:
      jne       .update_sli
      mov       eax,edx    ; eax - top
     ; now shift dword variable in [edx]  ebx-1   times
-
-     sub       ebx,1
+     dec       ebx
      jz        .ins_new
      shl       ebx,2
      add       edx,ebx
@@ -375,15 +329,14 @@ st_sl_var_line:
      jmp       .update_counters
    .update_sli:
      add       edx,4
-     sub       ebx,1
+     dec       ebx
      jnz       .next_sli
 
  .update_counters:
      add       edi,4
-     add       esi,1
+     inc       esi
      addss     xmm2,.slvdz
-     sub       ecx,1
-     jnz       .ccalc
+     loop       .ccalc
 
   .l_quit:
      mov       esp,ebp

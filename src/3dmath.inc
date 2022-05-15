@@ -13,27 +13,12 @@ vec_z equ 8
 ;---------------------- out : none ------------------------
 
 make_vector_r:
-    if Ext >= SSE
         movups xmm0,[edi]
         movups xmm1,[esi]
         subps  xmm0,xmm1
         movhlps xmm1,xmm0
         movlps [ebx],xmm0
         movss  [ebx+8],xmm1
-    else
-        fninit
-        fld     dword[edi]                ;edi+x3d
-        fsub    dword[esi]                ;esi+x3d
-        fstp    dword[ebx+vec_x]
-
-        fld     dword[edi+4]
-        fsub    dword[esi+4]
-        fstp    dword[ebx+vec_y]
-
-        fld     dword[edi+8]
-        fsub    dword[esi+8]
-        fstp    dword[ebx+vec_z]
-    end if
 
 ret
 
@@ -178,7 +163,6 @@ ret
 ;--------------------------- ebx - pointer to result vector
 ;---------------------- out : none
 cross_product:
-    if Ext >= SSE
       movups  xmm0,[esi]
       movups  xmm1,[esi]
       movups  xmm2,[edi]
@@ -193,31 +177,8 @@ cross_product:
       movhlps xmm1,xmm0
       movlps  [ebx],xmm0
       movss   [ebx+8],xmm1
-    else
 
 
-        fninit
-        fld     dword [esi+vec_y]
-        fmul    dword [edi+vec_z]
-        fld     dword [esi+vec_z]
-        fmul    dword [edi+vec_y]
-        fsubp   ;st1 ,st
-        fstp    dword [ebx+vec_x]
-
-        fld     dword [esi+vec_z]
-        fmul    dword [edi+vec_x]
-        fld     dword [esi+vec_x]
-        fmul    dword [edi+vec_z]
-        fsubp   ;st1 ,st
-        fstp    dword [ebx+vec_y]
-
-        fld     dword [esi+vec_x]
-        fmul    dword [edi+vec_y]
-        fld     dword [esi+vec_y]
-        fmul    dword [edi+vec_x]
-        fsubp   ;st1 ,st
-        fstp    dword [ebx+vec_z]
-    end if
 ret
 cross_aligned:
       movaps  xmm0,[esi]
@@ -237,37 +198,6 @@ ret
 ;---------------------------- edi - pointer to vector -----
 ;----------------------- out : none
 normalize_vector:
-if Ext < SSE3
-        fninit
-        fld     dword [edi+vec_x]
-        fmul    st, st
-        fld     dword [edi+vec_y]
-        fmul    st, st
-        fld     dword [edi+vec_z]
-        fmul    st, st
-        faddp   st1, st
-        faddp   st1, st
-        fsqrt
-
-        ftst
-        fstsw ax
-        sahf
-        jnz     @f
-
-        fst     dword [edi+vec_x]
-        fst     dword [edi+vec_y]
-        fstp    dword [edi+vec_z]
-        ret
-      @@:
-        fld st
-        fld st
-        fdivr dword [edi+vec_x]
-        fstp  dword [edi+vec_x]
-        fdivr dword [edi+vec_y]
-        fstp  dword [edi+vec_y]
-        fdivr dword [edi+vec_z]
-        fstp  dword [edi+vec_z]
-else
   movups  xmm0,[edi]
   andps   xmm0,[zero_hgst]
   movaps  xmm1,xmm0
@@ -280,45 +210,30 @@ else
   movhlps xmm1,xmm1
   movss   [edi+8],xmm1
 
-end if
-
 ret
 ;------------------in: -------------------------
 ;------------------ esi - pointer to 1st vector
 ;------------------ edi - pointer to 2nd vector
-;------------------out: ------------------------
-;------------------ st0 - dot-product
-dot_product:
-   if   Ext < SSE3
-        fninit
-        fld     dword [esi+vec_x]
-        fmul    dword [edi+vec_x]
-        fld     dword [esi+vec_y]
-        fmul    dword [edi+vec_y]
-        fld     dword [esi+vec_z]
-        fmul    dword [edi+vec_z]
-        faddp
-        faddp
-   else
-        fninit
+;------------------out:
+;------------------ xmm0 - broadcasted dot-product
+dot_product1:
+
         movups  xmm0,[esi]
         movups  xmm1,[edi]
         andps   xmm0,[zero_hgst]
         mulps   xmm0,xmm1
         haddps  xmm0,xmm0
         haddps  xmm0,xmm0
-        movss   [esp-4],xmm0
-        fld     dword[esp-4]
-   end if
+
 ret
 
 
 ;------
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
-   .sinx   equ dword[ebp+4]
+   .sinx   equ [ebp+4]
    .cosx   equ dword[ebp+8]
-   .siny   equ dword[ebp+12]
+   .siny   equ [ebp+12]
    .cosy   equ dword[ebp+16]
    .sinz   equ dword[ebp+20]
    .cosz   equ dword[ebp+24]
@@ -326,45 +241,47 @@ make_rotation_matrix:
      mov       ebp,esp
 ;     sub       esp,24
 
-;     movzx     ebx,word[esi]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .sinx,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosx,edx
+if 0
+     movups    xmm0,.siny
+     movaps    xmm1,xmm0
+     movhlps   xmm2,xmm0
+     movhps    xmm0,.sinx
+     shufps    xmm0,xmm0,10100101b
+     movaps    xmm3,xmm0
+     shufps    xmm1,xmm1,11111011b  ; +0    +4   +12   +16
+                 ;        xmm0 ->   ; cosy, cosy, sinx, sinx
+                 ;        xmm1      ; cosz, sinz, cosz, sinz
 
-;     movzx     ebx,word[esi+2]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .siny,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosy,edx
 
-;     movzx     ebx,word[esi+4]
-;     shl       ebx,2
-;     mov       eax,dword[sin_tab+ebx]
-;     mov       .sinz,eax
-;     mov       edx,dword[cos_tab+ebx]
-;     mov       .cosz,edx
+     shufps    xmm2,xmm2,10100100b
+                ;         xmm2  ->  ;             ,siny, siny
+;     muaps     xmm1,xmm0
+     movlps    [edi],xmm1
+     mulps     xmm1,xmm2
+     movhps    [edi+12],xmm1
+     int3
+end if
 
      fninit
+
      fld       .cosy
      fmul      .cosz
      fstp      dword[edi]
 
-     fld       .sinx
-     fmul      .siny
+     fld       dword .sinx
      fmul      .cosz
+     fmul      dword .siny
      fld       .cosx
      fmul      .sinz
      fchs
      faddp
+ ;    fadd      dword[edi+12]
      fstp      dword[edi+12]
 
      fld       .cosx
-     fmul      .siny
      fmul      .cosz
-     fld       .sinx
+     fmul      dword .siny
+     fld       dword .sinx
      fmul      .sinz
      faddp
      fstp      dword[edi+24]
@@ -373,29 +290,30 @@ make_rotation_matrix:
      fmul      .sinz
      fstp      dword[edi+4]
 
-     fld       .sinx
-     fmul      .siny
+     fld       dword .sinx
      fmul      .sinz
+     fmul      dword .siny
      fld       .cosx
      fmul      .cosz
      faddp
+;     fadd      dword[edi+16]
      fstp      dword[edi+16]
 
      fld       .cosx
-     fmul      .siny
+     fmul      dword .siny
      fmul      .sinz
-     fld       .sinx
+     fld       dword .sinx
      fchs
      fmul      .cosz
      faddp
      fstp      dword[edi+28]
 
-     fld       .siny
+     fld       dword .siny
      fchs
      fstp      dword[edi+8]
 
      fld       .cosy
-     fmul      .sinx
+     fmul      dword .sinx
      fstp      dword[edi+20]
 
      fld       .cosx
@@ -405,66 +323,23 @@ make_rotation_matrix:
      mov       esp,ebp
 
 ret 24
+
 ;---------------------
 ;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
 ;       edi - ptr to rotated points(normals)
 ;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;       ecx - number of points(normals)
 rotary:
-if   Ext<SSE
-    fninit
- .again:
-
-    fld     dword[esi]
-    fmul    dword[ebx]
-    fld     dword[esi+4]
-    fmul    dword[ebx+12]
-    faddp
-    fld     dword[esi+8]
-    fmul    dword[ebx+24]
-    faddp
-    fstp    dword[edi]
-
-
-    fld     dword[esi+4]
-    fmul    dword[ebx+16]
-    fld     dword[esi]
-    fmul    dword[ebx+4]
-    faddp
-    fld     dword[esi+8]
-    fmul    dword[ebx+28]
-    faddp
-    fstp    dword[edi+4]
-
-
-    fld     dword[esi+8]
-    fmul    dword[ebx+32]
-    fld     dword[esi]
-    fmul    dword[ebx+8]
-    fld     dword[esi+4]
-    fmul    dword[ebx+20]
-    faddp
-    faddp
-    fstp    dword[edi+8]
-
-
-    add     esi,12
-    add     edi,12
-    loop    .again
-    mov     [edi],dword -1
-else
 ;   Copyright (C) 1999-2001  Brian Paul
-;   Copyright (C)            Maciej Guba
 ;---------------------
 ;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
 ;       edi - ptr to rotated points(normals)
 ;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;       ecx - number of points(normals)
-;align 32
+
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+12]
     movups   xmm6,[ebx+24]
-align 32
   .again:
     movss    xmm0,dword[esi]
     shufps   xmm0,xmm0,0
@@ -484,18 +359,12 @@ align 32
     movlps   [edi],xmm0
     movhlps  xmm0,xmm0
     movss    [edi+8],xmm0
-  ;  movups   [edi],xmm0
-
     add      esi,12
     add      edi,12
     loop     .again
-;    sub      ecx,1
-;    jne      .again
-;    mov      [edi],dword -1
-end if
+
+
 ret
-
-
 
 
 
@@ -506,12 +375,12 @@ mul_matrix4x4:
 ;       edi - ptr to multiplied points
 ;       ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
 ;       ecx - number of points (vertices)
-;align 32
+
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+16]
     movups   xmm6,[ebx+32]
     movups   xmm7,[ebx+48]
-;align 32
+
   .aagain1:
     movss    xmm0,dword[esi]
     shufps   xmm0,xmm0,0
@@ -535,99 +404,30 @@ mul_matrix4x4:
 
     add      esi,12
     add      edi,12
-    dec      ecx
-    jne      .aagain1
+    loop      .aagain1
 
 
 
 
 ret
-
-
-
-
-
-
 
 
 ;----------------------------------------------
 ;  esi - pointer to 3x3 matrix
 ;  ebx - ptr to scale
 add_scale_to_matrix:
-     fninit
-     fld     dword[ebx]
-     fld     dword[esi]            ;-----
-     fmul    st,st1
-     fstp    dword[esi]
-     fld     dword[esi+12]           ; x scale
-     fmul    st,st1
-     fstp    dword[esi+12]
-     fld     dword[esi+24]
-     fmul    st,st1
-     fstp    dword[esi+24]         ;------
 
-     fld     dword[esi+4]          ;-----
-     fmul    st,st1
-     fstp    dword[esi+4]
-     fld     dword[esi+16]            ; y scale
-     fmul    st,st1
-     fstp    dword[esi+16]
-     fld     dword[esi+28]
-     fmul    st,st1
-     fstp    dword[esi+28]         ;------
-
-
-     fld     dword[esi+8]          ;-----
-     fmul    st,st1
-     fstp    dword[esi+8]
-     fld     dword[esi+20]              ; z scale
-     fmul    st,st1
-     fstp    dword[esi+20]
-     fld     dword[esi+32]
-     fmulp    st1,st
-     fstp    dword[esi+32]         ;------
-
-ret
-if 0
-;in   esi - offset to 3d points  (point as 3 dwords float)
-;     edi - offset to 2d points  ( as 3 words integer)
-;     ecx - number of points
-translate_points:  ; just convert into integer; z coord still needed
-    fninit
-  .again:
-    fld    dword[esi+8]
- ;   fmul   [rsscale]
-    fist   word[edi+4]
-
-    fisub  [zobs]
-    fchs
-
-    fld    dword[esi]
-;    fmul   [rsscale]
-    fisub  [xobs]
-    fimul  [zobs]
-    fdiv   st0,st1
-
-    fiadd  [xobs]
-    fiadd  [vect_x]
-    fistp  word[edi]
-
-    fld    dword[esi+4]
-;    fmul   [rsscale]
-    fisub  [yobs]
-    fimul  [zobs]
-    fdivrp  ;   st0,st1
-
-    fiadd  [yobs]
-    fiadd  [vect_y]
-    fistp  word[edi+2]
-
-    add    esi,12
-    add    edi,6
-    dec    ecx
-    jnz    .again
+     movss   xmm3,[ebx]
+     movups  xmm0,[esi]
+     shufps  xmm3,xmm3,0
+     movups  xmm1,[esi+16]
+     movlps  xmm2,[esi+32]
+     mulps   xmm0,xmm3
+     mulps   xmm1,xmm3
+     mulps   xmm2,xmm3
+     movups  [esi],xmm0
+     movups  [esi+16],xmm1
+     movlps  [esi+32],xmm2
 
 ret
 
-
-end if

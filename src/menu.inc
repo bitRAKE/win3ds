@@ -25,15 +25,13 @@ write_text:
       push   ecx
       push   esi
       push   edi
+      cld
    .decode:
-      movzx  eax,byte[esi]
-   ;  mov    ebx,256
-;      sub    ebx,eax
+      lodsb
+
       mov    ebx,eax
- ;     shr    eax,4
       not    eax
       and    eax,0x0000000f
-  ;    and    ebx,0x0000000f
       and    ebx,0x000000f0
   ;    shl    ebx,8
       shl    ebx,4
@@ -72,7 +70,6 @@ write_text:
       pop    ecx
       loop   .loop1
       add    .x,8         ; 8 points of the screen
-      add    esi,1
       cmp    [esi],byte 0
       jne    .decode  ; next char ?
 

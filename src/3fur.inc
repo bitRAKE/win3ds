@@ -47,7 +47,6 @@ fur_phong_tri_z:
   push  ebp
   mov   ebp,esp
   sub   esp,1024
-  sub   ebp,16
   and   ebp,0xfffffff0
 
   .1_nv equ [ebp-16]
@@ -132,7 +131,7 @@ fur_phong_tri_z:
    mov    .y3,ecx
 
    movdqa   .y_min,xmm5
-if 1                            ; check if at last only fragment
+if 0                            ; check if at last only fragment
    packssdw xmm5,xmm5       ; of triangle is in visable area
    pshuflw  xmm5,xmm5,11011000b
    movdqu   xmm7,.y3
@@ -155,6 +154,16 @@ end if
    mov      .Zbuf,esi
    mov      .screen,edi
    mov      .fur_coor_ptr,edx
+   mov      eax,FUR_SIZEXY
+   movdqu   xmm6,[edx]
+   movd     xmm7,eax
+   pshuflw  xmm7,xmm7,0
+   movlhps  xmm7,xmm7
+   pmaxsw   xmm6,xmm7
+   pxor     xmm7,xmm7
+   pminsw   xmm6,xmm7
+   movdqu   [edx],xmm6
+
 
 
 
@@ -162,7 +171,7 @@ end if
        sub      bx,.y1
        jnz      .rpt_dx12_make
 
-       xorps    xmm7,xmm7
+;       xorps    xmm7,xmm7
        mov      dword .dx12,0
        mov      dword .dz12,0
        movaps   .dn12,xmm7
@@ -203,7 +212,7 @@ end if
        sub      bx,.y1
        jnz      .rpt_dx13_make
 
-       xorps    xmm7,xmm7
+;       xorps    xmm7,xmm7
        mov      dword .dx13,0
        mov      dword .dz13,0
        movaps   .dn13,xmm7
@@ -244,7 +253,7 @@ end if
        sub      bx,.y2
        jnz      .rpt_dx23_make
 
-       xorps    xmm7,xmm7
+;       xorps    xmm7,xmm7
        mov      dword .dx23,0
        mov      dword .dz23,0
        movaps   .dn23,xmm7
@@ -343,7 +352,7 @@ end if
        movss    .cz2,xmm3
        movaps   .fxc2,xmm4   ; fur x,y
 
-       add      ecx,1
+       inc      ecx
        cmp      cx,.y2
        jl       .rpt_loop1
 
@@ -406,7 +415,7 @@ end if
        movlps   .fxc1,xmm4   ; fur x,y
        movhps   .fxc2,xmm4
 
-       add      ecx,1
+       inc      ecx
        cmp      cx,.y3
        jl       .rpt_loop2
 
@@ -416,7 +425,7 @@ end if
       pop   ebp
 
 ret
-align 16
+
 fur_real_phong_line_z:
 ; in:
 ;    xmm0 - normal vector 1
@@ -437,7 +446,6 @@ fur_real_phong_line_z:
    push  ebp
    mov   ebp,esp
    sub   esp,256
-   sub   ebp,16
    and   ebp,0xfffffff0
 
  .n1  equ [ebp-16]
@@ -472,12 +480,6 @@ fur_real_phong_line_z:
  .x_mx     equ [ebp-196-12]
  .yf       equ [ebp-208-4]
  .xf       equ [ebp-216]
-; .czf    equ [ebp-176-(16*7)+8]
-; .cy    equ [ebp-176-(16*7)+4]
-; .cx    equ [ebp-176-(16*7)]
-; .dzf    equ [ebp-176-(16*8)+8]
-; .dy    equ [ebp-176-(16*8)+4]
-; .dx    equ [ebp-176-(16*8)]
 
 
         mov     .y,ecx
@@ -577,23 +579,10 @@ fur_real_phong_line_z:
         mov     ecx,.lx2
         sub     ecx,.lx1
 
-     ;   movq2dq   xmm3,mm0
-     ;   punpcklbw xmm3,[the_zero]
-     ;   punpcklwd xmm3,[the_zero]
-     ;   cvtdq2ps  xmm3,xmm3
-     ;   movaps    .col,xmm3
-;        cvtsi2ss xmm0,.lx1
-;        push    .z1
-;        pop     .czf
-;        cvtsi2ss xmm2,.y
-;        movss   .cxf,xmm0
-;        movss   .cyf,xmm2
-;        mov     .dxf,dword 1.0
-;        mov     .dyf,dword 0
 
         movaps  xmm0,.n1
         movss   xmm2,.z1
-align 16
+
    .ddraw:
         movss    xmm7,xmm2
         cmpnltss xmm7,dword[esi]
@@ -602,32 +591,19 @@ align 16
         jnz      .skip
         movss    [esi],xmm2
         movaps   xmm7,xmm0
-        mulps    xmm7,xmm7 ; normalize
-        haddps   xmm7,xmm7
-        haddps   xmm7,xmm7
+        dpps     xmm7,xmm7,0xff
         rsqrtps  xmm7,xmm7
         mulps    xmm7,xmm0
         movaps   .cnv,xmm7
 
         mov      edx,lights_aligned    ; lights - global variable
         xorps    xmm1,xmm1     ; instead global can be used .lv - light vect.
-        align 16
       @@:
         movaps    xmm5,[edx]
         andps     xmm5,[zero_hgst_dd]  ; global
-
-        mulps    xmm5,.cnv  ;.lv  ; last dword should be zeroed
-        haddps   xmm5,xmm5
-        haddps   xmm5,xmm5
-   ;     mulps    xmm5,[env_const2]
-   ;     maxps    xmm5,[dot_min]
-   ;     minps    xmm5,[dot_max]
+        dpps      xmm5,.cnv,0xff
+      ;  mulps    xmm5,.cnv  ;.lv  ; last dword should be zeroed
         movaps   xmm7,xmm5
-      ;  mulps    xmm7,[env_const2]
-     ;   mulps    xmm7,[env_const2]
-     ;   maxps    xmm7,[dot_min]
-     ;   minps    xmm7,[dot_max]
-
         mulps    xmm7,xmm7
         mulps    xmm7,xmm7
         mulps    xmm5,[edx+16]  ;xmm6
@@ -635,33 +611,19 @@ align 16
         mulps    xmm7,[edx+48]   ;xmm3
 
         addps    xmm5,xmm7
-     ;   mulps    xmm5,.col
 
         minps    xmm5,[mask_255f]  ; global
         maxps    xmm1,xmm5
-     ;   movq     xmm3,[edx+20]    ; minimal color
-     ;   punpcklwd xmm3,[minimum0]
-     ;   cvtdq2ps xmm3,xmm3
-     ;   maxps    xmm1,xmm3
         add      edx,64
         cmp      edx,lights_aligned_end    ; global
         jnz      @b
-    ;    movq2dq   xmm3,mm0
-    ;    punpcklbw xmm3,[the_zero]
-    ;    punpcklwd xmm3,[the_zero]
-    ;    cvtdq2ps  xmm3,xmm3
-    ;    mulps    xmm1,xmm3
-    ;    mulps    xmm1,.col
         cvtps2dq  xmm1,xmm1
         packssdw  xmm1,xmm1
-      ;  psrlw     xmm1,8
         packuswb  xmm1,xmm1
-      ;  int3
         movd      [edi],xmm1
         punpcklbw   xmm1,[the_zero]
 
       ;fur work
-    ;    int3
         push      ecx
         push      esi
         movlps    xmm4,.fx1
@@ -680,17 +642,11 @@ align 16
         jz        @f
 
         mov       eax,ecx
-   ;     neg       eax
-   ;     and       eax,0x11
         shl       eax,2
         cvtsi2ss  xmm3,eax
         shufps    xmm3,xmm3,11000000b
         mulps     xmm3,.cnv
-      ;  movaps    xmm4,xmm3   ; neg z cooficient
-      ;  andnps    xmm4,xmm4
-      ;  andps     xmm3,[and_msk_z_cord_neg]  ; zero z coof
-      ;  andps     xmm4,[and_msk_z_cord]
-      ;  orps      xmm3,xmm4
+
         movhlps   xmm4,xmm3
         cvtps2dq  xmm3,xmm3
         movd      eax,xmm3
@@ -716,11 +672,9 @@ align 16
         add       ebx,.xf
         shl       ebx,2
         mov       eax,ebx
-      ;  movaps    xmm3,xmm2
         addss     xmm4,xmm2    ; xmm2 - cur z
         movaps    xmm3,xmm4
         add       ebx,.zbuff
-  ;      comiss    xmm4,[ebx]
         cmpltss   xmm4,dword[ebx]
         movd      edx,xmm4
         or        edx,edx
@@ -739,12 +693,9 @@ align 16
         pop       esi
         pop       ecx
 
-
-      ;   movd     [edi],xmm1
      .skip:
         movlps   xmm6,.fx1
         movlps   xmm7,.dfx
-     ;   movaps   xmm5,.cxf
         add      edi,4
         add      esi,4
         add      dword .lx1,1
@@ -752,8 +703,7 @@ align 16
         addps    xmm0,.dn
         addss    xmm2,.dz
         movlps   .fx1,xmm6
-
-        sub      ecx,1
+        dec      ecx
         jnz      .ddraw
 
   .end_rp_line:
@@ -761,6 +711,9 @@ align 16
         pop      ebp
 
 ret
+
+
+
 fur_shell_generator:
   ; in ecx - fur size
   ;    edi - fur ptr
@@ -793,22 +746,8 @@ fur_shell_generator:
   pop   ecx
   dec   esi
   jnz   .lp
-if 0
- .ag:            ; filter
-  push  ecx
-  push  edi
-  mov   ecx,0
-  mov   edx,7
-  call  random
-  pop   edi
-  pop   ecx
-  cmp   eax,1
-  je    @f
-  mov   byte[edi],0
-@@:
-  add   edi,1
-  loop  .ag
-end if
+
+
   mov   esp,ebp
   pop   ebp
 ret

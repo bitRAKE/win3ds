@@ -72,7 +72,7 @@ edit_init_and_submit:
 
         push  ebp
         mov   ebp,esp
-        sub   esp,155
+        sub   esp,150
         ; store both x and y coordinates
         mov    [.points_src],esi
         mov    [.points_rotated_dst],edi
@@ -299,30 +299,46 @@ ret
 write_edit_bars:
     push     ebp
     mov      ebp,esp
-    sub      esp,50
 
     .counter    equ ebp-4
     .x_res4m24  equ ebp-8
-    .edge3      equ ebp-20
-    .edge2      equ ebp-24
-    .edge1      equ ebp-28
-    .xresm4     equ ebp-32
-    .yresm4     equ ebp-36
-    .tri_counter equ ebp-40
-    .ed_counter  equ ebp-44
+    .xresm4     equ ebp-12
+    .yresm4     equ ebp-16
+    .tri_counter equ ebp-20
+    .ed_counter  equ ebp-24
+    .cnst6       equ ebp-28
+    .scr         equ ebp-32
+    .edit        equ ebp-36
+    .xres    equ   dword [ebp-40]
 
-    mov      dword[.counter],0
+    xor      edx,edx
+
+    push     edx
     movzx    eax,word[xres_var]
+    mov      ebx,eax
     shl      eax,2
     sub      eax,24
-    mov      [.x_res4m24],eax
-;    mov      [.x_res2m12],eax
-    movzx    eax,word[xres_var]
-    movzx    ebx,word[yres_var]
+    push     eax        ;  .x_res4m24
+
+    movzx    eax,word[yres_var]
     sub      eax,4
     sub      ebx,4
-    mov      [.xresm4],eax
-    mov      [.yresm4],ebx
+    push     ebx        ; .xresm4
+    push     eax        ; .yresm4
+    xor      edx,edx
+
+    push     edx       ; init counters
+    push     edx
+    mov      edi,[screen_ptr]
+    mov      ebx,[edit_buf_ptr]
+    movzx    edx,[xres_var]
+    push     dword 6
+    push     edi
+    push     ebx
+    push     edx
+
+
+;    int3
 
     cmp      [edit_flag],2
     je       .edit_face
@@ -330,6 +346,7 @@ write_edit_bars:
     je       .edit_edge
 
     mov      esi,[points_rotated_ptr]
+    cld
   .loop:                ; edit vertex
     push     esi
 
@@ -345,42 +362,39 @@ write_edit_bars:
 
     movups   xmm0,[esi]
     cvtps2dq xmm0,xmm0
-;    movdqu   xmm1,[xxadd]
-;    paddd    xmm0,xmm1
-    movd     eax,xmm0
-    psrldq   xmm0,4
     movd     ebx,xmm0
+    psrldq   xmm0,4
+    movd     eax,xmm0
     cmp      eax,4
     jle      .skip
     cmp      ebx,4
     jle      .skip
-    cmp      ebx,[.yresm4]
+    cmp      eax,[.yresm4]
     jge      .skip
-    cmp      eax,[.xresm4]
+    cmp      ebx,[.xresm4]
     jge      .skip
 
     sub      eax,3
     sub      ebx,3
-    xchg     eax,ebx
-    movzx    edx,[xres_var]
-    mul      edx
+    mul      .xres
+
     add      ebx,eax
     shl      ebx,2
     mov      edi,ebx
-    add      edi,[screen_ptr]
-    add      ebx,[edit_buf_ptr]
+    add      edi,[.scr]
+    add      ebx,[.edit]
   ;  draw bar 6x6
   @@:
-    mov      ecx,6
+    mov      eax,0x00ffff00
+    mov      ecx,[.cnst6]
     mov      edx,dword[.counter]
  .oop:
     push     ecx
-    mov      ecx,6
+    mov      ecx,[.cnst6]
   @@:
-    mov      dword[edi],0x00ffff00
+    stosd
     mov      dword[ebx],edx
     add      ebx,4
-    add      edi,4
     loop     @b
     add      edi,[.x_res4m24]
     add      ebx,[.x_res4m24]
@@ -397,34 +411,34 @@ write_edit_bars:
     jmp     .end
 
  .edit_face:
-    mov    esi,[triangles_ptr]
-    mov    ecx,[triangles_count_var]
-    mov    dword[.tri_counter],0
+    mov      esi,[triangles_ptr]
+    xor      ecx,ecx
+    mov      eax,0.33333333
+    movd     xmm6,eax
+    shufps   xmm6,xmm6,0
+
   .loop_face:
-    push   esi
+;    push   esi
     push   ecx
-    movd   xmm7,[.tri_counter]   ; xmm7 -> triangle index
-    mov    eax,dword[esi]
+    lodsd
+    mov    edx,[points_rotated_ptr]
     shl    eax,2
     lea    eax,[eax*3]
-    add    eax,[points_rotated_ptr]
+    add    eax,edx
     movups xmm0,[eax]
-    mov    eax,dword[esi+4]
+    lodsd
     shl    eax,2
     lea    eax,[eax*3]
-    add    eax,[points_rotated_ptr]
+    add    eax,edx
     movups xmm1,[eax]
-    mov    eax,dword[esi+8]
+    lodsd
     shl    eax,2
     lea    eax,[eax*3]
-    add    eax,[points_rotated_ptr]
+    add    eax,edx
     movups xmm2,[eax]
     addps  xmm0,xmm1
     addps  xmm0,xmm2
-    mov    eax,3
-    cvtsi2ss xmm1,eax
-    shufps   xmm1,xmm1,0
-    divps    xmm0,xmm1
+    mulps  xmm0,xmm6
 
     cvtps2dq xmm0,xmm0
     movd     eax,xmm0
@@ -442,28 +456,27 @@ write_edit_bars:
     sub      eax,3
     sub      ebx,3
     xchg     eax,ebx
-    movzx    edx,[xres_var]
-    mul      edx
+    mul      .xres
     add      ebx,eax
     shl      ebx,2
     lea      edi,[ebx]
-    add      edi,[screen_ptr]
-    add      ebx,[edit_buf_ptr]
-  ;  movhlps  xmm6,xmm7
+    add      edi,[.scr]
+    add      ebx,[.edit]
+    mov      eax,0x00ffff00
+
   ;  draw bar 6x6
+    mov      edx,ecx  ;[.tri_counter]   ;edx -> triangle index
   @@:
-    mov      ecx,6
-    ;      xmm7 - > counter
+    mov      ecx,[.cnst6]
  .oop_f:
     push     ecx
-    mov      ecx,6
+    mov      ecx,[.cnst6]
   @@:
-    mov      dword[edi],0x00ffff00
-    movd     [ebx],xmm7
-  ;  movd     [ebx+8],xmm6
+    stosd
+    mov      [ebx],edx
     add      ebx,4
-    add      edi,4
     loop     @b
+
     add      edi,[.x_res4m24]
     add      ebx,[.x_res4m24]
     pop      ecx
@@ -471,15 +484,15 @@ write_edit_bars:
 
   .skip_face:
     pop     ecx
-    pop     esi
-    add     esi,12
-    add     dword[.tri_counter],1   ; triangle index
-    dec     ecx
+ ;   pop     esi
+    inc      ecx
+    cmp      ecx,[triangles_count_var]
     jnz     .loop_face
+
     jmp     .end
 
   .edit_edge:
-    mov    dword [.ed_counter],0
+
     mov    esi,[edges_ptr]  ; each edge 2 dwords
     mov    ecx,[edges_count]
   .loop_edge:
@@ -514,9 +527,9 @@ write_edit_bars:
     pop     ecx
     pop     esi
     add     esi,8
-    add     dword [.ed_counter],1
-    dec     ecx
-    jnz     .loop_edge
+    inc     dword [.ed_counter]
+    loop    .loop_edge
+
 
   .end:
     mov     esp,ebp
@@ -537,6 +550,7 @@ bar_edge1:
     .ed       equ ebp-12
     .col      equ ebp-16
     .add      equ ebp-20
+
 
     push     edx
     push     esi
@@ -586,6 +600,7 @@ bar_edge1:
     add      edi,[screen_ptr]
     add      ebx,[edit_buf_ptr]
     mov      edx,dword[.ed]
+    cld
   ;  draw bar 6x6
     mov      ecx,6
     mov      eax,[.col]
@@ -593,31 +608,21 @@ bar_edge1:
     push     ecx
     mov      ecx,6
   @@:
-    mov      dword[edi],eax
+    stosd
     mov      [ebx],edx
     add      ebx,4
-    add      edi,4
     loop     @b
+
     add      edi,[.add]
     add      ebx,[.add]
     pop      ecx
     loop     .oop_ed
+
   .skip:
    mov       esp,ebp
    pop       ebp
 ret
 
-clear_edit_buf:
-;    xor   eax,eax          ; clear
-    mov   eax,-1         ;
-    mov   edi,[edit_buf_ptr]
-    movzx ebx,[xres_var]           
-    movzx ecx,[yres_var]           
-    imul  ecx,ebx
-    call  fill_aligned
-
-
-ret
 
 write_edit_bars_vert:
 ; this proc used for vertices edit module and for closed
@@ -631,43 +636,46 @@ write_edit_bars_vert:
 ;   edx - ptr to screen buffer normal
 ;   xmm0 = 1 - bezier patch bars cause, otherwise - normal vert
 
-    push     ebp
-    mov      ebp,esp
-    sub      esp,64
+    push      ebp
+    mov       ebp,esp
 
-    .counter     equ ebp-4
-    .x_res4m24   equ ebp-8
-    .bez_patch_c equ ebp-12
-    .yresm4     equ ebp-32
-    .xresm4     equ ebp-36
-    .yres       equ ebp-40
-    .xres       equ ebp-44
-    .vert_ptr   equ ebp-48
-    .vert_count equ ebp-52
-    .edit_b_ptr equ ebp-56
-    .scr_ptr    equ ebp-60
 
-    mov      [.xres],eax
-    mov      [.yres],ebx
-    mov      [.vert_count],ecx
-    mov      [.scr_ptr],edx
-    mov      [.vert_ptr],esi
-    mov      [.edit_b_ptr],edi
-    movd     [.bez_patch_c],xmm0
+    .yres        equ ebp-4
+    .xres        equ ebp-8
+    .vert_ptr    equ ebp-12
+    .vert_count  equ ebp-16
+    .edit_b_ptr  equ ebp-20
+    .scr_ptr     equ ebp-24
+    .x_res4m24   equ ebp-28
+    .yresm4      equ ebp-32
+    .xresm4      equ ebp-36
 
-    mov      dword[.counter],0
+
+    push        ebx
+    push        eax
+    push        esi
+    push        ecx
+    push        edi
+    push        edx
+
+
+
     shl      eax,2
     sub      eax,24
-    mov      [.x_res4m24],eax
+    push     eax
     mov      eax,[.xres]
-;    mov      ebx,[.yres]
     sub      eax,4
     sub      ebx,4
-    mov      [.xresm4],eax
-    mov      [.yresm4],ebx
+    push     ebx
+    push     eax
+
+
+
 
     mov      esi,[.vert_ptr]
+    xor      ecx,ecx
   .loop:
+    push     ecx
     push     esi
     movups   xmm0,[esi]
     movapd   xmm1,[i4x4]
@@ -685,39 +693,38 @@ write_edit_bars_vert:
 
     sub      eax,3
     sub      ebx,3
-    mov      edx,[.xres]
-    mul      edx
+    mul      dword[.xres]
     add      ebx,eax
     shl      ebx,2
     mov      edi,ebx
     add      edi,[.scr_ptr]
     add      ebx,[.edit_b_ptr]
+    mov      eax,0x00ffff00
+    mov      edx,ecx  ;dword[.counter]
   ;  draw bar 6x6
-  @@:
+    cld
     mov      ecx,6
-    mov      edx,dword[.counter]
  .oop:
     push     ecx
     mov      ecx,6
   @@:
-    mov      dword[edi],0x00ffff00
+    stosd
+;    mov      dword[edi],0x00ffff00
     mov      dword[ebx],edx
     add      ebx,4   ;2
-    add      edi,4
-    sub      ecx,1
-    jnz      @b
+;    add      edi,4
+    loop      @b
 
     add      edi,[.x_res4m24]
     add      ebx,[.x_res4m24]  ; .x_res2m12
     pop      ecx
-    sub      ecx,1
-    jnz      .oop
+    loop     .oop
 
   .skip:
     pop     esi
     add     esi,12
-    add     dword[.counter],1
-    mov     ecx,[.counter]
+    pop     ecx
+    inc     ecx
     cmp     ecx,[.vert_count]
     jng     .loop
 

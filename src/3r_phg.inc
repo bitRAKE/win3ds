@@ -30,8 +30,7 @@ real_phong_tri_z:
 
   push  ebp
   mov   ebp,esp
-  sub   esp,512
-  sub   ebp,16
+  sub   esp,260
   and   ebp,0xfffffff0
 
   .1_nv equ [ebp-16]
@@ -101,7 +100,7 @@ real_phong_tri_z:
    mov    .y3,ecx
 
    movdqa   .y_min,xmm5
-if 1                            ; check if at last only fragment
+if 0                           ; check if at last only fragment
    packssdw xmm5,xmm5       ; of triangle is in visable area
    pshuflw  xmm5,xmm5,11011000b
    movdqu   xmm7,.y3
@@ -147,15 +146,16 @@ end if
        mov      .dx12,eax
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        movss    xmm5,.z2
        subss    xmm5,.z1
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz12,xmm5
 
        movaps   xmm0,.2_nv
        subps    xmm0,.1_nv
        shufps   xmm6,xmm6,0
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn12,xmm0
 
 
@@ -182,15 +182,16 @@ end if
        mov      .dx13,eax
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        movss    xmm5,.z3
        subss    xmm5,.z1
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz13,xmm5
 
        movaps   xmm0,.3_nv
        subps    xmm0,.1_nv
        shufps   xmm6,xmm6,0
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn13,xmm0
 
    .rpt_dx13_done:
@@ -216,15 +217,16 @@ end if
        mov      .dx23,eax
 
        cvtsi2ss xmm6,ebx
+       rcpss    xmm6,xmm6
        movss    xmm5,.z3
        subss    xmm5,.z2
-       divss    xmm5,xmm6
+       mulss    xmm5,xmm6
        movss    .dz23,xmm5
 
        movaps   xmm0,.3_nv
        subps    xmm0,.2_nv
        shufps   xmm6,xmm6,0
-       divps    xmm0,xmm6
+       mulps    xmm0,xmm6
        movaps   .dn23,xmm0
 
    .rpt_dx23_done:
@@ -337,11 +339,11 @@ end if
 
     .rpt_loop2_end:
 
-      add   esp,512
+      add   esp,260
       pop   ebp
 
 ret
-align 16
+
 real_phong_line_z:
 ; in:
 ;    xmm0 - normal vector 1
@@ -359,7 +361,6 @@ real_phong_line_z:
    push  ebp
    mov   ebp,esp
    sub   esp,160
-   sub   ebp,16
    and   ebp,0xfffffff0
 
  .n1 equ [ebp-16]
@@ -411,13 +412,14 @@ real_phong_line_z:
 
         sub     ebx,eax
         cvtsi2ss xmm7,ebx
+        rcpss   xmm7,xmm7
         shufps  xmm7,xmm7,0
         subps   xmm1,xmm0
-        divps   xmm1,xmm7
+        mulps   xmm1,xmm7
         movaps  .dn,xmm1
         psrldq  xmm3,4
         subss   xmm3,.z1
-        divss   xmm3,xmm7
+        mulss   xmm3,xmm7
         movss   .dz,xmm3
 
 
@@ -460,7 +462,7 @@ real_phong_line_z:
   ;   @@:
         movaps  xmm0,.n1
         movss   xmm2,.z1
-align 16
+
    .ddraw:
         movss    xmm7,xmm2
         cmpnltss xmm7,dword[esi]
@@ -522,8 +524,7 @@ align 16
         add      esi,4
         addps    xmm0,.dn
         addss    xmm2,.dz
-        sub      ecx,1
-        jnz      .ddraw
+        loop     .ddraw
 
   .end_rp_line:
         add      esp,160

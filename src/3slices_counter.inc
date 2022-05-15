@@ -17,15 +17,14 @@ slices_counter_tri:
 .sct_x3     equ [ebp-10]
 .sct_y3     equ [ebp-12]
 
-.sct_dx12   equ dword[ebp-20]
-.sct_dx13   equ dword[ebp-24]
-.sct_dx23   equ dword[ebp-28]
-.sct_buff   equ [ebp-32]
+.sct_dx12   equ dword[ebp-16]
+.sct_dx13   equ dword[ebp-20]
+.sct_dx23   equ dword[ebp-24]
+.sct_buff   equ [ebp-28]
 
 
        push    ebp
        mov     ebp,esp
-       sub     esp,128
      .sct_sort2:
         cmp     ax,bx
         jle     .sct_sort1
@@ -36,11 +35,12 @@ slices_counter_tri:
         xchg    ebx,ecx
         jmp     .sct_sort2
       .sct_sort3:
-        mov     .sct_y1,eax            ; store triangle coordinates in user friendly variables
-        mov     .sct_y2,ebx
-        mov     .sct_y3,ecx
+        push    eax ebx ecx
+    ;    mov     .sct_y1,eax            ; store triangle coordinates in user friendly variables
+    ;    mov     .sct_y2,ebx
+    ;    mov     .sct_y3,ecx
 
-        mov     .sct_buff,edi
+    ;    mov     .sct_buff,edi
 
          mov      edx,80008000h  ; eax,ebx,ecx are ANDd together into edx which means that
          and      edx,ebx        ; if *all* of them are negative a sign flag is raised
@@ -48,11 +48,11 @@ slices_counter_tri:
          and      edx,eax
          test     edx,80008000h  ; Check both X&Y at once
          jne      .sct_loop2_end
-
+        xor     ecx,ecx
         mov     bx,.sct_y2       ; calc delta 12
         sub     bx,.sct_y1
         jnz     .sct_dx12_make
-        mov     .sct_dx12,0
+        push    ecx
         jmp     .sct_dx12_done
    .sct_dx12_make:
         mov     ax,.sct_x2
@@ -62,14 +62,13 @@ slices_counter_tri:
         shl     eax,ROUND2
         cdq
         idiv    ebx
-        mov     .sct_dx12,eax
-
+        push    eax
 
   .sct_dx12_done:
         mov     bx,.sct_y3       ; calc delta 13
         sub     bx,.sct_y1
         jnz     .sct_dx13_make
-        mov     .sct_dx13,0
+        push    ecx
         jmp     .sct_dx13_done
    .sct_dx13_make:
         mov     ax,.sct_x3
@@ -79,14 +78,13 @@ slices_counter_tri:
         shl     eax,ROUND2
         cdq
         idiv    ebx
-        mov     .sct_dx13,eax
+        push    eax
 
     .sct_dx13_done:
         mov     bx,.sct_y3       ; calc delta 23
         sub     bx,.sct_y2
         jnz     .sct_dx23_make
-        mov     .sct_dx23,0
-      ;  mov     .sct_dz23,0
+        push    ecx
         jmp     .sct_dx23_done
    .sct_dx23_make:
         mov     ax,.sct_x3
@@ -96,10 +94,10 @@ slices_counter_tri:
         shl     eax,ROUND2
         cdq
         idiv    ebx
-        mov     .sct_dx23,eax
-
+        push    eax
 
     .sct_dx23_done:
+        push    edi
         movsx   eax,word .sct_x1
         shl     eax,ROUND2    ; eax - cur x1
         mov     ebx,eax       ; ebx - cur x2
@@ -119,7 +117,7 @@ slices_counter_tri:
         add     eax,.sct_dx13
         add     ebx,.sct_dx12
 
-        add     cx,1
+        inc     cx
         cmp     cx,.sct_y2
         jl      .sct_loop1
 
@@ -147,13 +145,12 @@ slices_counter_tri:
 
 
 
-        add     cx,1
+        inc     cx
         cmp     cx,.sct_y3
         jl      .sct_loop2
      .sct_loop2_end:
-
-        add  esp,128
-        pop  ebp
+        mov     esp,ebp
+        pop     ebp
 
 ret
 
@@ -172,7 +169,6 @@ counter_slices_line:
 
      push       ebp
      mov        ebp,esp
-     sub        esp,64
      or         cx,cx
      jle        .scl_l_quit
 
@@ -180,12 +176,11 @@ counter_slices_line:
      jge        .scl_l_quit
 
      movzx      ecx,cx
-     mov        .scl_s_buf,edi
      cmp        eax,ebx
      je         .scl_l_quit
      jl         .scl_l_ok
-
      xchg       eax,ebx
+
    .scl_l_ok:
 
      cmp        ax,[xres_var]
@@ -193,8 +188,9 @@ counter_slices_line:
      cmp        bx,0
      jle        .scl_l_quit
 
-     mov        .scl_x1,eax
-     mov        .scl_x2,ebx
+     push       ebx
+     push       eax
+     push       edi
 
      sub        ebx,eax
 
@@ -222,13 +218,13 @@ counter_slices_line:
 
      mov        ecx,.scl_x2
      sub        ecx,.scl_x1
-     shr     ecx,1
-     jnc     @f
+     shr        ecx,1
+     jnc        @f
      movd    xmm0,[edi]
      paddusb xmm0,[sli_cnt_const]
      movd    eax,xmm0
      mov     [edi],al
-     add     edi,1
+     inc     edi
      jecxz   .scl_l_quit
    @@:
      shr     ecx,1
@@ -252,8 +248,9 @@ counter_slices_line:
      paddusb xmm0,[sli_cnt_const]  ; broadcasted db 1
      movq    [edi],xmm0
      add     edi,8
-     sub     ecx,1     ; for large triangles
-     jnz       @b
+     ; for large triangles
+     loop     @b
+
   .scl_l_quit:
      mov       esp,ebp
      pop       ebp
