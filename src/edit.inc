@@ -9,123 +9,126 @@ check_edit_derv:
 ; out:
 ;     eax - index of derives node
 ;     ecx = 1 - succes, otherwise fail
-         push    ebp
-         mov     ebp,esp
+	 push	 ebp
+	 mov	 ebp,esp
 
-     .ypos       equ  [ebp-2]
-     .xpos       equ  [ebp-4]
+     .ypos	 equ  [ebp-2]
+     .xpos	 equ  [ebp-4]
      .edit_buff  equ  [ebp-8]
 
-         push    eax
-         push    edi
+	 push	 eax
+	 push	 edi
 
-         mov     ebx,[xres_vard]
-         add     bx,30  ; 30 - height of line info bar
-         movd    xmm0,ebx
-         movd    xmm1,eax
-         pxor    xmm2,xmm2
-         pcmpgtw xmm0,xmm1
-         pcmpgtw xmm2,xmm1
-         pxor    xmm0,xmm2
-         movd    ecx,xmm0
-         or      ecx,ecx
-         jz      .end
-         movzx   edx,ax
-         movzx   ebx,[xres_var]
-         shr     eax,16  ; y
-         sub     eax,30
-         imul    eax,ebx
-         add     eax,edx
-         shl     eax,2
-         mov     esi,[screen_ptr]
-       ;  mov     esi,edi  ;[edit_buf_ptr]
-         add     esi,eax
-         cmp     dword[esi],0x00ffff00
-       ;  cmp     dword[esi],-1
-         jne     .end
-         add     edi,eax
-         mov     eax,[edi]
-         mov     ecx,1
-         jmp     .end_ok
+	 mov	 ebx,[xres_vard]
+	 add	 bx,30	; 30 - height of line info bar
+	 movd	 xmm0,ebx
+	 movd	 xmm1,eax
+	 pxor	 xmm2,xmm2
+	 pcmpgtw xmm0,xmm1
+	 pcmpgtw xmm2,xmm1
+	 pxor	 xmm0,xmm2
+	 movd	 ecx,xmm0
+	 or	 ecx,ecx
+	 jz	 .end
+	 movzx	 edx,ax
+	 movzx	 ebx,[xres_var]
+	 shr	 eax,16  ; y
+	 sub	 eax,30
+	 imul	 eax,ebx
+	 add	 eax,edx
+	 shl	 eax,2
+	 mov	 esi,[screen_ptr]
+       ;  mov	  esi,edi  ;[edit_buf_ptr]
+	 add	 esi,eax
+	 cmp	 dword[esi],0x00ffff00
+       ;  cmp	  dword[esi],-1
+	 jne	 .end
+	 add	 edi,eax
+	 mov	 eax,[edi]
+	 mov	 ecx,1
+	 jmp	 .end_ok
    .end:
-         xor   eax,eax
-         xor   ecx,ecx
+	 xor   eax,eax
+	 xor   ecx,ecx
    .end_ok:
-         mov   esp,ebp
-         pop   ebp
+	 mov   esp,ebp
+	 pop   ebp
 ret
 edit_init_and_submit:
-;in ->  eax = coords y shl 16 + x
-;       edx=0 -> init, edx=1 -> submit
-;       esi - src
-;       edi - dst
+;in ->	eax = coords y shl 16 + x
+;	edx=0 -> init, edx=1 -> submit
+;	esi - src
+;	edi - dst
 
-    .x_coord               equ ebp-4
-    .y_coord               equ ebp-2
-    .mx                    equ ebp-40
-    .points                equ ebp-80
+    .x_coord		   equ ebp-4
+    .y_coord		   equ ebp-2
+    .mx 		   equ ebp-40
+    .points		   equ ebp-80
     .points_rotated_dst    equ ebp-130
-    .points_src            equ ebp-134
-    .index1                equ ebp-138
-    .index2                equ ebp-142
-    .index3                equ ebp-146
+    .points_src 	   equ ebp-134
+    .index1		   equ ebp-138
+    .index2		   equ ebp-142
+    .index3		   equ ebp-146
 
-        push  ebp
-        mov   ebp,esp
-        sub   esp,150
-        ; store both x and y coordinates
-        mov    [.points_src],esi
-        mov    [.points_rotated_dst],edi
+	push  ebp
+	mov   ebp,esp
+	sub   esp,150
+	; store both x and y coordinates
+	mov    [.points_src],esi
+	mov    [.points_rotated_dst],edi
 
-        mov    [.x_coord],eax
-        cmp    [edit_flag],2
-        je     .face
-        cmp    [edit_flag],3
-        je     .edge
-        or     edx,edx
-        jnz    .edit_submit
+	mov    [.x_coord],eax
+	cmp    [edit_flag],2
+	je     .face
+	cmp    [edit_flag],3
+	je     .edge
+	or     edx,edx
+	jnz    .edit_submit
     macro .check_bar
     {
-        movzx  ebx,word[.x_coord]
-        movzx  ecx,word[.y_coord]
+	movzx  ebx,word[.x_coord]
+	movzx  ecx,word[.y_coord]
 
-        movzx  edx,word[xres_var]
-        imul   edx,ecx
-        add    ebx,edx
-        shl    ebx,2
-        add    ebx,[edit_buf_ptr]
-        mov    ecx,dword[ebx]
-        cmp    ecx,-1              ;
-    ;    or     ecx,ecx
-   ;     and    ebx,0x00ffffff
-   ;     cmp    ebx,0x00ff0000 ; is handle bar  ?
+	movzx  edx,word[xres_var]
+	imul   edx,ecx
+	add    ebx,edx
+	shl    ebx,2
+	add    ebx,[edit_buf_ptr]
+	mov    ecx,dword[ebx]
+	cmp    ecx,-1		   ;
+   ;	 or	ecx,ecx
+   ;	 and	ebx,0x00ffffff
+   ;	 cmp	ebx,0x00ff0000 ; is handle bar	?
     }
 
-        .check_bar
-        jz     .end
-        inc    ecx    ; prevent long pipe cause ?  ;
+	.check_bar
+	jz     .end
 
-        mov    [edit_vertex_no],ecx ;if vert_edit_no = 0, no vertex selected
+	inc    ecx    ; prevent long pipe cause ?  ;
 
-        mov    eax,dword[.x_coord]
-        mov    dword[edit_end_x],eax
-        mov    dword[edit_start_x],eax
-        jmp    .end
+	mov    [edit_particle_no],ecx ;if vert_edit_no = 0, no vertex selected
+
+	mov    eax,dword[.x_coord]
+	mov    dword[edit_end_x],eax
+	mov    dword[edit_start_x],eax
+	jmp    .end
       .edit_submit:
-        ; submit both causes long pipe and vertices  edition
-        mov    [.x_coord],eax
-        .check_bar
-        jz     .end
-        mov    esi,dword[edit_vertex_no]
-        dec    esi
-        lea    esi,[esi*3]
-        shl    esi,2
-        add    esi,[.points_rotated_dst]
-        movups   xmm0,[esi]
-        movdqu   xmm7,[xxadd]
-        cvtdq2ps xmm7,xmm7
-        subps    xmm0,xmm7
-        movups    [.points],xmm0
+	; submit both causes long pipe and vertices  edition
+	mov    [.x_coord],eax
+	.check_bar
+	jz     .end
+
+	mov    esi,dword[edit_particle_no]
+
+	dec    esi
+	lea    esi,[esi*3]
+	shl    esi,2
+	add    esi,[.points_rotated_dst]
+	movups	 xmm0,[esi]
+	movdqu	 xmm7,[xxadd]
+	cvtdq2ps xmm7,xmm7
+	subps	 xmm0,xmm7
+	movups	  [.points],xmm0
 
 
        mov   esi,matrix_scaled
@@ -133,7 +136,7 @@ edit_init_and_submit:
        call  reverse_mx_3x3
 
        lea   esi,[.points]
-       mov   edi,[edit_vertex_no]
+       mov   edi,[edit_particle_no]
        dec   edi       ; prevent long pipe cause ?
        lea   edi,[edi*3]
        shl   edi,2
@@ -145,56 +148,56 @@ edit_init_and_submit:
 
    .face:
 
-        or     edx,edx
-        jnz    .edit_f_submit
-        .check_bar
-        jz     .end
+	or     edx,edx
+	jnz    .edit_f_submit
+	.check_bar
+	jz     .end
 
-;        movups   xword[edit_face_no],xmm0 ;if vert_edit_no = 0, no vertex selected
-        mov     dword[edit_face_no],ecx
-        mov     eax,dword[.x_coord]
-        mov     dword[edit_end_x],eax
-        mov     dword[edit_start_x],eax
-        jmp     .end
+;	 movups   xword[edit_face_no],xmm0 ;if vert_edit_no = 0, no vertex selected
+	mov	dword[edit_particle_no],ecx
+	mov	eax,dword[.x_coord]
+	mov	dword[edit_end_x],eax
+	mov	dword[edit_start_x],eax
+	jmp	.end
    .edit_f_submit:
 
-        mov    [.x_coord],eax
-        .check_bar
-        jz     .end
-        ;  each triangle takes  edit_buff 4 bytes
-        mov    esi,dword[edit_face_no]
-        lea    esi,[esi*3]
-        shl    esi,2
-        add    esi,[triangles_ptr]
+	mov    [.x_coord],eax
+	.check_bar
+	jz     .end
+	;  each triangle takes	edit_buff 4 bytes
+	mov    esi,dword[edit_particle_no]
+	lea    esi,[esi*3]
+	shl    esi,2
+	add    esi,[triangles_ptr]
 
-        mov    eax,dword[esi+4]
-        mov    ebx,dword[esi+8]
-        mov    esi,dword[esi]
-        lea    esi,[esi*3]
-        lea    eax,[eax*3]
-        lea    ebx,[ebx*3]
-        shl    esi,2
-        shl    eax,2
-        shl    ebx,2
-        mov    [.index1],esi
-        mov    [.index2],eax
-        mov    [.index3],ebx
-        add    esi,[.points_rotated_dst]
-        add    eax,[.points_rotated_dst]
-        add    ebx,[.points_rotated_dst]
+	mov    eax,dword[esi+4]
+	mov    ebx,dword[esi+8]
+	mov    esi,dword[esi]
+	lea    esi,[esi*3]
+	lea    eax,[eax*3]
+	lea    ebx,[ebx*3]
+	shl    esi,2
+	shl    eax,2
+	shl    ebx,2
+	mov    [.index1],esi
+	mov    [.index2],eax
+	mov    [.index3],ebx
+	add    esi,[.points_rotated_dst]
+	add    eax,[.points_rotated_dst]
+	add    ebx,[.points_rotated_dst]
 
-        movups xmm0,[esi]
-        movups xmm1,[eax]
-        movups xmm2,[ebx]
+	movups xmm0,[esi]
+	movups xmm1,[eax]
+	movups xmm2,[ebx]
 
-        movdqu   xmm7,[xxadd]
-        cvtdq2ps xmm7,xmm7
-        subps    xmm0,xmm7
-        subps    xmm1,xmm7
-        subps    xmm2,xmm7
-        movups   [.points],xmm0
-        movups   [.points+12],xmm1
-        movups   [.points+24],xmm2
+	movdqu	 xmm7,[xxadd]
+	cvtdq2ps xmm7,xmm7
+	subps	 xmm0,xmm7
+	subps	 xmm1,xmm7
+	subps	 xmm2,xmm7
+	movups	 [.points],xmm0
+	movups	 [.points+12],xmm1
+	movups	 [.points+24],xmm2
 
        mov   esi,matrix_scaled
        lea   edi,[.mx]
@@ -226,46 +229,46 @@ edit_init_and_submit:
        movss  [ecx+8],xmm2
        jmp    .end
   .edge:
-        or     edx,edx
-        jnz    .edit_e_submit
-        .check_bar
-        jz     .end
+	or     edx,edx
+	jnz    .edit_e_submit
+	.check_bar
+	jz     .end
 
-        mov    [edit_edge_no],ecx ;if edit_no = 0, no select
-        inc    dword[edit_edge_no]
-        mov    eax,dword[.x_coord]
-        mov    dword[edit_end_x],eax
-        mov    dword[edit_start_x],eax
-        jmp    .end
+	mov    [edit_particle_no],ecx ;if edit_no = 0, no select
+	inc    dword[edit_particle_no]
+	mov    eax,dword[.x_coord]
+	mov    dword[edit_end_x],eax
+	mov    dword[edit_start_x],eax
+	jmp    .end
 
    .edit_e_submit:
-        mov    [.x_coord],eax
-        .check_bar
-        jz     .end
-        mov    esi,dword[edit_edge_no]
-        dec    esi
-        shl    esi,3
-        add    esi,[edges_ptr]
-        mov    eax,[esi+4]
-        mov    esi,[esi]
-        lea    esi,[esi*3]
-        lea    eax,[eax*3]
-        shl    esi,2
-        shl    eax,2
-        mov    [.index1],esi
-        mov    [.index2],eax
+	mov    [.x_coord],eax
+	.check_bar
+	jz     .end
+	mov    esi,dword[edit_particle_no]
+	dec    esi
+	shl    esi,3
+	add    esi,[edges_ptr]
+	mov    eax,[esi+4]
+	mov    esi,[esi]
+	lea    esi,[esi*3]
+	lea    eax,[eax*3]
+	shl    esi,2
+	shl    eax,2
+	mov    [.index1],esi
+	mov    [.index2],eax
 
-        add    esi,[.points_rotated_dst]
-        add    eax,[.points_rotated_dst]
-        movups xmm0,[esi]
-        movups xmm1,[eax]
+	add    esi,[.points_rotated_dst]
+	add    eax,[.points_rotated_dst]
+	movups xmm0,[esi]
+	movups xmm1,[eax]
 
-        movdqu   xmm7,[xxadd]
-        cvtdq2ps xmm7,xmm7
-        subps    xmm0,xmm7
-        subps    xmm1,xmm7
-        movups   [.points],xmm0
-        movups   [.points+12],xmm1
+	movdqu	 xmm7,[xxadd]
+	cvtdq2ps xmm7,xmm7
+	subps	 xmm0,xmm7
+	subps	 xmm1,xmm7
+	movups	 [.points],xmm0
+	movups	 [.points+12],xmm1
 
        mov   esi,matrix_scaled
        lea   edi,[.mx]
@@ -291,8 +294,8 @@ edit_init_and_submit:
        movss  [ebx+8],xmm1
 
    .end:
-        mov    esp,ebp
-        pop    ebp
+	mov    esp,ebp
+	pop    ebp
 ret
 
 
@@ -300,15 +303,15 @@ write_edit_bars:
     push     ebp
     mov      ebp,esp
 
-    .counter    equ ebp-4
-    .x_res4m24  equ ebp-8
-    .xresm4     equ ebp-12
-    .yresm4     equ ebp-16
+    .counter	equ ebp-4
+    .x_res4m24	equ ebp-8
+    .xresm4	equ ebp-12
+    .yresm4	equ ebp-16
     .tri_counter equ ebp-20
     .ed_counter  equ ebp-24
-    .cnst6       equ ebp-28
-    .scr         equ ebp-32
-    .edit        equ ebp-36
+    .cnst6	 equ ebp-28
+    .scr	 equ ebp-32
+    .edit	 equ ebp-36
     .xres    equ   dword [ebp-40]
 
     xor      edx,edx
@@ -318,13 +321,13 @@ write_edit_bars:
     mov      ebx,eax
     shl      eax,2
     sub      eax,24
-    push     eax        ;  .x_res4m24
+    push     eax	;  .x_res4m24
 
     movzx    eax,word[yres_var]
     sub      eax,4
     sub      ebx,4
-    push     ebx        ; .xresm4
-    push     eax        ; .yresm4
+    push     ebx	; .xresm4
+    push     eax	; .yresm4
     xor      edx,edx
 
     push     edx       ; init counters
@@ -338,25 +341,25 @@ write_edit_bars:
     push     edx
 
 
-;    int3
+
 
     cmp      [edit_flag],2
-    je       .edit_face
+    je	     .edit_face
     cmp      [edit_flag],3
-    je       .edit_edge
+    je	     .edit_edge
 
     mov      esi,[points_rotated_ptr]
     cld
-  .loop:                ; edit vertex
+  .loop:		; edit vertex
     push     esi
 
 
     cmp      [culling_flag],1
-    je       @f
+    je	     @f
     mov      ebx,[.counter]
     imul     ebx,[i12]
     add      ebx,[points_normals_rotated_ptr]
-    bt       dword[ebx+8],31
+    bt	     dword[ebx+8],31
     jnc       .skip
   @@:
 
@@ -465,7 +468,7 @@ write_edit_bars:
     mov      eax,0x00ffff00
 
   ;  draw bar 6x6
-    mov      edx,ecx  ;[.tri_counter]   ;edx -> triangle index
+    mov      edx,ecx  ;[.tri_counter]	;edx -> triangle index
   @@:
     mov      ecx,[.cnst6]
  .oop_f:
@@ -511,14 +514,14 @@ write_edit_bars:
     movups xmm1,[eax]
 
     addps  xmm0,xmm1
-    divps  xmm0,[f2x4]
+    mulps  xmm0,[f05x3];    [f2x4]
 
 
     mov      ecx,[.ed_counter] ;[.edge1]
     mov      edx,[.xresm4]
     mov      esi,[.yresm4]
     mov      eax,0x00ffff00
-    call     bar_edge1
+    call     bar_edge
 
 
 
@@ -536,7 +539,7 @@ write_edit_bars:
     pop     ebp
 ret
 
-bar_edge1:
+bar_edge:
  ;  ecx - edge index; signature
  ;  xmm0 - coordinates
  ;  eax - color
@@ -619,8 +622,8 @@ bar_edge1:
     loop     .oop_ed
 
   .skip:
-   mov       esp,ebp
-   pop       ebp
+   mov	     esp,ebp
+   pop	     ebp
 ret
 
 
@@ -640,23 +643,23 @@ write_edit_bars_vert:
     mov       ebp,esp
 
 
-    .yres        equ ebp-4
-    .xres        equ ebp-8
-    .vert_ptr    equ ebp-12
+    .yres	 equ ebp-4
+    .xres	 equ ebp-8
+    .vert_ptr	 equ ebp-12
     .vert_count  equ ebp-16
     .edit_b_ptr  equ ebp-20
-    .scr_ptr     equ ebp-24
-    .x_res4m24   equ ebp-28
-    .yresm4      equ ebp-32
-    .xresm4      equ ebp-36
+    .scr_ptr	 equ ebp-24
+    .x_res4m24	 equ ebp-28
+    .yresm4	 equ ebp-32
+    .xresm4	 equ ebp-36
 
 
-    push        ebx
-    push        eax
-    push        esi
-    push        ecx
-    push        edi
-    push        edx
+    push	ebx
+    push	eax
+    push	esi
+    push	ecx
+    push	edi
+    push	edx
 
 
 
@@ -700,7 +703,7 @@ write_edit_bars_vert:
     add      edi,[.scr_ptr]
     add      ebx,[.edit_b_ptr]
     mov      eax,0x00ffff00
-    mov      edx,ecx  ;dword[.counter]
+    mov      edx,ecx  ;dword[.counter
   ;  draw bar 6x6
     cld
     mov      ecx,6

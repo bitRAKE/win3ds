@@ -3,14 +3,14 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
- program:    Win3ds32b - *.3ds / *.asc files viewer + demonstration of
-            several graphics effects + tiny based on Bezier curves and
-            patches 3d objects editor + some manipulation on 3d mesh
-            routines.
+ program:   Win3ds33 - *.3ds / *.asc files viewer + demonstration of
+	    several graphics effects + tiny based on Bezier curves and
+	    patches 3d objects editor + some manipulation on 3d mesh
+	    routines.
  compiler:  flat assembler
  author:    Maciej Guba aka macgub
- web:       http://macgub.co.pl - if this site not works, search the web
-            for keyword 'macgub'.
+ web:	    http://macgub.co.pl - if this site not works, search the web
+	    for keyword 'macgub'.
  email:     macgub@macgub.co.pl
 
 
@@ -27,7 +27,6 @@
 
  Program needs SSE4 extension, in full mode.
  When only SEE3 is present some functions are disabled.
-
 
  After run program shows dialog to open file.
  Choose file in 3ds or asc format.
@@ -51,17 +50,16 @@
  keyboard key. For example chosing render model may be performed
  through 'dr. model' menu button or space key.
  Some operations have no GUI button, only key, for now such
- operations are: X key - load texture, N key -  load new 3d
+ operations are: X key - load texture, N key -	load new 3d
  object, M key - join object 3d to current existing.  All key
  only operations are OS dependent file loading operations.
-
 
  Below I try write some information about GUI buttons.
 
  Keys / GUI Buttons description (under left mouse button click):
 
 
-      SPACE key / 'dr. model' button -  switching beetwen displaying
+      SPACE key / 'dr. model' button -	switching beetwen displaying
       models: flat, smooth shading, spherical environment,
       texture, bump, smooth + texture, two texture and bump
       + texture mapping pararell, edges only (smooth shaded,
@@ -84,7 +82,7 @@
 
       F5 / 'tex. mapp.' button - choose   bumps also texture mapping
       planar or spherical (planar according to axis X, Y, Z).
-                f
+		f
       F6 / 'bumps' - switching between random bumps and texture
       dependent.
 
@@ -114,7 +112,7 @@
       pressing button described now ('do triang.'). Setting
       't&d wh|pos' button flag to 'posi' means teslate only
       positiv (+) z cooficient vertices based faces. Flag
-      'whol' -  teslate both positiv/negative z coord vert
+      'whol' -	teslate both positiv/negative z coord vert
       based faces...  To apply correct iteration teslation
       of only fragment of object, removing all cracks (see
       'Rm cracks' button descriptiton) is obligatory, all
@@ -129,8 +127,7 @@
       button and yellow handlers.
 
       W / 'set t. area' button - set teslate area - default
-      is whole screen (buut for now not in resolution above
-      2000 X 2000.
+      is whole screen (some margin is not used).
 
       C / 'set t. col' - set color that will by bypassed when
       displacement occured, options - black, white.
@@ -168,7 +165,6 @@
       'full'. Some rendering models use only  two threads, some four,
       a few diplaying models only one.
 
-
       'Rm unu ver' button - remove unused vertices, other words remove
       this vertices  that indexes are unused in triangles list. This
       option make vwrtices list shorter.
@@ -194,9 +190,10 @@
       count per segment.
 
       H / 'NextM edit' menu button - Draw /next edit area/ that allow
-      basic edition on /next/ 3d object - (oined to earliest
+      basic edition on /next/ 3d object - (joined to earliest
       loaded mesh (use key 'M'). Draws bar I called /next edit area/
-      below menu buttons and info area;: blue bar on this /next edit
+      below menu buttons and info area. If flag appropiate to this
+      button is set  on 'Nx. o': blue bar on this /next edit
       area/ determines 'X','Y' position, violet bar determines
       'Z' position, yellow bar determies scale of loaded freshly
       new part of mesh, red bar position - allow rotate around center
@@ -205,8 +202,14 @@
       its left button) perform change parameters described above.
       Only vertical position of violet and yellow bars can be changed.
       For now drawing and edition using this /next edit area/
-      requires enough (about 950 pixels) vertical resolution to displaying
-      correctly.
+      requires enough (about 950 pixels) vertical resolution to
+      displaying correctly. If flag appropiate to this button is set
+      on 'chun' it enables separate chunk edition posibility.
+      Press 'Show chunk' button and set its flag to 'on' - app will
+      display bar on every triangle, unique to chunk posessed this tri.
+      Click with left mouse button on bar and choose current chunk you
+      will edit. Colored bars on /next edit area/ now describes chunk
+      editing posibilities.
 
       'Rm red ver' button - removing redundand vertices, according
       to aproximation tolerancy value (use 'set ap tol' button to
@@ -310,12 +313,10 @@
       possesed by this edge. Routine adjacent to this button cure this
       situation. Only vertces thats are in the middle of edge are
       computed, so operations may require repeating to patch all cracks.
-      Operation may work slow and non correct on complex objects
-      with many tiny faces, moreover operation usually destroy models
-      manifold chunks structure. In some situations whole object may
-      stay "one chunk mesh". Removing all cracks is obligatory to
-      perform correctly teslate/triangulation operation when not whole
-      object is affected. See 'do triang.' button description.            ;
+      In some situations whole object may stay "one chunk mesh".
+      Removing all cracks is obligatory to perform correctly teslate/
+      /triangulation operation when not whole object is affected.
+      See 'do triang.' button description.	
 
       'Tes Wh/Tar' button - set flag teslation mode (under 'do triang'
       button) if flag of this button is set to 'tesA' -> area teslation.
@@ -342,26 +343,29 @@
 
 
       'make serie' button - make copy of current object, and display
-      this copy with increased 'X' coord value - this value determines
-      'set ap tol' button flag/value.
+      this copy with increased current 'X' coord value - this value
+      determines 'set ap tol' button flag/value.
+
+      'sort chunks' - sort triangles list according to detected manifold
+      chunks. Also do chunks struct - describes min, max, middle vertices
+      coordinates in chunk.
 
       X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB).
-         I tried bmp and pcx format (thanks to Thomas Mathys), but it is
-         very buggy.
+	 I tried bmp format, (uncompressed 24, 8, 4bit win/os2 versions)
+	 but it is very buggy.
 
       N key - load new mesh (old will be abandoned).
 
       M key - load new mesh and join it to the old, (Posibility to edit
-              position of fresh load mesh using 'NextM edit' button.
-              See description of this button for details.
+	      position of fresh load mesh using 'NextM edit' button.
+	      See description of this button for details.
 
 
       ESC key - exit.
 
       Right mouse pressed button and move - setting position of texture,
-            (works in all drawing models, but is visable only in
-            texture displaying models).
-
+	    (works in all drawing models, but is visable only in
+	    texture displaying models).
 
 
       General note about implemented operations. - Some of it may run teribly
@@ -370,11 +374,11 @@
       objects may be slow, bacause way of sloving problem.
       Its 32 bit app, so object above ~10 000 000 vertices/faces may be to big
       for 4GB RAM limit - some operations alloc temporaly many memory (because
-      using mem greedy pivot lists). Many operation cannot be launched  parallel
+      using mem greedy pivot lists). Many operation cannot be launched	parallel
       in the same time (ex. editing).
 
 
 
-                          "No work is ever complete,
-                           and this one is no exception."
-                                                 Pierre Bezier
+			  "No work is ever complete,
+			   and this one is no exception."
+						 Pierre Bezier

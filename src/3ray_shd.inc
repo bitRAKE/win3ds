@@ -481,6 +481,7 @@ ray_shd_l:
         sub     ecx,.lx1
 
    .ddraw:
+     ;   int3
         xorps    xmm0,xmm0
         movss    xmm2,.z1
         movss    xmm5,.z1
@@ -510,6 +511,7 @@ ray_shd_l:
         xor      eax,eax
   .nx_light:
    pushad
+ ;  int3
    cvtsi2ss xmm0,.lx1
    cvtsi2ss xmm1,.y
    movss    xmm2,.z1

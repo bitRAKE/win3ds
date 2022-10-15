@@ -1,49 +1,47 @@
-What's new in version 32?
+What's new in version 33?
 
-At first thanks all who use my app. I think this people must have many
-of patience and lenency for my soft and for me. Sorry all that it crashes,
-hang, works slow and other annoying disturb situations.
-
-
-1. For full functions app use sse4. On sse3 cpus some functions are disabled.
-I prepare sse2 version for old fashioned people. App is windows XP+.
-I tested  executables on my see2, sse3 and sse4+ machines. 
-
-2. Fixing normal vectors posibility - Do random rotary
-and parallel projection two times with disabled and enabled backface
-culling. Triangles that was rendered first time and not second time
-have non correct sense of normal vector. (Render operation is performed
-only in iside memory area, non displayed on screen.) Pressing  a few 
-times this button make posible cure mismatched sense of normal vectors. 
-
-3. Possibility for scale freshly joined object (M key), only along X and Y axis.
-First set 'NextM edit' button 'on' and use mouse and its left button to move
-green bar on /edit area/.
-
-4. I rewrite some 'shame' FPU only procs - (calculating colors buffer, doing
-environment mapping). 
-
-5. Less branches on triangles proc (3flat_f, 3stencil). This allow faster 
-performing 'remove inside faces' and 'mark inner vertices' options. They
- run using many cpu cores. 'rm inside fac' on up to 4 cores,  'mrk in vert'
-up to 16 cores (I limit used cores count because every core use some
-amount of ram witch is limited for 32bits app) ,but  I tested it only on
- 4 cores so bugs may occur..
-
-6. I tried bmp, pcx basic load ('X' key) -- very buggy.
-
-7. I made texture mapping +/- posibility.
-
-8. Posibility to clone/copy current object. Such clone has increased
-'x' coordinate, this value can be set throug 'set ap tol' button, according
-to appropiate falg.
-
-9. 32b - Minor bug correction; textured triangle code cleaning, refractoring
-(file bump_tex.inc); UI button desc extending (readme.txt)..
-
-I attach some objects in (3ds format), I done in win32ds app. Its Easter scene and some
-chip visulization and object from my demo Mater_Dolorosa...
+1. I try unify first stage of some rendering triangle functions -
+   (first sorting triangle cooef, two loops of horizontal line calling).
+    For real Phong based functions first phase resides in glass_tex.inc file,
+   for some others in bump_tex.inc file. 
+2. In real Phong lighting model based functions, in case it contains texturing
+   component I pass tex params as floats. All RP but peeling function have this
+   feature.
+3. I add sort chunks button. It performs chunks sorting, and preparing some
+   chunks info struct - contains max, min, middle of vertices, whole triangles
+   number in chunk.
+4. I renew removing cracks proc. Now dont destroyed manifold structure of object,
+   works faster.
+5. I add editing separate chunks posibility (rotate, scale, translate/move in x,
+   y and z direction).
+6. I renew teslate triangles with at last one collided edge and at last on inside
+   vertex procedure.
+7. Old bug - non correct generating long pipes was removed.
+9. I abandon pcx texture using (routines by Thomas Matys) - it is GPLed, and
+   I for know release my app without licence - I dont took right, definitive 
+   decision about it.
+9. Besides above I tried made some refractoring code cleaning effort..
 
 
-                                  Maciej Guba, May 2022.
-                                  
+Knowed bugs/release info:
+
+1. App don't display shadows in point light rendering model.
+2. 'Z' coord problems in flat - integer Z model. I think all
+   this model procs are to throw out - its redundant (even worse)
+   comparing to flat with float z interpolation model.
+3. Displaying normal vectors - not works in all displaying models.
+4. App is unstable - it may crash in any time - be ready..
+
+
+My applications, documents I generate; perhaps knowledge (still tiny
+comparing to most people) about programming, rendering 3d; is based
+on work, repeating, rethinking about some aspects I am busy. I dont
+know if large amount of people are intrested in reading, using this
+garbage. Anyway, I hope, at last few people get something /good/
+from my stuff...
+
+If you use my app, regularly using /save obj./ button will prevent
+data loose..
+
+				  Maciej Guba, October 2022.
+				  

@@ -12,7 +12,6 @@ line_grd:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 
 
 	cmp    ebx,edx
-      ;  je	horizontal_grd
 	jg     .noswap
 	xchg   eax,ecx
 	xchg   ebx,edx
@@ -43,44 +42,44 @@ line_grd:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 	mulps	 xmm5,xmm7   ; xmm5 - delta col argb
 
 
-	shl eax,16
-	shl ecx,16
-	sub eax,ecx
+	shl  eax,16
+	shl  ecx,16
+	sub  eax,ecx
 	push ebx
 	push edx
-	sub ebx,edx
-	add ebx,1
+	sub  ebx,edx
+	inc  ebx
 	cdq
 	idiv ebx
-	mov esi,eax
-	add ecx,$7fff
-	pop ebx
-	pop edx
+	mov  esi,eax
+	add  ecx,$7fff
+	pop  ebx
+	pop  edx
 .lineas:
-	mov eax,ecx
-	add eax,esi
+	mov  eax,ecx
+	add  eax,esi
 	push ebx
 	push eax
 	push edx
-	shr ecx,16
-	shr eax,16
+	shr  ecx,16
+	shr  eax,16
 	call horizontal_grd
-	pop edx
-	pop ecx
-	pop ebx
-	add ebx,1
-	cmp ebx,edx
+	pop  edx
+	pop  ecx
+	pop  ebx
+	inc  ebx
+	cmp  ebx,edx
 	jle .lineas
 	ret
 
 horizontal_grd:  ; eax=x1 ebx=y1 ecx=x2
-	cmp ecx,eax
-	jg .m
+	cmp  ecx,eax
+	jg   .m
 	xchg ecx,eax
 .m:
-	sub ecx,eax
-	jnz .nn
-	add ecx,1
+	sub  ecx,eax
+	jnz  .nn
+	inc  ecx
 .nn:
 	movd  edx,mm2
 	imul  ebx,edx
@@ -106,8 +105,7 @@ horizontal_grd:  ; eax=x1 ebx=y1 ecx=x2
 	addss xmm2,xmm6
 	addps xmm0,xmm5
 	add   edi,4
-	sub   ecx,1
-	jnz   .l
+	loop  .l
 	pop   ebx
 	pop   eax
 	ret

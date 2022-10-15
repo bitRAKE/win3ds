@@ -9,16 +9,16 @@
 ;------ other parameters via stack----------------------------------
 
 tex_line:
-.x1      equ  ebp+4
-.y1      equ  ebp+6
-.z1      equ  ebp+8
-.tex_x1  equ  ebp+10
-.tex_y1  equ  ebp+12
-.x2      equ  ebp+14
-.y2      equ  ebp+16
-.z2      equ  ebp+18
-.tex_x2  equ  ebp+20
-.tex_y2  equ  ebp+22
+.x1      equ  ebp+8
+.y1      equ  ebp+10
+.z1      equ  ebp+12
+.tex_x1  equ  ebp+14
+.tex_y1  equ  ebp+16
+.x2      equ  ebp+18
+.y2      equ  ebp+20
+.z2      equ  ebp+22
+.tex_x2  equ  ebp+24
+.tex_y2  equ  ebp+26
 
 
 
@@ -93,7 +93,7 @@ macro .sort
     xchg        dx,[.tex_y2]
     mov         [.tex_y1],dx
 }
-
+    push        ebp
     emms
     mov         ebp,esp
     sub         esp,128
@@ -500,6 +500,7 @@ end if
 
 .end_line:
      mov       esp,ebp
+     pop       ebp
      ret       20
 
 .calc_delta:

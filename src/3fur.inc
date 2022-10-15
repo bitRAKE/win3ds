@@ -619,15 +619,17 @@ fur_real_phong_line_z:
         jnz      @b
         cvtps2dq  xmm1,xmm1
         packssdw  xmm1,xmm1
+        pxor    xmm3,xmm3
         packuswb  xmm1,xmm1
         movd      [edi],xmm1
-        punpcklbw   xmm1,[the_zero]
+        punpcklbw xmm1,xmm3  ;[the_zero]
 
       ;fur work
+
         push      ecx
         push      esi
         movlps    xmm4,.fx1
-        maxps     xmm4,[the_zero]
+        maxps     xmm4,xmm3  ;[the_zero]
         cvttps2dq xmm4,xmm4
         movd      esi,xmm4
         movdqa    xmm3,xmm4

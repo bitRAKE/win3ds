@@ -16,6 +16,7 @@ sort_hybrid_dd:
    push        esi
    push        edi
    push        ecx
+   sub         esp,8
 
    cmp         ecx,100
    jna         @f
@@ -82,10 +83,10 @@ sort_hybrid_dd:
    jb     .done
    cmp    eax,[ebx]
    jae    .done
-;   movd   xmm7,[ebx]
-;   movd   [ebx+4],xmm7
-   push   dword[ebx]
-   pop    dword[ebx+4]
+   movd   xmm7,[ebx]
+   movd   [ebx+4],xmm7
+;   push   dword[ebx]
+;   pop    dword[ebx+4]
    sub    ebx,4
    jnz    .c111
    add    ebx,4

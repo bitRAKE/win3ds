@@ -5,18 +5,18 @@ draw_triangles_normals:
     mov     ebp,esp
     sub     esp,120
     and     ebp,-16
-  .scr      equ [ebp-4]
-  .col      equ dword[ebp-8]
+  .scr	    equ [ebp-4]
+  .col	    equ dword[ebp-8]
   .up_res   equ [ebp-32]
-  .4x       equ [ebp-32-16]
+  .4x	    equ [ebp-32-16]
   .xress    equ [ebp-64]
-  .f03      equ [ebp-80]
-  .f30      equ [ebp-96]
+  .f03	    equ [ebp-80]
+  .f30	    equ [ebp-96]
 
-
+    pxor      xmm3,xmm3
     movd      xmm4,[xres_vard]
     movdqa    xmm7,xmm4
-    punpcklwd xmm4,[the_zero]
+    punpcklwd xmm4,xmm3 ;[the_zero]
     pshufd    xmm4,xmm4,01000100b
     movdqa    xmm5,[i4x4]
     psubd     xmm4,xmm5
@@ -37,7 +37,7 @@ draw_triangles_normals:
     movaps    .f30,xmm2
     mov       .col,0x0000ffff
     cmp       eax,'vert'
-    je        .vert
+    je	      .vert
 
 
     mov     ecx,[triangles_count_var]
@@ -82,7 +82,7 @@ draw_triangles_normals:
     cvtps2dq xmm1,xmm1
 
 
-    movdqa  xmm5,xmm0   ; is in screen area ?
+    movdqa  xmm5,xmm0	; is in screen area ?
     movlhps xmm5,xmm1
     movaps  xmm6,xmm5
     pcmpgtd xmm5,.up_res
@@ -106,7 +106,7 @@ draw_triangles_normals:
     movd    xmm7,.xress  ;[xres_vard]
     punpcklwd xmm7,xmm6
 
-    call    linea
+    call    linea1
   @@:
     pop     esi
     pop     edi
@@ -164,7 +164,7 @@ draw_triangles_normals:
     movd    mm2,esi
     movd    xmm7,.xress
     punpcklwd xmm7,xmm6
-    call    linea
+    call    linea1
   @@:
     pop     eax
     pop     ecx

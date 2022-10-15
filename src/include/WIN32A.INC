@@ -12,13 +12,13 @@ struc TCHAR [val] { common match any, val \{ . db val \}
                            match , val \{ . db ? \} }
 sizeof.TCHAR = 1
 
-include 'equates/kernel32.inc'
-include 'equates/user32.inc'
-include 'equates/gdi32.inc'
-include 'equates/comctl32.inc'
-include 'equates/comdlg32.inc'
-include 'equates/shell32.inc'
-include 'equates/wsock32.inc'
+include './equates/kernel32.inc'
+include './equates/user32.inc'
+include './equates/gdi32.inc'
+include './equates/comctl32.inc'
+include './equates/comdlg32.inc'
+include './equates/shell32.inc'
+include './equates/wsock32.inc'
 
 macro api [name] { if used name
                     label name dword at name#A

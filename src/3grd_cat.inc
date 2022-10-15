@@ -13,20 +13,20 @@ gouraud_triangle_z:
 ;---------------------- edi - pointer to screen buffer---
 ;---------------------- stack : colors-------------------
 ;----------------- procedure don't save registers !!-----
-.col1r equ ebp+4   ; each color as word
-.col1g equ ebp+6   ; each z coordinate as word
-.col1b equ ebp+8
-.z1    equ ebp+10
-.col2r equ ebp+12
-.col2g equ ebp+14
-.col2b equ ebp+16
-.z2    equ ebp+18
-.col3r equ ebp+20
-.col3g equ ebp+22
-.col3b equ ebp+24
-.z3    equ ebp+26
-.y_min equ [ebp+28]
-.y_max equ [ebp+30]
+.col1r equ ebp+8   ; each color as word
+.col1g equ ebp+10  ; each z coordinate as word
+.col1b equ ebp+12
+.z1    equ ebp+14
+.col2r equ ebp+16
+.col2g equ ebp+18
+.col2b equ ebp+20
+.z2    equ ebp+22
+.col3r equ ebp+24
+.col3g equ ebp+26
+.col3b equ ebp+28
+.z3    equ ebp+30
+.y_min equ [ebp+32]
+.y_max equ [ebp+34]
 
 .x1    equ word[ebp-2]
 .y1    equ word[ebp-4]
@@ -64,7 +64,7 @@ gouraud_triangle_z:
 
 
 
-
+       push     ebp
        mov      ebp,esp
 
  .sort3:                  ; sort triangle coordinates...
@@ -349,6 +349,7 @@ gouraud_triangle_z:
    .gt_loop2_end:
 
        mov      esp,ebp
+       pop      ebp
 ret 28
 
 gouraud_line_z:

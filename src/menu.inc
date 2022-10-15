@@ -7,8 +7,8 @@ write_text:
 ;   ecx - size x * 65536 + size y -> size of screen buffer
 ;   esi - pointer to ASCIIZ string to display
 ;   edi - pointer to screen buffer
- .x            equ word   [ebp-2]
- .y            equ word   [ebp-4]
+ .x	       equ word   [ebp-2]
+ .y	       equ word   [ebp-4]
  .chr_tab_ptr  equ dword  [ebp-8]
  .xres_m       equ word   [ebp-10]
  .yres_m       equ word   [ebp-12]
@@ -36,7 +36,7 @@ write_text:
   ;    shl    ebx,8
       shl    ebx,4
       add    eax,ebx
-      add    eax,.chr_tab_ptr   ; eax -> cur position in chr table
+      add    eax,.chr_tab_ptr	; eax -> cur position in chr table
 
       movzx  ebx,.y
       movzx  ecx,.xres_m
@@ -65,73 +65,115 @@ write_text:
       shl    ecx,2
    ;   sub    ecx,32
 
-      add    ebx,ecx       ; .xres_m menu buffer width*4 in dwords
-      add    eax,16        ; 16 chr_tab width  (in bytes)
+      add    ebx,ecx	   ; .xres_m menu buffer width*4 in dwords
+      add    eax,16	   ; 16 chr_tab width  (in bytes)
       pop    ecx
       loop   .loop1
-      add    .x,8         ; 8 points of the screen
+      add    .x,8	  ; 8 points of the screen
       cmp    [esi],byte 0
       jne    .decode  ; next char ?
 
       mov   esp,ebp
       popad
 ret
-write_framee:
-    ; mm1  -  buffer ptr
-    ; mm2  -  width
-    ; mm3  -  color
+write_frame:
+    ; xmm1  -  buffer ptr
+    ; xmm2  -  width
+    ; xmm3  -  color
     ; eax  -  x2 shl 16 + x1
     ; ebx  -  y2 shl 16 + y1
     ; xmm6 -  min x, min y
     ; xmm7 -  max x, max y
 
-     .x2 equ  word[ebp-2]
-     .x1 equ  [ebp-4]
-     .y2 equ  word[ebp-6]
-     .y1 equ  [ebp-8]
-     .max equ [ebp-16]
-     .min equ [ebp-24]
-     push     ebp
-     mov      ebp,esp
-     sub      esp,24
-  ;   and      ebp,-16
+     .ymn  equ	[ebp-4]
+     .xmn  equ	[ebp-8]
+     .ymx  equ	[ebp-12]
+     .xmx  equ	[ebp-16]
+     .max  equ	[ebp-20]
+     .min  equ	[ebp-24]
+     .dx   equ	[ebp-28]
+     .dy   equ	[ebp-32]
+     .ptr  equ	[ebp-36]
+     .col  equ	[ebp-40]
+     .width equ [ebp-44]
 
-     movq     .min,xmm6
-     movq     .max,xmm7
-     mov      .x1,eax
-     mov      .y1,ebx
-     movzx     eax,word .x1
-     movzx     ebx,word .y1
-     movzx     ecx,.x2
-     movzx     edx,word .y1
-;     movd     mm1,[screen_ptr]
-   ;  movd     mm0,[Zbuffer_ptr]
-;     movzx    esi,[xres_var]
-;     movd     mm2,esi
-;     mov      esi,0x0000ff00
-;     movd     mm3,esi
-     call  linea
-     movzx  eax,word .x1
-     movzx  ebx,word .y1
-     movzx  ecx,word .x1
-     movzx  edx,.y2
-     movq   xmm6,.min
-     movq   xmm7,.max
-     call  linea
-     movzx  eax,word .x1
-     movzx  ebx,.y2
-     movzx  ecx,.x2
-     movzx  edx,.y2
-     movq   xmm6,.min
-     movq   xmm7,.max
-     call  linea
-     movzx  eax,.x2
-     movzx  ebx,word .y1
-     movzx  ecx,.x2
-     movzx  edx,.y2
-     movq   xmm6,.min
-     movq   xmm7,.max
-     call  linea
+     push      ebp
+     mov       ebp,esp
+     sub       esp,50
+
+     movd     .ptr,xmm1
+     movd     .col,xmm3
+     movd     .width,xmm2
+
+     pxor      xmm0,xmm0
+     movd      xmm3,eax   ; x
+     movd      xmm2,ebx   ; y
+     movlhps   xmm3,xmm2
+     pshufd    xmm3,xmm3,11111000b
+     pshuflw   xmm3,xmm3,10001101b
+     movdqa    xmm2,xmm3
+     pshufd    xmm2,xmm2,11111101b
+     movdqa    xmm1,xmm3
+     movdqa    xmm4,xmm3
+     movdqa    xmm5,xmm3
+
+     packssdw  xmm7,xmm7
+     packssdw  xmm6,xmm6
+     pcmpgtw   xmm4,xmm7
+     pcmpgtw   xmm5,xmm6
+     pxor      xmm4,xmm5
+     pmovmskb  edx,xmm4
+     and       edx,1111b
+     cmp       edx,1111b
+     jne       .end
+
+     pmaxsw    xmm3,xmm2
+     pminsw    xmm2,xmm1
+     punpcklwd xmm3,xmm0
+     punpcklwd xmm2,xmm0
+     movq      .xmn,xmm2
+     movq      .xmx,xmm3
+
+     mov       ecx,.xmx
+     sub       ecx,.xmn
+     or        ecx,ecx
+     jbe       .end
+     mov       .dx,ecx
+     cld
+     mov       esi,.width
+     mov       ebx,.ptr
+     mov       eax,.ymn
+     mul       esi
+     add       eax,.xmn
+     shl       eax,2
+     xchg      edi,eax
+     add       edi,ebx
+
+     mov       eax,.col
+     rep       stosd
+
+     mov       ecx,.ymx
+     sub       ecx,.ymn
+     mov       .dy,ecx
+     shl       esi,2
+   @@:
+     mov       [edi],eax
+     add       edi,esi
+     loop      @b
+
+     mov       ecx,.dx
+     std
+     rep       stosd
+     cld
+
+     mov       ecx,.dy
+    @@:
+     mov       [edi],eax
+     sub       edi,esi
+     loop      @b
+
+
+  .end:
 
      mov   esp,ebp
      pop   ebp

@@ -225,17 +225,21 @@ st_sl_var_line:
      push       ebp
      mov        ebp,esp
      sub        esp,64
-     or         cx,cx
-     jle        .l_quit
 
-     cmp        cx,[yres_var]
-     jge        .l_quit
      packssdw   xmm2,xmm2
      movq       .y_min,xmm2
+
      cmp        cx,.y_min
      jl         .l_quit
-     cmp        cx,.y_max
-     jge        .l_quit          ;
+
+     cmp        cx,.y_max   ;[yres_var]
+     jge        .l_quit
+;     packssdw   xmm2,xmm2
+;     movq       .y_min,xmm2
+;     cmp        cx,.y_min
+;     jl         .l_quit
+;     cmp        cx,.y_max
+;     jge        .l_quit          ;
      movzx      ecx,cx
      mov        .slvcnt_buff,esi
      mov        .slvptr_buff,edx
@@ -265,7 +269,7 @@ st_sl_var_line:
      movss      .slvdz,xmm0
 
      movzx      edx,word .x_max
-     movzx      ebx,word .slvx1
+     mov        ebx, .slvx1
      cmp        bx, .x_min
      jge        @f              ; clipping
      movzx      eax,word .x_min
