@@ -35,9 +35,8 @@ calc_bezier_surface:
 ;	ebx - ptr to end of calculated faces
 
 	push	 ebp
-	mov	ebp,esp
-	sub	esp,290
-      ;  sub	ebp,16
+	mov	 ebp,esp
+	sub	 esp,290
 	and	ebp,-16
 
   .t	       equ [ebp-4]
@@ -69,16 +68,6 @@ calc_bezier_surface:
   .b  equ  [ebp-252]
   .a  equ  [ebp-256]
 
- ; .old_esp equ [ebp-4]
- ; .ctt equ [ebp-264]
- ; .btt equ [ebp-268]
- ; .att equ [ebp-272]
-
- ;  mov   [esp_repo],esp
- ;  lea   esp,[.x1+16]	;.tri_count  ;[.x1]
- ;  sub   esp,4
- ;  add   esp,4
-
 
 
    push  dword[esi+36]
@@ -90,18 +79,8 @@ calc_bezier_surface:
    push  dword[esi]
    pop	 dword[.x1]
 
+ ; first convert derives for easier calculating.
 
-  ; mov   esp,[esp_repo]  ;.old_esp
-			; first convert derives for easier calculating.
-
-
-;   pop  dword[.x1]
-;   push  dword[esi+12]
-;   pop  dword[.x1+4]
-;   push  dword[esi+24]
-;   pop  dword[.x1+8]
-;   push  dword[esi+36]
-;   pop  dword[.x1+12]
 
    push dword[esi+36+12]    ; shuffle x
    pop	dword[.x2]
@@ -130,7 +109,6 @@ calc_bezier_surface:
    push dword[esi+36+12*12]
    pop	dword[.x4+12]
    
-;mov esp,.oldEsp
 
    push dword[esi+4]	      ;shuffle y
    pop	dword[.y1]
@@ -372,7 +350,9 @@ calc_bezier_surface:
 
    ; vertices described one bezier surface calculated
 
-
+   cmp	  ebx,-1
+   cmove  edx,ebx
+   je	  .end44
   ; calc triangles list
    cld
    mov	  edx,.ct
@@ -400,21 +380,21 @@ calc_bezier_surface:
    dec	  edx
    jnz	  .oop1
 
-
-
 ;   pop      ebx
 ;   pop      edi
 
    mov	     ebx,.tri_countB
-   imul      ebx,[i12]
+   imul      ebx,12
    pop	     ecx
 ;   add       ecx,ecx
    add	     ebx,ecx
   ; ebx - end of computed triangles list ptr
   ; edi - end of calculated vertices ptr
 
-   mov	    ecx,.vert_countB
+;   mov      ecx,.vert_countB
    mov	    edx,.tri_countB
+ .end44:
+   mov	    ecx,.vert_countB
 
    add	    esp,290
    pop	    ebp
@@ -463,13 +443,13 @@ draw_bezier_derives1:	   ; bezier surface
      push     ebx
      movzx    eax,word[ebx]  ;.counter
      movzx    edx,word[ebx+2] ; .counter
-     imul     edx,[i12]
+     imul     edx,12
      add      edx,esi
-     imul     eax,[i12]
+     imul     eax,12
      add      eax,esi
      movlps   xmm0,[eax]
      movhps   xmm0,[edx]
-     movaps   xmm3,xmm0
+ ;    movaps   xmm3,xmm0
      cvtps2dq xmm0,xmm0
      movaps   xmm2,xmm0
      movaps   xmm1,xmm0
@@ -483,14 +463,18 @@ draw_bezier_derives1:	   ; bezier surface
 
 
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
-     movd     eax,xmm2
+     sub      esp,16
+     movups   [esp],xmm2
+     pop      eax ebx ecx edx
+
+;     movd     eax,xmm2
      pxor     xmm6,xmm6
-     psrldq   xmm2,4
-     movd     ebx,xmm2
-     psrldq   xmm2,4
-     movd     ecx,xmm2
-     psrldq   xmm2,4
-     movd     edx,xmm2
+;     psrldq   xmm2,4
+;     movd     ebx,xmm2
+;     psrldq   xmm2,4
+;     movd     ecx,xmm2
+;     psrldq   xmm2,4
+;     movd     edx,xmm2
      movd     xmm7,[xres_vard]
      punpcklwd xmm7,xmm6
 
@@ -499,38 +483,36 @@ draw_bezier_derives1:	   ; bezier surface
 
      call     linea1
      popad
-;     movhlps  xmm0,xmm3
-;     movzx    edx,[yres_var]
-;     movzx    edi,[yres_var]
-;     sub      edx,4
-;     sub      edi,4
-;     push     esi
-;     push     edx
-;     push     edi
-;     call     bar_edge
-;     pop      edi
-;     pop      edx
 
-;     pop      esi
+ ;    movhlps  xmm0,xmm3
+ ;    movzx    edx,[yres_var]
+ ;    movzx    edi,[yres_var]
+ ;    sub      edx,4
+ ;    sub      edi,4
+ ;    push     esi
+ ;    push     edx
+ ;    push     edi
+ ;    call     bar_edge
+ ;    pop      edi
+ ;    pop      edx
+ ;    pop      esi
+
    .skip1:
      pop     ebx
      add     ebx,2
      pop     ecx
-  ;   sub     ecx,1
-     dec      ecx
-     jnz     .again
-;     loop    .again
+   ;  dec      ecx
+   ;  jnz     .again
+     loop    .again
 
      pop     ecx
      pop     ebx
      add     ebx,8
- ;    loop    .again1
-     sub     ecx,1
-     jnz     .again1
+     loop    .again1
+ ;    sub     ecx,1
+ ;    jnz     .again1
 
      pop     ebx
-
-
 
      mov      ecx,4
   .again2:
@@ -541,8 +523,8 @@ draw_bezier_derives1:	   ; bezier surface
      push     ebx
      movzx    eax,word[ebx]
      movzx    edx,word[ebx+8]
-     imul     eax,[i12]
-     imul     edx,[i12]
+     imul     eax,12
+     imul     edx,12
      movlps   xmm0,[esi+eax]
      movhps   xmm0,[esi+edx]
      cvtps2dq xmm0,xmm0
@@ -587,6 +569,7 @@ draw_bezier_derives1:	   ; bezier surface
 ret
 
 draw_bezier_bars:
+;ret
 ; in:
 ;  esi - ptr to derives vertices list
 ;  ebx - ptr to derives indexes (16 pro one rectangle)
@@ -608,7 +591,7 @@ draw_bezier_bars:
    push   ecx
    movzx  eax,word[ebx]
    movzx  ecx,word[ebx]
-   imul   eax,[i12]
+   imul   eax,12
    add	  eax,esi
    movlps xmm0,[eax]
    push   ebx
@@ -616,6 +599,11 @@ draw_bezier_bars:
    push   esi
    mov	  esi,.ym4
    mov	  eax,0x00ffff00
+ ;  ecx - edge index; signature
+ ;  xmm0 - coordinates
+ ;  eax - color
+ ;  edx  - xresm4
+ ;  esi  - yresm4
    call   bar_edge ; edit.inc
    pop	  esi
    pop	  edx

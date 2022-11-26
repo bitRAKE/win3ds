@@ -21,7 +21,7 @@
    edges_inter	       db  'Collided edges:',0
    chunks_info	       db  'Separate chunks number:',0
    in_vert_info        db  'Inside vertices number:',0
-   curr_chunk_info     db  'Current chunk:',0
+   curr_edit_pr_info   db  'Current edition particle:',0
    sh_model    TCHAR	 'Shadow + spot light                 '
 	.fl    TCHAR	 'Flat Shading                        '
 	.gr    TCHAR	 'Gouraud Shading                     '
@@ -45,6 +45,7 @@
 	.dp    TCHAR	 'Depth peeling transparency          '
 	.fr    TCHAR	 'Fur rendering                       '
 	.rc    TCHAR	 'Ray casted shadows                  '
+
     inner_vert_ptr	 dd 0
     chunks_ptr		 dd 0
     edges_intersect_ptr  dd 0
@@ -58,6 +59,8 @@
     ccounter	   dd 0
     isAVX	   db 0 	 ; CPU features
     isSSE42	   db 0
+ ;   do_submit	   db 0 ; whole transform object fro rotated to base poits_r
+			; kind of capture ...
 
     triangles_count_var  dd ?
     points_count_var	 dd ?
@@ -78,7 +81,7 @@
     tex_y_div2f  dd  0.5
     tex_x_div2:  dd  TEX_X / 2
     tex_y_div2	 dd  TEX_Y / 2
-    i1: 	dd  1
+;    i1:	 dd  1
     i3		dd  3
     i2: 	dd  2
     i5		dd  5
@@ -101,8 +104,8 @@
     i3000	dd  3000
     irecipr3	dd  0x55555555
 
-    f1		dd  1.0
-    f3		dd  3.0
+;    f1 	 dd  1.0
+;    f3 	 dd  3.0
     f4		dd  4.0
     recipr6	dd  0.1666666666666667
     f6		dd  6.0
@@ -114,8 +117,8 @@
     displac_div dd  5800 ;* 3 ; displacement divisior
     recip9000	dd  1 / 9000
     rand_seed	dw  0xf2a6
-    process_flag  dw 0
-    ldownmark	  dw 0
+  ;  process_flag  dw 0
+  ;  ldownmark	   dw 0
 
     plane_equation:
      .A dd 0.5
@@ -129,66 +132,79 @@
     tex_scale	dd 255.0
 
 align 16
+
     xxadd:
 		dd   ?	;XRES/2
     yyadd	dd   ?	;YRES/2
     zzadd	dd 0
 		dd 0
 
-    NextMxadd:	dw BXRES/2  ; next mesh variables
-    NextMyadd	dw BYRES/2
-    NextMzadd	dw BYRES/2
-		dw 0
-    NextMsub	dq (BYRES/2) shl 32+ (BYRES/2) shl 16 + BXRES/2
-    NextScale	dw BYRES/2
-    NextRotat:	dw BYRES - 10 ,   20
+    NextMxadd:	  dw BXRES/2  ; next mesh variables
+    NextMyadd	  dw BYRES/2  ; dont change order !!
+    NextMzadd	  dw BYRES/2
+		  dw 0
+    NextScale	  dw BYRES/2
+    NextRotat:	  dw BYRES - 10 ,   20
     NextScaleXY:  dw BYRES/2 + 12, BYRES/2
-    NextBend:	  dw BYRES/2  - 12 , BYRES/2
-    minWinX	  dd BXRES + 40
-    minWinY	  dd BYRES + 40
 
- ;   NestScaleadd dd 1.07
- ;   NextScalesub dd 0.93
+
+    NextBend1:	  dw 12   , BYRES/2
+    NextBend2:	  dw BYRES/2  - 12 , BYRES/2
+    NextBend3:	  dw BYRES/2  + 24 , BYRES/2
+    NextBend4:	  dw BYRES    - 24 , BYRES/2
+
+    NextMsub:	     dq (BYRES/2) shl 32+ (BYRES/2) shl 16 + BXRES/2
+    NextScaleZero    dw BYRES/2
+    NextRotatZero:   dw BYRES - 10 ,   20
+    NextScaleXYZero: dw BYRES/2 + 12, BYRES/2
+
+    NextBendZero:    dw 12   , BYRES/2
+		     dw BYRES/2  - 12 , BYRES/2
+		     dw BYRES/2  + 24 , BYRES/2
+		     dw BYRES	 - 24 , BYRES/2
+
+    minWinX	     dd BXRES + 40
+    minWinY	     dd BYRES + 40
+
+    NextCurvConst:   dd NEXT_CURV_NUMB/2 ,  NEXT_CURV_NUMB/2
+
     NextMotion	       dw 0
     NextPointsCount    dd 0
     NextTrianglesCount dd 0
-    mxp_start	       dd 0    ; menu scroll pipe
-    mxp_end	       dd 0
-    mxp_curr	       dd 30
+  ;  mxp_start		dd 0	; menu scroll pipe
+  ;  mxp_end		dd 0
+  ;  mxp_curr		dd 0 ;30
 
     tex_button_pres    db 0
+    do_submit	       db 0
 
 
     piD128:
     one_deg	dd   0.024543692
     hone_deg	dd   0.012271846
-    main_rotary :
-	       dd 0
-	       dd 0
-	       dd 0
+    main_rotary:
+		dd 0
+		dd 0
+		dd 0
 
     all_lights_size dw lightsend-lights
-
 
     align 16
     ppoint_light_coords:
 	      dd 50.0
 	      dd 50.0
-	      dd -215.0
+	      dd 215.0
 	      dd 0.0
 
-
 	      dd 815.0
 	      dd 815.0
-	      dd -215.0
+	      dd 215.0
 	      dd 0.0
 
 	      dd 1500.0
 	      dd 1500.0
 	      dd -215.0
 	      dd 0.0
-
-
 
 
   lights_aligned:
@@ -211,18 +227,20 @@ align 16
        dd   25.0, 255.0, 253.0, 0.0
   lights_aligned_end:
 
-
      aprox:	     dd 1.1, 1.1, 1.1, 1.1
-     slices_factor1: dd 0.8, 0.8, 0.8, 0.8
+     slices_factor1: dd 0.85, 0.85, 0.85, 0.85
      slices_factor2: dd 0.5, 0.5, 0.5, 0.5
-     slices_factor3: dd 0.3, 0.3, 0.3, 0.3
-     slices_factor4: dd 0.2, 0.2, 0.2, 0.2
-     slices_factor5: dd 0.1, 0.1, 0.1, 0.1
+     slices_factor3: dd 0.35, 0.35, 0.35, 0.35
+     slices_factor4: dd 0.3, 0.3, 0.3, 0.3
+     slices_factor5: dd 0.23, 0.23, 0.23, 0.23
+     slices_factor6: dd 0.2, 0.2, 0.2, 0.2
+     slices_factor7: dd 0.1, 0.1, 0.1, 0.1
 
     mask1:   dd -1, 0, 0, 0
     mask2:   dd 0, -1, 0, 0
     mask3:   dd 0, 0, -1, 0
 
+    i1:
     i1x4:
        dd  1,1,1,1
     tex_cutter:
@@ -250,7 +268,6 @@ align 16
        dd 7.0
 i4x4:
        dd 4, 4, 4, 4
-
 word_max_f:
 mask_65535f:
        times 4 dd 65535.0
@@ -259,7 +276,7 @@ one_hgst_dd:
 	   dd 0.0, 0.0, 0.0, 1.0
 f2x4:
 	   dd 2.0, 2.0, 2.0, 2.0
-f05x3:	   times 3 dd 0.5
+f05x3:	   dd 3 dup 0.5
 	   dd 0.0
 zero_lowest:
 	   dd 0x0, 0xffffffff, 0xffffffff, 0xffffffff
@@ -271,9 +288,9 @@ draw_thread_mask:
 	   dw 0xffff, 0x0000, 0xffff, 0x0000
 
 abs_mask:
-	   dd 0x7fffffff, 0x7fffffff, 0x7fffffff, 0x7fffffff
+	   dd 4 dup 0x7fffffff
 sign_mask:
-	   times 4 dd 0x80000000
+	   dd 4 dup 0x80000000
 
 z_axis:
 	      dd 0,0,-1.0,0
@@ -287,26 +304,32 @@ and_msk_z_cord_neg:
 	      dd 0,0,0x80000000,0
 
 tex_m2:
-	      dd 510.0, 510.0, 510.0, 510.0
+	      dd 4 dup 510.0
 
 mask_255f:
 correct_tex_x4f:
 correct_texf:
-	      dd 255.0, 255.0, 255.0, 255.0
+
+	      dd 4 dup 255.0
+f3:
 const3:
-	      dd 3.0, 3.0, 3.0, 3.0
+	      dd 4 dup 3.0
 const8:
-	      dd 8.0, 8.0, 8.0, 8.0
+	      dd 4 dup 8.0
+
+f1:
 the_one:
 const1:
 minxy:
-	      dd 1.0, 1.0, 1.0 ,1.0
+	      dd 4 dup 1.0
 const4:
-	      dd 4.0, 4.0, 4.0, 4.0
+	      dd 4 dup 4.0
 margin3fur:
 	      dd -2,-2,2,2 ; 3fur.inc  ...
 
 const5678:    dd 5.0, 6.0, 7.0, 8.0
+
+
 
 ;tex_fact:     dd 4,2048,4,2048
 ;tex_bi_add:   dd 0,0,TEX_X*4,TEX_X*4
@@ -318,12 +341,9 @@ const5678:    dd 5.0, 6.0, 7.0, 8.0
 ;big_number:   times 4 dd 99999999.0
 
 constrecipr6:
-	      dd  0.1666666666666667
-	      dd  0.1666666666666667
-	      dd  0.1666666666666667
-	      dd  0.1666666666666667
+	      dd  4 dup 0.1666666666666667
+constrecip3:  dd  4 dup 0.333333
 
-constrecip3:  times 4 dd 0.333333
 if 0
 aabb:	  ; axis aligned bounding box vars
   .cn1:     dd 1.0,1.0,1.0,0  ; corner1 of box
@@ -337,21 +357,17 @@ aabb:	  ; axis aligned bounding box vars
 
 end if
 
-margin:     times 3 dd 0.03
+margin:     dd 3 dup 0.03
 	    dd 0
 eps:
-epsilon:    times 4 dd 0.000001
-eps2:	    times 4 dd 0.000002
-
-epsilon1:   times 4  dd 0.002
-
+epsilon:    dd 4 dup 0.000001
+eps2:	    dd 4 dup 0.000002
+epsilon1:   dd 4 dup 0.002
 
 epsilon2    dd 10.0
 epsminus    dd -0.0001
 epsone	    dd 1.0001
 eps3	    dd 0.0001
-
-
 
     tspoon_nodes:
 include 'tspoon_nodes.txt'
@@ -359,14 +375,16 @@ include 'tspoon_nodes.txt'
 include 'tpot_nodes.txt'
     tcup_nodes:
 include 'tcup_nodes.txt'
-
+    ffd_nodes:
+include 'ffd_nodes.txt'
     tspoon_rect:
 include 'tspoon_rect.txt'
     tpot_rect:
 include 'tpot_rect.txt'
     tcup_rect:
 include 'tcup_rect.txt'
-
+    ffd_rect:
+include 'ffd_rect.txt'
 long_pipe_segs_c      dd 4   ; search for bug in pipes !!
 long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
 lp_lenght	      dd 0
@@ -404,7 +422,6 @@ lp_lenght	      dd 0
        dw   5
    lightsend:
 
-
 filter	   TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
 		   'asc objects (*.asc)',0,'*.asc',0,\
 		   'All files (*.*)',0,'*.*',0,0
@@ -430,11 +447,11 @@ dw 175,250,40, 250,250,40
 dw 175,125,20, 200,125,20, 200,100,20, 225,100,20, 225,125,20, 250,125,20
 dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
 ;crown
-dw 50,250,-25, 50,250,25, 100,250,75, 175,250,100,  275,250,100, 350,250,75
-dw 380,250,25, 380,250,-25,350,250,-75,275,250,-100,175,250,-100, 100,250,-75
-dw 50,265,-25, 100,265,75, 275,265,100,380,265,25,  350,265,-75, 175,265,-100
+;dw 50,250,-25, 50,250,25, 100,250,75, 175,250,100,  275,250,100, 350,250,75
+;dw 380,250,25, 380,250,-25,350,250,-75,275,250,-100,175,250,-100, 100,250,-75
+;dw 50,265,-25, 100,265,75, 275,265,100,380,265,25,  350,265,-75, 175,265,-100
 ;thorns
-dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
+;dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
 
     hrt_points_count = ($-hrt_points)/6
 dd -1
@@ -460,14 +477,13 @@ dw 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
 dw 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
 dw 14,40,51
 ;crown
-dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
-dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
+;dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
+;dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 ;thorns
-dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
+;dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
     hrt_triangles_count = (($-hrt_triangles)/6)
 dd -1
 ;;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-
 
 ;tetrahedron
     tetra_points_r:
@@ -490,28 +506,38 @@ dd -1 ;<- end marker
     dw 1,256, 511,511, 511,1
     dd -1
 
-  Bfile_name	db 'object.3ds',0
+ Bfile_name    db 'object.3ds',0
 
 font_table:
 file 'font8x16.bmp'
 
-tlz  dd  textured_line_z    ; env
+   ; horizontal line info for first stage
+   ; tris render routines
+
+tlz  dd  textured_line_z
 blz  dd  bump_line_z
 blt  dd  bump_tex_line_z; 8
 t2lz dd  two_tex_line_z
 sshl dd  stencil_slices_line
+gtsv dd  glass_tex_line_sl_var
+gtsl dd  glass_tex_line_sl
+gltl dd  glass_tex_line
+glas dd  glass_line
 shll dd  stencil_line
 cssl dd  counter_slices_line
+bilf dd  r_phg_bf_line_z
 shal dd  shadow_line
+rplc dd  real_phg_line_col
+
 render_optss:	   ; renedring options each render mode - 2 bytes
 		   ; sec byte - threads count
 
-   db 0        , 2  ; point light wit shd
-   db 00000001b, 2  ; flat  ;  0 bit - col	xmm0/xmm2
-   db 00001001b, 2  ; grd   ;  1 bit - env
-   db 00000110b, 2  ; env   ;  2 bit - tex/bump  - xmm6
-   db 00000110b, 2  ; bump  ;  7 bit - normals -  xmm1,2,3
-   db 00000110b, 2  ; tex   ;  6 bit - float z	- xmm4
+   db 0        , 2   ; point light wit shd
+   db 00000001b, 2   ; flat  ;	0 bit - col	 xmm0/xmm2
+   db 00001001b, 2   ; grd   ;	1 bit - env
+   db 00000110b, 2   ; env   ;	2 bit - tex/bump  - xmm6
+   db 00000110b, 2   ; bump  ;	7 bit - normals -  xmm1,2,3
+   db 00000110b, 2   ; tex   ;	6 bit - float z  - xmm4
    db 00001101b, 2   ; grd tex	5 bit - x max/ min -  xmm5
    db 00000110b, 2   ; two tex	3 bit - grd col withz value
    db 00000110b, 2   ; bump tex 	in xmm0, xmm2
@@ -556,9 +582,9 @@ menu_jmp_table:
    dd WindowProc.nx20
    dd WindowProc.nx21
    dd 0  ;WindowProc.nx22
-   dd 0  ;WindowProc.nx23
+   dd 0 ;WindowProc.nx23
    dd 0  ;WindowProc.nx24
-   dd 0 ;WindowProc.nx25
+   dd 0  ;WindowProc.nx25
    dd WindowProc.nx26
    dd WindowProc.nx27
    dd WindowProc.nx28
@@ -588,7 +614,10 @@ menu_jmp_table:
    dd WindowProc.nx52
    dd WindowProc.nx53  ; fix nor
    dd WindowProc.nx54  ; make_series
-   dd WindowProc.nx55  ; avi
+   dd WindowProc.nx55  ;
+   dd WindowProc.nx56  ;
+   dd WindowProc.nx57  ;
+   dd 0
 
 menu_button_number  dw 0
 
@@ -679,7 +708,7 @@ menu_data:
 	       dw 140
 	       db 'dr. model ',0
      max_draw  db 22
-     draw_flag db 15 ; 18  14 - only nodes (vertices) dbg
+     draw_flag db 4 ; 18  14 - only nodes (vertices) dbg
 	       dd -1
 	       dw 7
 	       dw VK_SPACE
@@ -1282,7 +1311,7 @@ speed_flag     db 0		   ; flag
 
 		    dw 0		; mark if button chosen
 		    dw 130		; x1
-		    dw 322		 ; y1
+		    dw 322		; y1
 		    dw 212		; x2
 		    dw 340		; y2
 		    db 'tex +     ',0	; label
@@ -1351,8 +1380,52 @@ speed_flag     db 0		   ; flag
 		    dw 0
 
 
+		    dw 0		; mark if button chosen
+		    dw 130		; x1
+		    dw 422		; y1
+		    dw 212		; x2
+		    dw 440		; y2
+		    db 'Submit obj',0	; label
+		    db 2		; max flag  + 1 , if = 255, no flag
+       submit_flag  db 0		; flag
+		    dd blank_f		; offset to flags description
+		    dw 56		; button number
+		    dw 0 ;0x4e
+		    dw 0
+
+
+		    dw 0		; mark if button chosen
+		    dw 340 - 82 	  ; x1
+		    dw 242		; y1
+		    dw 340		; x2
+		    dw 260		; y2
+		    db 'Zero Next ',0	; label
+		    db 255		; max flag  + 1 , if = 255, no flag
+       zero_Nx_flag db 0		; flag
+		    dd -1		; offset to flags description
+		    dw 57		; button number
+		    dw 0 ;0x4e
+		    dw 0
+
+		    dw 0		; mark if button chosen
+		    dw 340 - 82 	; x1
+		    dw 262		; y1
+		    dw 340		; x2
+		    dw 280		; y2
+		    db 'Mirror ch.',0	; label
+		    db 2		; max flag  + 1 , if = 255, no flag
+       mirr_flag    db 0		; flag
+		    dd of_on_f		; offset to flags description
+		    dw 58		; button number
+		    dw 0 ;0x4e
+		    dw 0
+
+
 
 	       dw -1  ; <- end flag
+blank_f:
+     db '    ',0
+     db '    ',0
 nx_ed_f:
      db 'off ',0
      db 'Nx.o',0
@@ -1483,10 +1556,7 @@ align 16
   align 4
     ProcessAffinityMask dd 0
     SystemAffinityMask	dd 0
-
   align 4
-
-    ThreadMaskArray dd 64 dup 0
 
     msg      MSG
     rect     RECT
@@ -1494,21 +1564,24 @@ align 16
     ofntex   OPENFILENAME sizeof.OPENFILENAME,0,0,filter_tex,0,0,0,fnametex,260 ;MAXSIZE
     ofnnext  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fnamenext,260 ;MAXSIZE
     wc	     WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
-    ps	     PAINTSTRUCT
+;    ps       PAINTSTRUCT
     long_pipe_derv_init:
        dd 1.0,0.0,0.0
     long_pipe_derv:
        rd 65536   ; mem for control points of
 		  ; long pipe
     long_pipe_derv_rotated rd 65536
-
+    NextBendDerv	   rb 65536
 
     initXsize	  dd ?	   ; sizes at start
     initYsize	  dd ?
-    esp_repo	  dd ?
-      thread_params:  rd 130
+
+    thread_params:  rd 130
+    ; params to threaded procs mem area
 
     align 16
+
+    ThreadMaskArray rd 64  ; dup 0
 
     ThreadID0	 dd ?
     ThreadID1	 dd ?
@@ -1545,9 +1618,6 @@ align 16
 
 
 
- ;   thread_params:  rd 130   ; params to threaded procs mem area
-
-
     whole_xres	    dw ?
     whole_yres	    dw ?
     xres_vard:
@@ -1561,7 +1631,8 @@ align 16
     edit_end_x	    dw ?
     edit_end_y	    dw ?
 
-    edge_s_d_ptr		  dd ?		   ; edge single - bit is zeroed
+    edge_s_d_ptr		  dd ?
+    ; edge single - bit is zeroed
     furs_ptr:			  dd ?,?,?,?
     screen_ptr			  dd ?
     Zbuffer_ptr 		  dd ?
@@ -1598,6 +1669,8 @@ align 16
 
     derv_nodes_rot	       rb 949148
     bssurface_derv_unpacked_c  rb 949148
+    ffd_verts		       rb 90000
+   align 16
     bez_patch_count	       dw ?
     bez_nodes_count	       dw ?
 
@@ -1618,23 +1691,25 @@ align 16
     pmemtex	     dd ?
     hwnd	     dd ?
     hdc 	     dd ?
+
    ; bmiheader	      BITMAPINFOHEADER ; screen
 ;    bmi1	       BITMAPINFOHEADER
+
     bmi 	     BITMAPINFOHEADER
     Mbmi	     BITMAPINFOHEADER ; menu scroll pipe
-    MPbmi	     BITMAPINFOHEADER ; menu
+  ;  MPbmi	      BITMAPINFOHEADER ; menu
     Pbmi	     BITMAPINFOHEADER ; prompt
-    Ibmi	     BITMAPINFOHEADER ; info
-    Bbmi	     BITMAPINFOHEADER ; Next Edit bar
+  ;  Ibmi	      BITMAPINFOHEADER ; info
+  ;  Bbmi	      BITMAPINFOHEADER ; Next Edit bar
     Wbmi	     BITMAPINFOHEADER ; Whole window
+    noise_buff	  rb 65536 * 2 + 1024
   align 16
     bump_map	  rb TEX_X * TEX_Y
     envmap	  rd TEX_X * TEX_Y
     color_map:	  rd TEX_X * TEX_Y
     texmap	  rd TEX_X * TEX_Y
   align 16
-;    menu_screen   rd MXRES * MYRES
-    menu_pipe	  rd MXPRES * MYPRES
+;    menu_pipe	   rd MXPRES * MYPRES
     prompt_screen rd PROMPTX * PROMPTY
     menu_screen   rd MXRES * MYRES
     info_screen   rd INFOX * INFOY

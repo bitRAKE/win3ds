@@ -1,74 +1,6 @@
-
-
 ; Calculating Bspline/Bezier curve procedures
 ; implementation in Fasm by macgub
 ; web	 : http://macgub.co.pl
-
-
-if 0
-calc_sinus:	; calc sinus of angle beetwen to flat surfaces
-   ; in:
-   ; xmm0 - first surface (normal vector): hi -> lo  [ 0 c  b  a ]
-   ; xmm1 - second surface (normal vect) : hi -> lo  [ 0 c1 b1 a1]
-   ; out:
-   ; xmm6 - desired sinus
-   ;
-   ; you may better interleave instructions to increase speed
-   push  ebp
-   mov	 ebp,esp
-   sub	 esp,50
-   and	 ebp,-16
-   .n1 equ [ebp-16]
-   .n2 equ [ebp-32]
-;   int3
-   andps  xmm0,[zero_hgst_dd]
-   andps  xmm1,[zero_hgst_dd]
-   movaps .n1,xmm0
-   movaps .n2,xmm1
-   mulps  xmm0,xmm0
-   mulps  xmm1,xmm1
-   haddps xmm0,xmm0
-   haddps xmm1,xmm1
-   haddps xmm0,xmm0
-   haddps xmm1,xmm1
-   mulss  xmm0,xmm1
-   movaps xmm4,.n1
-   shufps  xmm4,.n2, 10011001b	; c1 b1 c b
-   shufps  xmm4,xmm4,10000111b	; b1  b  c c1
-   movhlps xmm3,xmm4
-   mulps   xmm3,xmm4
-   movss   xmm4,xmm3
-   shufps  xmm3,xmm3,11100001b
-   subss   xmm4,xmm3
-   movaps  xmm1,.n1
-   shufps  xmm1,.n2, 10000010b	; c1 a1 a  c
-   movhlps xmm2,xmm1
-   mulps   xmm2,xmm1
-   movss   xmm1,xmm2
-   shufps  xmm2,xmm2,11100001b
-   subss   xmm1,xmm2
-   movaps  xmm5,.n1
-   shufps  xmm5,.n2, 01000100b	; b1 a1 b  a
-   shufps  xmm5,xmm5,00101101b	; a  a1 b1 b
-   movhlps xmm6,xmm5
-   mulps   xmm6,xmm5
-   movss   xmm5,xmm6
-   shufps  xmm6,xmm6,11100001b
-   subss   xmm6,xmm5
-   mulss   xmm4,xmm4
-   mulss   xmm1,xmm1
-   mulss   xmm6,xmm6
-   addss   xmm4,xmm1
-   addss   xmm6,xmm4
-   divss   xmm6,xmm0
-   sqrtss  xmm6,xmm6
-;   int3
-   add	   esp,50
-   pop	   ebp
-ret
-
-
-end if
 
 
 
@@ -77,9 +9,19 @@ init_long_pipe_derives:
 ; in: esi - first derive vertex
 ;     edi - ptr to destination derives
 ;     ecx - derives vertices count
+;     edx <> 0 - add noise
+
+    or	edx,edx
+    jz	@f
+
+    pushad
+    call  create_noise	; special for hrt object
+    popad
+  @@:
+
    push  ebp
    mov	 ebp,esp
-   sub	 esp,100
+   sub	 esp,104
 
    .cnt   equ dword[ebp-4]
    .one_d equ dword[ebp-8]
@@ -94,13 +36,23 @@ init_long_pipe_derives:
    .eesi  equ dword[ebp-76]
    .eedi  equ dword[ebp-80]
    .init_vert  equ [ebp-96]
+   .noise equ dword[ebp-100]
+
+
+   mov	.noise,edx
 
 
    mov	 .eesi,esi
    mov	 .eedi,edi
+  @@:
    fninit
    mov	 .cnt,ecx
+   or	  edx,edx
+   jz	  @f
+   shr	  .cnt,3
+  @@:
    shr	 .cnt,1
+
    fldpi
    fidiv .cnt
    fstp  .one_d
@@ -113,10 +65,20 @@ init_long_pipe_derives:
    fstp  .sinz
    fstp  .cosz
 
-   mov	 .cnt2,0
+   mov	   .cnt2,0
+   mov	   ebx,noise_buff
+   mov	    eax,1000
+   cvtsi2ss xmm7,eax
+   rcpss    xmm7,xmm7
+   shufps   xmm7,xmm7,11000000b
+   mov	    eax,300
+   cvtsi2ss xmm6,eax
+   rcpss    xmm6,xmm6
+   shufps   xmm6,xmm6,11000000b
 
-  @@:
+  .bbb2:
    push  ecx
+   push  ebx
    fld	 .one_d
    fimul .cnt2
    fsincos
@@ -137,12 +99,28 @@ init_long_pipe_derives:
    mov	 edi,.eedi
    lea	 ebx,.mx
    call  rotary
-
+   pop	 ebx
+   cmp	 .noise,0
+   je	 @f
+   sub	 edi,12
+   movq  xmm0,[ebx]
+   pxor  xmm1,xmm1
+   pcmpgtw   xmm1,xmm0
+   punpcklwd xmm0,xmm1
+   cvtdq2ps  xmm0,xmm0
+   subps     xmm0,xmm6
+   mulps     xmm0,xmm7
+   movups    xmm1,[edi]
+   addps     xmm1,xmm0
+   movups    [edi],xmm1
+;   add       ebx,30 * 6
+   add	     ebx,6
+ @@:
    add	 .eedi,12
    pop	 ecx
    inc	 .cnt2
    cmp	 ecx,.cnt2
-   jnz	 @b
+   jnz	 .bbb2
 
    mov	 esp,ebp
    pop	 ebp
@@ -150,7 +128,7 @@ ret
 
 
 
-calc_long_pipe:
+calc_long_curve:
 ; in:
 ;  eax - curve one segment steps count, must be divisable by 4
 ;  ebx - curve segments count
@@ -617,42 +595,32 @@ do_long_pipe:
 
   push ebp
   mov  ebp,esp
-  sub  esp,290
+  sub  esp,180
   and  ebp,-16
 
   .curve_vert_ptr equ [ebp-4]
   .curve_vert_c   equ [ebp-8]
-  .pipe_vert_ptr  equ [ebp-12]
   .radius	  equ [ebp-16]
   .rot_steps_c	  equ [ebp-20]
   .one_deg	  equ [ebp-24]
   .vert1	  equ [ebp-40]
   .vert2	  equ [ebp-56]
-  .cross	  equ [ebp-72]
-  .cosinus	  equ [ebp-76]
-  .sinus	  equ [ebp-80]
-  .mx		  equ [ebp-120]
-;  .counter	   equ dword [ebp-120]
-  .counter_edi	  equ dword [ebp-124]
-  .xedi 	  equ dword [ebp-128]
-  .xesi 	  equ dword [ebp-132]
-  .tri_list	  equ dword [ebp-136]
-  .radius_vec	  equ [ebp-160]
-  .point_to_rot   equ [ebp-176]
-  .vert_cnt	  equ dword [ebp-180]
-  .axx		  equ [ebp-184]
-  .cosinus	  equ [ebp-188] ; prev normal indicator
-  .sinus	  equ [ebp-192]
-  .prev_norm	  equ [ebp-192-16]   ; previous normal vector
-  .counter	  equ dword[ebp-224]
-  .prev_indic	  equ dword[ebp-228] ; prev normal indicator
+  .cosinus	  equ [ebp-60]
+  .sinus	  equ [ebp-64]
+  .radius_vec	  equ [ebp-80]
+
+  .counter_edi	  equ dword [ebp-84]
+  .xedi 	  equ dword [ebp-88]
+  .xesi 	  equ dword [ebp-92]
+  .tri_list	  equ dword [ebp-96]
+  .point_to_rot   equ	    [ebp-112]
+  .vert_cnt	  equ dword [ebp-116]
+  .counter	  equ dword [ebp-120]
+  .axx		  equ dword [ebp-124]
+  .mx		  equ	    [ebp-156]
 
 
-
-
-  mov	.prev_indic,0
   mov	.curve_vert_ptr,esi
- ; mov	 .pipe_vert_ptr,edi
   mov	.curve_vert_c,ecx
   mov	.tri_list,ebx
   mov	.rot_steps_c,eax
@@ -660,42 +628,16 @@ do_long_pipe:
   mov	.xesi,esi
   mov	.xedi,edi
 
-if 0
-
-  xor	   ecx,ecx
-  pxor	   xmm0,xmm0
- .lp:
-  movdqu   xmm1,[esi]
-  pcmpeqd  xmm1,xmm0
-  pmovmskb eax,xmm1
-  and	   eax,0xfff
-  cmp	   eax,0xfff
-  je	   @f
-  inc	   ecx
-  add	   esi,12
-  jmp	   .lp
- @@:
-  or	  ecx,ecx
-  jz	  .lp
-  mov	  .curve_vert_c,ecx
-
-end if
 
   movss    xmm0,[two_pi]
   cvtsi2ss xmm1,.rot_steps_c
   divss    xmm0,xmm1
   movss    .one_deg,xmm0
-
-
-  mov	.counter,0  ;-10
-  mov	.vert_cnt,0
+  xor	ebx,ebx
+  mov	.counter,ebx
+  mov	.vert_cnt,ebx
  .loop2:
- ; cmp	 .prev_indic,1
- ; jne	 @f
-  movaps xmm7,.radius_vec
-  andps  xmm7,[zero_hgst_dd]
-  movaps .prev_norm,xmm7
- ;@@:
+
   lea	ebx,.vert1
   mov	esi,.xesi
   lea	edi,[esi+12]
@@ -726,8 +668,8 @@ end if
 
 
  @@:
-
-  mov	 .counter_edi,0  ; rotary counter
+  xor	 ebx,ebx
+  mov	 .counter_edi,ebx  ; rotary counter
  .loop1:
   fninit
   fld	 dword .one_deg
@@ -760,7 +702,6 @@ end if
   mov	 ecx,.counter_edi
   cmp	 ecx,.rot_steps_c
   jnz	 .loop1
-  mov	 .prev_indic,1	; previous normal indicator
   add	 .xesi,12
   inc	 .counter
   mov	 ecx,.counter
@@ -768,19 +709,19 @@ end if
   jnz	 .loop2
 
 ; do triangles list
-
-  mov  .counter,0  ;18
+  xor  ebx,ebx
+  mov  .counter,ebx  ;18
   mov  esi,.tri_list
   mov  ebx,.rot_steps_c
   xor  eax,eax
   mov  ecx,.curve_vert_c
   sub  ecx,2
-;  add	ecx,9
  .oop:
   push ecx
   mov  ecx,.rot_steps_c
   mov  .axx,eax  ; .axx - variable nedeed to last triangle
-  dec  ecx    ;  of turn
+  dec  ecx	 ;  of turn
+
 
  @@:
   mov  dword[esi],eax
@@ -821,10 +762,9 @@ end if
 ; ecx, ebx ->  triangles count and vertices count of pipe.
 
 
-  add  esp,290
+  add  esp,180
   pop  ebp
 
 
 ret
-
 

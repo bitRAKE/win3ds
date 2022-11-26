@@ -1,6 +1,6 @@
 ; Texturing with bilinear filtering, real Phongs shading
-; and glass like effect (variable slices buffer for object)
-; parallel. Implemented in FASM by Maciej Guba.
+; and glass like effect (variable slices buffer for object).
+; Implemented in FASM by Maciej Guba.
 ;
 ; Thanks to many authors of tutorials and articles
 ; released in internet. Without them this proc wouldnt arise.
@@ -9,432 +9,12 @@
 
 ROUND2 equ 10
 
-glass_tex_tri_sl_var:
-;----Procedure render Phongs shaded triangle with z coord
-;----interpolation ( Catmull alghoritm ), each pixel is -
-;----covered by texture using bilinear filtering. Also --
-;----some depth independent, transparency effect occur in
-;----this proc. I normalize normal vector in every pixel
-;--------------in - eax - x1 shl 16 + y1 ----------------
-;------------------ ebx - x2 shl 16 + y2 ----------------
-;------------------ ecx - x3 shl 16 + y3 ----------------
-;------------------ esi - pointer to slices ptr buffer---
-;------------------  Every ptr points on depth history --
-;------------------  of pixel, if ptr=0 -> background ---
-;------------------  color, no depth history.------------
-;------------------ edi - pointer to screen buffer-------
-;------------------ edx - pointer to texture-------------
-;------------------ xmm0 - 1st normal vector ------------
-;------------------ xmm1 - 2cond normal vector ----------
-;------------------ xmm2 - 3rd normal vector ------------
-;------------------ xmm3 - normalized light vector ------
-;------------------ xmm4 - lo -> hi z1, z2, z3 coords----
-;------------------  as dwords floats -------------------
-;------------------ xmm5 - lo -> hi y_min, y_max, -------
-;------------------  x_min, x_max as dword integers -----
-;------------------ xmm6 - lo -> hi tx1, ty1, tx2, ------
-;------------------  ty2, tx3, ty3 as word, xres as------
-;------------------  dword integers----------------------
-;------------------ xmm7 - pointer to slices count buffer
-;------------------ stack - no parameters ---------------
-;--------------------------------------------------------
-;------------- procedure don't save registers !! --------
-
-
-  push	ebp
-  mov	ebp,esp
-  sub	esp,420
-  sub	ebp,144
-  and	ebp,0xfffffff0
-
-  .gtsv_1_nv equ [ebp+112]
-  .gtsv_2_nv equ [ebp+96]
-  .gtsv_3_nv equ [ebp+80]
-
-  .gtsv_cz2    equ [ebp+72]
-  .gtsv_cty2   equ [ebp+68]
-  .gtsv_ctx2   equ [ebp+64]
-
-  .gtsv_z3     equ [ebp+56]
-  .gtsv_z2     equ [ebp+52]
-  .gtsv_z1     equ [ebp+48]
-
-  .gtsv_x1     equ [ebp+42]
-  .gtsv_y1     equ [ebp+40]
-  .gtsv_x2     equ [ebp+38]
-  .gtsv_y2     equ [ebp+36]
-  .gtsv_x3     equ [ebp+34]
-  .gtsv_y3     equ [ebp+32]
-  .gtsv_ptrs_ptr equ  [ebp+128]    ; stencil (slices) buff
-  .gtsv_x_max	 equ  [ebp+28]
-  .gtsv_x_min	 equ  [ebp+24]
-  .gtsv_y_max	 equ  [ebp+20]
-  .gtsv_y_min	 equ  [ebp+16]
-  .gtsv_screen	 equ  [ebp+12]
-  .gtsv_dx12	 equ  [ebp+8]
-  .gtsv_dx13	 equ  [ebp+4]
-  .gtsv_dx23	 equ  [ebp]
-
-  .gtsv_dn12   equ [ebp-16]
-  .gtsv_dn13   equ [ebp-32]
-  .gtsv_dn23   equ [ebp-48]
-
-  .gtsv_cnv1   equ [ebp-64]  ; cur normal vectors
-  .gtsv_cnv2   equ [ebp-80]
-
-  .gtsv_cz1    equ [ebp-88]
-  .gtsv_cty1   equ [ebp-92]
-  .gtsv_ctx1   equ [ebp-96]
-
-  .gtsv_x_res  equ [ebp-100]
-
-  .gtsv_ty3    equ [ebp-102]
-  .gtsv_tx3    equ [ebp-104]
-  .gtsv_ty2    equ [ebp-106]
-  .gtsv_tx2    equ [ebp-108]
-  .gtsv_ty1    equ [ebp-110]
-  .gtsv_tx1    equ [ebp-112]
-
-  .gtsv_dz12   equ [ebp-120]
-  .gtsv_dty12  equ [ebp-124]
-  .gtsv_dtx12  equ [ebp-128]
-
-  .gtsv_dz13   equ [ebp-136]
-  .gtsv_dty13  equ [ebp-140]
-  .gtsv_dtx13  equ [ebp-144]
-
-  .gtsv_dz23   equ [ebp-152]
-  .gtsv_dty23  equ [ebp-156]
-  .gtsv_dtx23  equ [ebp-160]
-
-
-  .gtsv_tx_ptr equ [ebp-164]
-  .gtsv_cccnt_ptr equ [ebp-168]
-
-
-       movd   .gtsv_cccnt_ptr,xmm7
- .gtsv_sort3:		       ; sort triangle coordinates...
-       cmp     ax,bx
-       jle     .gtsv_sort1
-       xchg    eax,ebx
-       shufps  xmm4,xmm4,11100001b
-       shufps  xmm6,xmm6,11100001b
-       movaps  xmm7,xmm0
-       movaps  xmm0,xmm1
-       movaps  xmm1,xmm7
-
-
- .gtsv_sort1:
-       cmp	bx,cx
-       jle	.gtsv_sort2
-       xchg	ebx,ecx
-       shufps	xmm4,xmm4,11011000b
-       shufps	xmm6,xmm6,11011000b
-       movaps	xmm7,xmm1
-       movaps	xmm1,xmm2
-       movaps	xmm2,xmm7
-
-       jmp .gtsv_sort3
-
- .gtsv_sort2:
-
-    movaps  .gtsv_tx1,xmm6
-    movaps  .gtsv_z1,xmm4
-    mov     .gtsv_y1,eax
-    mov     .gtsv_y2,ebx
-    mov     .gtsv_y3,ecx
-    movdqa  .gtsv_y_min,xmm5
-
-
-if 0				; check if at last only fragment
-   packssdw xmm5,xmm5		; of triangle is in visable area
-   pshuflw  xmm5,xmm5,11011000b
-   movdqu   xmm7,.gtsv_y3
-   movdqa   xmm6,xmm5
-   pshufd   xmm5,xmm5,0  ; xmm5 lo-hi -> broadcasted y_min, x_min
-   pshufd   xmm6,xmm6,01010101b ;xmm6 -> brd y_max x_max
-   movdqa   xmm4,xmm7
-   pcmpgtw  xmm7,xmm5
-   pcmpgtw  xmm4,xmm6
-   pxor     xmm7,xmm4
-   pmovmskb eax,xmm7
-   and	    eax,0x00aaaaaa
-   or	    eax,eax
-
-   jz	    .gtsv_rpt_loop2_end
-end if
-
-   movaps   .gtsv_1_nv,xmm0
-   movaps   .gtsv_2_nv,xmm1
-   movaps   .gtsv_3_nv,xmm2
-   mov	    .gtsv_ptrs_ptr,esi
-   mov	    .gtsv_screen,edi
-   mov	    .gtsv_tx_ptr,edx
-
-
-       xorps	xmm7,xmm7
-       mov	bx,.gtsv_y2	  ; calc deltas
-       sub	bx,.gtsv_y1
-       jnz	.gtsv_rpt_dx12_make
-
-
-       movd	 dword .gtsv_dx12,xmm7
-       movaps	.gtsv_dtx12,xmm7
-       movaps	.gtsv_dn12,xmm7
-       jmp	.gtsv_rpt_dx12_done
-
-  .gtsv_rpt_dx12_make:
-       mov	ax,.gtsv_x2
-       sub	ax,.gtsv_x1
-       cwde
-       movsx	ebx,bx
-       shl	eax,ROUND2
-       cdq
-       idiv	ebx
-       mov	.gtsv_dx12,eax
-
-       cvtsi2ss xmm6,ebx
-       rcpss	xmm6,xmm6
-       shufps	xmm6,xmm6,0
-       movss	xmm5,.gtsv_z2
-       subss	xmm5,.gtsv_z1
-       mulss	xmm5,xmm6
-       movss	.gtsv_dz12,xmm5
-
-       movd	 xmm0,.gtsv_tx1
-       movd	 xmm2,.gtsv_tx2
-       punpcklwd xmm0,xmm7
-       punpcklwd xmm2,xmm7
-       psubd	 xmm2,xmm0
-       cvtdq2ps  xmm2,xmm2
-       mulps	 xmm2,xmm6
-       movlps	 .gtsv_dtx12,xmm2
-
-       movaps	xmm0,.gtsv_2_nv
-       subps	xmm0,.gtsv_1_nv
-       mulps	xmm0,xmm6
-       movaps	.gtsv_dn12,xmm0
-
-
-   .gtsv_rpt_dx12_done:
-
-       mov	bx,.gtsv_y3	  ; calc deltas
-       sub	bx,.gtsv_y1
-       jnz	.gtsv_rpt_dx13_make
-
-       movd	 dword .gtsv_dx13,xmm7
-       movaps	.gtsv_dtx13,xmm7
-       movaps	.gtsv_dn13,xmm7
-       jmp	.gtsv_rpt_dx13_done
-
-  .gtsv_rpt_dx13_make:
-       mov	ax,.gtsv_x3
-       sub	ax,.gtsv_x1
-       cwde
-       movsx	ebx,bx
-       shl	eax,ROUND2
-       cdq
-       idiv	ebx
-       mov	.gtsv_dx13,eax
-
-
-       cvtsi2ss xmm6,ebx
-       rcpss	xmm6,xmm6
-       shufps	xmm6,xmm6,0
-
-       movss	xmm5,.gtsv_z3
-       subss	xmm5,.gtsv_z1
-       mulss	xmm5,xmm6
-       movss	.gtsv_dz13,xmm5
-
-       movd	xmm0,.gtsv_tx1
-       movd	xmm2,.gtsv_tx3
-       punpcklwd xmm0,xmm7
-       punpcklwd xmm2,xmm7
-       psubd	 xmm2,xmm0
-       cvtdq2ps  xmm2,xmm2
-       mulps	 xmm2,xmm6
-       movlps	 .gtsv_dtx13,xmm2
-
-
-
-       movaps	xmm0,.gtsv_3_nv
-       subps	xmm0,.gtsv_1_nv
-       mulps	xmm0,xmm6
-       movaps	.gtsv_dn13,xmm0
-
-   .gtsv_rpt_dx13_done:
-
-       mov	bx,.gtsv_y3	  ; calc deltas
-       sub	bx,.gtsv_y2
-       jnz	.gtsv_rpt_dx23_make
-
-       movd	 dword .gtsv_dx23,xmm7
-       movaps	.gtsv_dtx23,xmm7
-       movaps	.gtsv_dn23,xmm7
-       jmp	.gtsv_rpt_dx23_done
-
-  .gtsv_rpt_dx23_make:
-       mov	ax,.gtsv_x3
-       sub	ax,.gtsv_x2
-       cwde
-       movsx	ebx,bx
-       shl	eax,ROUND2
-       cdq
-       idiv	ebx
-       mov	.gtsv_dx23,eax
-
-       cvtsi2ss xmm6,ebx
-       rcpss	xmm6,xmm6
-       shufps	xmm6,xmm6,0
-       movss	xmm5,.gtsv_z3
-       subss	xmm5,.gtsv_z2
-       mulss	xmm5,xmm6
-       movss	.gtsv_dz23,xmm5
-
-       movd	 xmm0,.gtsv_tx2
-       movd	 xmm2,.gtsv_tx3
-       punpcklwd xmm0,xmm7
-       punpcklwd xmm2,xmm7
-       psubd	 xmm2,xmm0
-       cvtdq2ps  xmm2,xmm2
-       mulps	 xmm2,xmm6
-       movlps	 .gtsv_dtx23,xmm2
-
-
-
-
-       movaps	xmm0,.gtsv_3_nv
-       subps	xmm0,.gtsv_2_nv
-       mulps	xmm0,xmm6
-       movaps	.gtsv_dn23,xmm0
-
-   .gtsv_rpt_dx23_done:
-
-       movsx   eax,word .gtsv_x1
-       shl     eax,ROUND2
-       mov     ebx,eax
-       mov     edx,.gtsv_z1
-       movd    xmm1,.gtsv_tx1
-
-       punpcklwd xmm1,xmm7
-       cvtdq2ps  xmm1,xmm1
-
-       mov     .gtsv_cz1,edx
-       mov     .gtsv_cz2,edx
-       movaps  xmm0,.gtsv_1_nv
-       movlps  .gtsv_ctx1,xmm1
-       movlps  .gtsv_ctx2,xmm1
-       movaps  .gtsv_cnv1,xmm0
-       movaps  .gtsv_cnv2,xmm0
-       movaps  xmm1,xmm0
-       movaps  xmm3,.gtsv_ctx1
-       movaps  xmm5,xmm3
-
-       movsx	ecx,word .gtsv_y1
-       cmp	cx,.gtsv_y2
-
-       jge	.gtsv_rpt_loop1_end
-
-    .gtsv_rpt_loop1:
-       pushad
-
-       movaps	xmm2,.gtsv_y_min
-       movd	xmm6,.gtsv_x_res
-       movd	xmm7,.gtsv_cccnt_ptr
-       sar	ebx,ROUND2
-       sar	eax,ROUND2
-       mov	edx,.gtsv_tx_ptr
-       mov	edi,.gtsv_screen
-
-       mov	esi,.gtsv_ptrs_ptr
-
-       call	glass_tex_line_sl_var
-
-       popad
-       movaps	xmm0,.gtsv_cnv1
-       movaps	xmm1,.gtsv_cnv2
-       movaps	xmm3,.gtsv_ctx1
-       movaps	xmm5,.gtsv_ctx2
-       addps	xmm0,.gtsv_dn13
-       addps	xmm1,.gtsv_dn12
-       addps	xmm3,.gtsv_dtx13
-       addps	xmm5,.gtsv_dtx12
-       add	eax,.gtsv_dx13
-       add	ebx,.gtsv_dx12
-
-       movaps	.gtsv_cnv1,xmm0
-       movaps	.gtsv_cnv2,xmm1
-       movaps	.gtsv_ctx1,xmm3
-       movaps	.gtsv_ctx2,xmm5
-       inc	ecx
-       cmp	cx,.gtsv_y2
-       jl	.gtsv_rpt_loop1
-
-
-   .gtsv_rpt_loop1_end:
-       movsx	ecx,word .gtsv_y2
-       cmp	cx,.gtsv_y3
-       jge	.gtsv_rpt_loop2_end
-
-       movsx	ebx,word .gtsv_x2	    ; eax - cur x1
-       shl	ebx,ROUND2	       ; ebx - cur x2
-       push	dword .gtsv_z2
-       pop	dword .gtsv_cz2
-       movd	xmm5,.gtsv_tx2
-       pxor	xmm2,xmm2
-       punpcklwd xmm5,xmm2
-       cvtdq2ps xmm5,xmm5
-       movlps	.gtsv_ctx2,xmm5
-       movaps	xmm1,.gtsv_2_nv
-       movaps	.gtsv_cnv2,xmm1
-       movaps	xmm5,.gtsv_ctx2
-
-
-     .gtsv_rpt_loop2:
-       pushad
-
-       movaps	xmm2,.gtsv_y_min
-       sar	ebx,ROUND2
-       sar	eax,ROUND2
-       mov	edx,.gtsv_tx_ptr
-       mov	edi,.gtsv_screen
-       mov	esi,.gtsv_ptrs_ptr
-       movd	xmm6,.gtsv_x_res
-       movd	xmm7,.gtsv_cccnt_ptr
-       call	glass_tex_line_sl_var
-
-       popad
-       movaps	xmm0,.gtsv_cnv1
-       movaps	xmm1,.gtsv_cnv2
-       movaps	xmm3,.gtsv_ctx1
-       movaps	xmm5,.gtsv_ctx2
-       addps	xmm0,.gtsv_dn13
-       addps	xmm1,.gtsv_dn23
-       addps	xmm3,.gtsv_dtx13
-       addps	xmm5,.gtsv_dtx23
-
-       add	eax,.gtsv_dx13
-       add	ebx,.gtsv_dx23
-
-       movaps	.gtsv_cnv1,xmm0
-       movaps	.gtsv_cnv2,xmm1
-       movaps	.gtsv_ctx1,xmm3
-       movaps	.gtsv_ctx2,xmm5
-
-
-       inc	ecx
-       cmp	cx,.gtsv_y3
-       jl	.gtsv_rpt_loop2
-
-    .gtsv_second_cause:  ;dx13 > dx12
-
-    .gtsv_rpt_loop2_end:
-
-      add   esp,420
-      pop   ebp
-
-ret
+;glass_tex_tri_sl_var:
+;----Procedure render Phongs shaded horizontal line with-
+;----z coord interpolation, each pixel is covered by ----
+;----texture using bilinear filtering; with also  some --
+;----weighted, sorted (pixel precision) transparency ----
+;----effect.. I normalize normal vector in every pixel --
 
 glass_tex_line_sl_var:
 ; in:
@@ -445,12 +25,14 @@ glass_tex_line_sl_var:
 ;    xmm2 - lo -> hi y_min, y_max, x_min, x_max
 ;	    as dword integers
 ;    xmm4 - normalized light vector ;;; unused now
-;    xmm7 - cnt_ptr
 ;    eax - x1
 ;    ebx - x2
 ;    ecx - y
 ;    edi - screen buffer
 ;    esi - pointer of pointers to slices buffer
+;	   Every ptr adress depth history of pixel,
+;	   if ptr=0 -> background color, no depth
+;	   history.
 ;    edx - texture pointer (handle)
 ;    xmm6 - lowest dword x_res as integer
 
@@ -513,6 +95,7 @@ glass_tex_line_sl_var:
 	cmp	cx,.gtsvl_y_max
 	jge	.end_line
 	mov	.ylvs,ecx
+	movd	xmm7,[slices_counter_ptr]
 	movd	.gtsvl_cnt_ptr,xmm7
 	cmp	 eax,ebx
 	je	 .end_line
@@ -657,12 +240,16 @@ glass_tex_line_sl_var:
 	mulps	  xmm4,xmm4
 	mulps	  xmm4,xmm4
 	mulps	  xmm4,[eax+48]
+    ;	 int3
+	jmp	  .on_ref
 
      .no_reflective:
 	maxps	 xmm0,.zzero
 	mulps	 xmm0,[eax+16]
 	addps	 xmm4,xmm0
+  ;    .on_ref:
 	addps	 xmm4,[eax+32]
+      .on_ref:
 	maxps	 xmm5,xmm4
 	add	 eax,64
 	cmp	 eax,lights_aligned_end
@@ -720,12 +307,18 @@ glass_tex_line_sl_var:
 
 	mulps	  xmm5,xmm7
 
-	sub	  .gtsvl_sl_c,10
-	neg	  .gtsvl_sl_c
-	cvtsi2ss  xmm0,.gtsvl_sl_c
-	mulss	  xmm0,[peeling_particle]
-	shufps	  xmm0,xmm0,0
-	mulps	  xmm5,xmm0
+    ;	 sub	   .gtsvl_sl_c,10
+    ;	 neg	   .gtsvl_sl_c
+	mov	  eax,.gtsvl_sl_c
+	mov	  ecx,6
+	cmp	  eax,ecx
+	cmova	  eax,ecx
+	shl	  eax,4
+	add	  eax,slices_factor1
+     ;	 cvtsi2ss  xmm0,.gtsvl_sl_c
+     ;	 mulss	   xmm0,[peeling_particle]
+     ;	 shufps    xmm0,xmm0,0
+	mulps	  xmm5,[eax]  ;xmm0
      .final:
 
 	minps	  xmm5,[word_max_f]

@@ -3,7 +3,7 @@
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
- program:   Win3ds33 - *.3ds / *.asc files viewer + demonstration of
+ program:   Win3ds34 - *.3ds / *.asc files viewer + demonstration of
 	    several graphics effects + tiny based on Bezier curves and
 	    patches 3d objects editor + some manipulation on 3d mesh
 	    routines.
@@ -33,6 +33,8 @@
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
 
  User interface buttons description.
 
@@ -111,8 +113,8 @@
       button to 'Whol' means whole object teslation after
       pressing button described now ('do triang.'). Setting
       't&d wh|pos' button flag to 'posi' means teslate only
-      positiv (+) z cooficient vertices based faces. Flag
-      'whol' -	teslate both positiv/negative z coord vert
+      positiv (+) z coordinates vertices based faces. Flag
+      'whol' -	teslate both positiv/negative z coordinates vertices
       based faces...  To apply correct iteration teslation
       of only fragment of object, removing all cracks (see
       'Rm cracks' button descriptiton) is obligatory, all
@@ -132,8 +134,8 @@
       C / 'set t. col' - set color that will by bypassed when
       displacement occured, options - black, white.
 
-      F / 'dsp. factor' - set diplacement factor, determine bumps
-      that make displacement higher or lower.
+      F / 'dsp. factor' - set diplacement factor, determine
+      displaced bumps that make displacement higher or lower.
 
       B / 'bezier sr.' button - select Bezier patches, witch will be
       calculated and displayed. Now are prdefined three Bezier-patch
@@ -146,6 +148,8 @@
       button. 'set ap tol' button sets haw much /near/ vertices to
       collapse should be. This button also determine spaces beetwen
       cloned/copied object (see 'make serie' button description).
+      Also using this button user can change pipe diameter.
+      Operation after hitting 'Long pipe' button.
 
       E / 'b.der.edit' button - draw Bezier derives, selected by B
       key, 'bezier sr.'button. Posiblity to edit Bezier patches by
@@ -175,8 +179,8 @@
       button on yellow bar - moving node, hold right mouse button and
       move mouset - rotate pipe project. By  pressing once again
       'Long pipe ' button -> set flag 'calc' - calculate and render
-      pipe. After next pressing 'Long pipe' butt base object is
-      currenty displayed.
+      pipe, diameter according to flag of 'set ap tol' . After next
+      pressing 'Long pipe' butt base object is currenty displayed.
 
       'culling' button switch backface culling default set 'off'.
 
@@ -189,27 +193,29 @@
       'Lp quality' - determine long pipe object quality (triangles
       count per segment.
 
-      H / 'NextM edit' menu button - Draw /next edit area/ that allow
-      basic edition on /next/ 3d object - (joined to earliest
-      loaded mesh (use key 'M'). Draws bar I called /next edit area/
+      H / 'NextM edit' menu button - Draw /Next edit area/ that allow
+      basic edition on /Next/ 3d object - (joined to earliest
+      loaded mesh (use key 'M'). Draws bar I called /Next edit area/
       below menu buttons and info area. If flag appropiate to this
-      button is set  on 'Nx. o': blue bar on this /next edit
+      button is set  on 'Nx. o': blue bar on this /Next edit
       area/ determines 'X','Y' position, violet bar determines
       'Z' position, yellow bar determies scale of loaded freshly
       new part of mesh, red bar position - allow rotate around center
       point this part of 3d object, green bar allow unregular scale,
-      only along 'X' and 'Y' axis. Moving bars (with mouse and
-      its left button) perform change parameters described above.
-      Only vertical position of violet and yellow bars can be changed.
-      For now drawing and edition using this /next edit area/
-      requires enough (about 950 pixels) vertical resolution to
-      displaying correctly. If flag appropiate to this button is set
-      on 'chun' it enables separate chunk edition posibility.
-      Press 'Show chunk' button and set its flag to 'on' - app will
-      display bar on every triangle, unique to chunk posessed this tri.
-      Click with left mouse button on bar and choose current chunk you
-      will edit. Colored bars on /next edit area/ now describes chunk
-      editing posibilities.
+      only along 'X' and 'Y' axis.  White bars - set bend of object
+      Bezier curve dependent (bend work only of selected chunk - see
+      below). Moving bars (with mouse and its left button) perform
+      change parameters described above. Only vertical position of
+      violet and yellow bars can be changed. For now drawing and
+      edition using this /Next edit area/ requires enough (about
+      950 pixels) vertical resolution to displaying correctly.
+      If flag appropiate to this button is set on 'chun' it enables
+      separate chunk edition posibility. Press 'Show chunk' button
+      and set its flag to 'on' - app will display bar on every
+      triangle, unique to chunk posessed this tri. Click with left
+      mouse button on bar and choose current chunk you will edit.
+      Colored bars on /Next edit area/ now describes chunk editing
+      posibilities.
 
       'Rm red ver' button - removing redundand vertices, according
       to aproximation tolerancy value (use 'set ap tol' button to
@@ -217,8 +223,8 @@
       option is processed only on verts placed in teslate area -
       set this area using 'set t.area' button.
 
-      O / 'Draw norm.' button - when flag of this button is set on 'tri.'
-      drawing faces (triangles), when on 'vert' drawing vertices
+      O / 'Draw norm.' button - when flag of this button is set on
+      'tri.' drawing faces (triangles), when on 'vert' drawing vertices
       dependent normal vectors.
 
       R / 'Z rdu care' button - when set 'on' - take care about 'Z'
@@ -313,7 +319,6 @@
       possesed by this edge. Routine adjacent to this button cure this
       situation. Only vertces thats are in the middle of edge are
       computed, so operations may require repeating to patch all cracks.
-      In some situations whole object may stay "one chunk mesh".
       Removing all cracks is obligatory to perform correctly teslate/
       /triangulation operation when not whole object is affected.
       See 'do triang.' button description.	
@@ -347,16 +352,31 @@
       determines 'set ap tol' button flag/value.
 
       'sort chunks' - sort triangles list according to detected manifold
-      chunks. Also do chunks struct - describes min, max, middle vertices
-      coordinates in chunk.
+      chunks. Also do chunks structure - describes min, max, middle vertices
+      coordinates in chunk. I tried rearange vertices list - tried perform
+      situation when every chunk has one continous part of this list. But
+      now its to buggy.
+
+
+      'Submit obj' - this button allow submit changes after ex. separate chunks
+      edition.
+
+      'Zero Next' button - allow seting /Next variables/ - showed as color
+      bars on /Next edit area/ to its start position.
+
+      'Mirror ch.' - allow perform mirror X axis depend reflection of
+      chosen chunk. First display chunks using 'Show chunk' button.
+      Set flag of button I describe in this paragraph to 'on' and click
+      mouse left button on bar visulise chunk you want to mirror.
+
 
       X key - load texture (raw format 512X512 pixels 24bit 0xRRGGBB).
-	 I tried bmp format, (uncompressed 24, 8, 4bit win/os2 versions)
-	 but it is very buggy.
+	 I tried bmp format, (uncompressed 24, 8, 4bit win and os2
+	 versions) but it is very buggy.
 
       N key - load new mesh (old will be abandoned).
 
-      M key - load new mesh and join it to the old, (Posibility to edit
+      M key - load new mesh and join it to the old; Posibility to edit
 	      position of fresh load mesh using 'NextM edit' button.
 	      See description of this button for details.
 
@@ -369,13 +389,13 @@
 
 
       General note about implemented operations. - Some of it may run teribly
-      slow aspecially on 'large' objects. Maybye some tests for low detail objects
-      may prevent your speed disapointing. Note that even operations on small
-      objects may be slow, bacause way of sloving problem.
+      slow aspecially on 'large' objects. Maybye some tests for low detail 
+      objects may prevent your speed disapointing. Note that even operations 
+      on small objects may be slow, bacause way of sloving problem.
       Its 32 bit app, so object above ~10 000 000 vertices/faces may be to big
       for 4GB RAM limit - some operations alloc temporaly many memory (because
       using mem greedy pivot lists). Many operation cannot be launched	parallel
-      in the same time (ex. editing).
+      in the same time (ex. editing - chunks - bezier patches - long pipes).
 
 
 

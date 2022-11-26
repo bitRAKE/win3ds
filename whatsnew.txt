@@ -1,47 +1,61 @@
-What's new in version 33?
+What's new in version 34?
 
-1. I try unify first stage of some rendering triangle functions -
-   (first sorting triangle cooef, two loops of horizontal line calling).
-    For real Phong based functions first phase resides in glass_tex.inc file,
-   for some others in bump_tex.inc file. 
-2. In real Phong lighting model based functions, in case it contains texturing
-   component I pass tex params as floats. All RP but peeling function have this
-   feature.
-3. I add sort chunks button. It performs chunks sorting, and preparing some
-   chunks info struct - contains max, min, middle of vertices, whole triangles
-   number in chunk.
-4. I renew removing cracks proc. Now dont destroyed manifold structure of object,
-   works faster.
-5. I add editing separate chunks posibility (rotate, scale, translate/move in x,
-   y and z direction).
-6. I renew teslate triangles with at last one collided edge and at last on inside
-   vertex procedure.
-7. Old bug - non correct generating long pipes was removed.
-9. I abandon pcx texture using (routines by Thomas Matys) - it is GPLed, and
-   I for know release my app without licence - I dont took right, definitive 
-   decision about it.
-9. Besides above I tried made some refractoring code cleaning effort..
+1. I introduce selected chunk 'bend' edition posibility.
+
+2. I add possibility to mirror reflection (according x axis)
+   of selected manifold chunk.
+
+3. I add routines to optimize object. Every chunk has sorted,
+   coninuus part in vertices list. (For now I disabled its - 
+   to buggy.   
 
 
-Knowed bugs/release info:
+4. Now texture coordinates  passed to peeling procedure
+   (weighted sorted transparency) are  float.
 
-1. App don't display shadows in point light rendering model.
-2. 'Z' coord problems in flat - integer Z model. I think all
-   this model procs are to throw out - its redundant (even worse)
-   comparing to flat with float z interpolation model.
-3. Displaying normal vectors - not works in all displaying models.
-4. App is unstable - it may crash in any time - be ready..
+5. I introduce new procedural generated 3d mesh - under
+   'cur object' button- need furnish...
+
+6. I remove some previus (33) version bugs - non correct
+   motion blurr, non rendered shadows in corresponding
+   render model.
+
+8. I done more refractoring, cleaning code work. So I tried,
+   unify edition routines - universal 'edit_particle_no' 
+   variable. It describes vertex, face, edge, chunks, pipe
+   derives index No. I unify edition submitting, some
+   triangles first step calling, decrease size of loops
+   and other minor changes.
+
+9. I assume that best testing soft is using it. So try done
+   a few meshes, add new options I currently need. I gives
+   me some fun and makes detect and isolate some bugs easier.
+   I done one ilustrated pdf to describe, how I build one of
+   this 3d objects..
 
 
-My applications, documents I generate; perhaps knowledge (still tiny
-comparing to most people) about programming, rendering 3d; is based
-on work, repeating, rethinking about some aspects I am busy. I dont
-know if large amount of people are intrested in reading, using this
-garbage. Anyway, I hope, at last few people get something /good/
-from my stuff...
 
-If you use my app, regularly using /save obj./ button will prevent
-data loose..
 
-				  Maciej Guba, October 2022.
+   Bugs I noticed:
+
+1. When Bezier patches option is processed and derives lines
+   and nodes are displayed usually (unstable) after switching
+   'tea spoon' object app crashes.
+
+2. Some (complex) models are non correctly triangulated.
+   ('do triang.' button).
+
+3. Dont correct ray shadow rendering - try first stop animation
+   'run / stop' button - need investigation..
+
+4. Similar to ver 33 problems: normal vectors displaying non
+   correct in every rendering model, flat shading with fixed
+   point z coordinate model non correct image...
+
+5. "Crazy" edges count info at every object info update..
+
+6. App is unstable - regularly using /save obj./ button will 
+   prevent data loose..
+
+				  Maciej Guba, November 2022.
 				  

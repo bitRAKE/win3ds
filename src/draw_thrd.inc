@@ -122,27 +122,6 @@ draw_thread:	    ; in: eax - thread number; 0 - first thread
    ;	 cmove	    eax,.i12  ;edi
    ;	 mov	    .env_hint,eax
 	cmove	   ebx,[blt]  ;bump_tex_line_z
-
-	cmp	   dl,18
-	cmove	   ebx,.glass_tex_line
-	cmove	   esi,.slices_ptrs_buff_ptr
-
-	cmp	   dl,16
-	cmove	   ebx,.r_phg_bf_line_z
-	cmove	   esi,.zbuf
-
-	cmp	   dl,19
-	cmove	   ebx,.glass_tex_line_sl
-	cmove	   esi,.zbuf
-
-	cmp	   dl,17
-	cmove	   ebx,.glass_line
-	cmove	   esi,.slices_ptrs_buff_ptr
-
-	cmp	   dl,15
-	cmove	   esi,.slices_ptrs_buff_ptr
-	cmove	   ebx,.real_phg_line_col
-
 	mov	   .tx_line,ebx
 	mov	   .tx_esi,esi
 	mov	   .env_hint,eax
@@ -523,8 +502,8 @@ draw_thread:	    ; in: eax - thread number; 0 - first thread
     je	  .fur
     cmp   al,100  ; ray shadow mark
     je	  .ray_s
-    cmp   al,15
-    jge   .glass_tex
+  ;  cmp   al,15
+  ;  jge   .glass_tex
 
 
      .grd_draw: 	       ;****Gouraud shading****
@@ -541,7 +520,7 @@ draw_thread:	    ; in: eax - thread number; 0 - first thread
 	call	  gouraud_triangle_z
 	jmp	  .end_draw
 
-
+  if 0
    .glass_tex:	     ; all but fur and peel real phg based models
 
        ; xmm5 - lo -> hi y_min, y_max, x_min, x_max as dword integers -
@@ -563,7 +542,7 @@ draw_thread:	    ; in: eax - thread number; 0 - first thread
 	call	   glass_tex_tri
 	jmp	   .end_draw
 
-
+  end if
     .grd_tex:
 	push	  word .y_max
 	push	  word .y_min
@@ -708,12 +687,13 @@ draw_thread:	    ; in: eax - thread number; 0 - first thread
 	jmp	.end_draw
 
      .ray_s:
+	emms
 	lea	eax,.last_ptr
 	movd	mm6,eax
 	mov	eax,[.xy1]
-	mov	ebx,[.xy2]
+	mov	ebx,[.xy2]		;  Zbuffer_ptr]
 	mov	ecx,[.xy3]
-	mov	esi,.slices_ptrs_buff_ptr    ;.zbuf
+	mov	esi,[slices_ptrs_buff_ptr] ;.slices_ptrs_buff_ptr    ;.zbuf
 	mov	edi,.scr
 	movd	mm7,.cur_tri
 	call	ray_shd

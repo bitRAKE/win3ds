@@ -205,6 +205,59 @@ read_texture:
 
 
  .1_bit_bmp:
+  if 0
+    add   ebx,TEX_X/8
+    mov   .begin,ebx
+
+    mov   edi,texmap
+    mov   esi,.endf
+    xor   ebx,ebx
+  .l21b:
+;
+;    push  ebx
+    xor   ebx,ebx
+  .l11b:
+    push  ebx
+    push  esi
+    and   ebx,TEX_X - 1
+    mov   ecx,ebx
+    and   ecx,0xff
+    mov   edx,ebx
+    shr   edx,8
+    sub   esi,edx
+    movzx eax,byte[esi]
+    shr   eax,cl
+    cmp   eax,1
+    jne   @f
+    or	  eax,-1
+   @@:
+    cld
+    stosd
+    pop   esi
+    pop   ebx
+    inc   ebx
+    cmp   ebx,.width
+    jne   .l11b
+
+    mov   eax,.width
+    shr   eax,8
+    sub   esi,eax
+    cmp   esi,.begin
+    ja	  .l21b
+  ;  jna   .skip
+
+;    pop   ebx
+;    inc   ebx
+;    cmp   ebx,TEX_Y  ;.lh
+;    jne   .l21b
+
+;    jmp  .end
+;   .skip:
+;    pop  ebx
+end if
+    jmp  .end
+
+
 
 
  .4_bit_bmp:

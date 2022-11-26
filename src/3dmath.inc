@@ -99,9 +99,9 @@ reverse_mx_3x3:
   jne  @f
   int3
  @@:
- ; fld1
- ; fdiv dword[.det]
- ; fstp dword[.det]
+  fld1
+  fdiv dword[.det]
+  fstp dword[.det]
 
   fld  dword[esi+16]
   fmul dword[esi+32]
@@ -109,7 +109,7 @@ reverse_mx_3x3:
   fmul dword[esi+28]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi]
 
   fld  dword[esi+8]
@@ -118,7 +118,7 @@ reverse_mx_3x3:
   fmul dword[esi+32]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+4]
 
   fld  dword[esi+4]
@@ -127,7 +127,7 @@ reverse_mx_3x3:
   fmul dword[esi+16]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+8]
 
   fld  dword[esi+20]
@@ -136,7 +136,7 @@ reverse_mx_3x3:
   fmul dword[esi+32]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+12]
 
   fld  dword[esi]
@@ -145,7 +145,7 @@ reverse_mx_3x3:
   fmul dword[esi+24]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+16]
 
   fld  dword[esi+8]
@@ -154,7 +154,7 @@ reverse_mx_3x3:
   fmul dword[esi+20]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+20]
 
   fld  dword[esi+12]
@@ -163,7 +163,7 @@ reverse_mx_3x3:
   fmul dword[esi+24]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+24]
 
   fld  dword[esi+4]
@@ -172,7 +172,7 @@ reverse_mx_3x3:
   fmul dword[esi+28]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+28]
 
   fld  dword[esi]
@@ -181,7 +181,7 @@ reverse_mx_3x3:
   fmul dword[esi+12]
   fchs
   faddp
-  fdiv dword[.det]
+  fmul dword[.det]
   fstp dword[edi+32]
 
 
@@ -218,9 +218,9 @@ cross_product:
 ret
 cross_aligned:
       movaps  xmm0,[esi]
-      movaps  xmm1,[esi]
       movaps  xmm2,[edi]
-      movaps  xmm3,[edi]
+      movaps  xmm1,xmm0
+      movaps  xmm3,xmm2
       shufps  xmm0,xmm0,00001001b
       shufps  xmm1,xmm1,00010010b
       shufps  xmm2,xmm2,00010010b
@@ -436,7 +436,7 @@ rotary:
 ;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;	ecx - number of points(normals)
 
-    push     ebp
+  ;  push     ebp
 
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+12]
@@ -460,7 +460,7 @@ rotary:
     add      edi,12
     loop     .again
 
-    pop      ebp
+  ;  pop      ebp
 
 ret
 
