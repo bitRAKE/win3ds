@@ -13,28 +13,28 @@ vec_z equ 8
 ;---------------------- out : none ------------------------
 
 make_vector_r:
-	movups xmm0,[edi]
-	movups xmm1,[esi]
-	subps  xmm0,xmm1
-	movhlps xmm1,xmm0
-	movlps [ebx],xmm0
-	movss  [ebx+8],xmm1
+        movups xmm0,[edi]
+        movups xmm1,[esi]
+        subps  xmm0,xmm1
+        movhlps xmm1,xmm0
+        movlps [ebx],xmm0
+        movss  [ebx+8],xmm1
 ret
 
 
-;double determinant =	 +A(0,0)*(A(1,1)*A(2,2)-A(2,1)*A(1,2))
-;			 -A(0,1)*(A(1,0)*A(2,2)-A(1,2)*A(2,0))
-;			 +A(0,2)*(A(1,0)*A(2,1)-A(1,1)*A(2,0));
+;double determinant =    +A(0,0)*(A(1,1)*A(2,2)-A(2,1)*A(1,2))
+;                        -A(0,1)*(A(1,0)*A(2,2)-A(1,2)*A(2,0))
+;                        +A(0,2)*(A(1,0)*A(2,1)-A(1,1)*A(2,0));
 ;ouble invdet = 1/determinant;
-;result(0,0) =	(A(1,1)*A(2,2)-A(2,1)*A(1,2))*invdet;
+;result(0,0) =  (A(1,1)*A(2,2)-A(2,1)*A(1,2))*invdet;
 ;result(1,0) = -(A(0,1)*A(2,2)-A(0,2)*A(2,1))*invdet;
-;result(2,0) =	(A(0,1)*A(1,2)-A(0,2)*A(1,1))*invdet;
+;result(2,0) =  (A(0,1)*A(1,2)-A(0,2)*A(1,1))*invdet;
 ;result(0,1) = -(A(1,0)*A(2,2)-A(1,2)*A(2,0))*invdet;
-;result(1,1) =	(A(0,0)*A(2,2)-A(0,2)*A(2,0))*invdet;
+;result(1,1) =  (A(0,0)*A(2,2)-A(0,2)*A(2,0))*invdet;
 ;result(2,1) = -(A(0,0)*A(1,2)-A(1,0)*A(0,2))*invdet;
-;result(0,2) =	(A(1,0)*A(2,1)-A(2,0)*A(1,1))*invdet;
+;result(0,2) =  (A(1,0)*A(2,1)-A(2,0)*A(1,1))*invdet;
 ;result(1,2) = -(A(0,0)*A(2,1)-A(2,0)*A(0,1))*invdet;
-;result(2,2) =	(A(0,0)*A(1,1)-A(1,0)*A(0,1))*invdet;
+;result(2,2) =  (A(0,0)*A(1,1)-A(1,0)*A(0,1))*invdet;
 
 
 
@@ -44,16 +44,16 @@ ret
  ;  movaps xmm3,xmm0
  ;  movaps xmm4,xmm1
    
- ;  punpckldq xmm3,xmm1    ; xmm3	+16  +4   +12  +0
+ ;  punpckldq xmm3,xmm1    ; xmm3       +16  +4   +12  +0
  ;  movlps xmm3,xmm0
- ;  movhps xmm3,xmm1	   ; m3 -     1,0  0,1 1,0 0,0
+ ;  movhps xmm3,xmm1       ; m3 -     1,0  0,1 1,0 0,0
 
 ;  movups  xmm0,[esi]
 ;  movups  xmm1,[esi+12]
 ;  movups  xmm2,[esi+20]
 ;  movaps  xmm6,xmm2
-;  shufps  xmm3,xmm0,11111001b	  ; +8 +4
-;  shufps  xmm5,xmm2,11110111b	  ;
+;  shufps  xmm3,xmm0,11111001b    ; +8 +4
+;  shufps  xmm5,xmm2,11110111b    ;
 ;  shufps  xmm4,xmm1,1111
    
 
@@ -62,10 +62,10 @@ reverse_mx_3x3:
 ; esi - source matrix
 ; edi - desired reversed matrix
 
-  push	ebp
-  mov	ebp,esp
-  sub	esp,4
-  .det	equ  ebp-4
+  push  ebp
+  mov   ebp,esp
+  sub   esp,4
+  .det  equ  ebp-4
 
   fninit
   fld  dword[esi]
@@ -269,12 +269,12 @@ ret
 ;------------------ xmm0 - broadcasted dot-product
 dot_product1:
 
-	movups	xmm0,[esi]
-	movups	xmm1,[edi]
-	andps	xmm0,[zero_hgst]
-	mulps	xmm0,xmm1
-	haddps	xmm0,xmm0
-	haddps	xmm0,xmm0
+        movups  xmm0,[esi]
+        movups  xmm1,[edi]
+        andps   xmm0,[zero_hgst]
+        mulps   xmm0,xmm1
+        haddps  xmm0,xmm0
+        haddps  xmm0,xmm0
 
 ret
 
@@ -283,7 +283,7 @@ make_matrixX:
 ; in:  eax, ebx, edx  - rot params;  edi - ptr to  desired matrix
 
    push   ebp
-   mov	  ebp,esp
+   mov    ebp,esp
 
   .cosxx   equ dword[ebp-20]
   .sinxx   equ [ebp-24]
@@ -293,35 +293,35 @@ make_matrixX:
   .sinzx   equ [ebp-40]
 
 
-    sub 	esp,40
-    mov 	ecx,sin_cos_tab256
-    and 	edx,0xff
-    shl 	edx,3
-    add 	edx,ecx  ;sin_cos_tab256
-    movlps	xmm0,[edx]
-    movlps	.sinxx,xmm0
+    sub         esp,40
+    mov         ecx,sin_cos_tab256
+    and         edx,0xff
+    shl         edx,3
+    add         edx,ecx  ;sin_cos_tab256
+    movlps      xmm0,[edx]
+    movlps      .sinxx,xmm0
 
-    and 	ebx,0xff
-    shl 	ebx,3
-    add 	ebx,ecx ;sin_cos_tab256
-    movhps	xmm0,[ebx]
-    and 	eax,0xff
-    shl 	eax,3
-    add 	eax,ecx  ;sin_cos_tab256
-    movlps	xmm0,[eax]
-    movups	.sinzx,xmm0
-    push	dword .sinxx
-    push	.cosxx
-    push	dword .sinyx
-    push	.cosyx
-    push	dword  .sinzx
-    push	.coszx
+    and         ebx,0xff
+    shl         ebx,3
+    add         ebx,ecx ;sin_cos_tab256
+    movhps      xmm0,[ebx]
+    and         eax,0xff
+    shl         eax,3
+    add         eax,ecx  ;sin_cos_tab256
+    movlps      xmm0,[eax]
+    movups      .sinzx,xmm0
+    push        dword .sinxx
+    push        .cosxx
+    push        dword .sinyx
+    push        .cosyx
+    push        dword  .sinzx
+    push        .coszx
 
-    call	make_rotation_matrix
+    call        make_rotation_matrix
    ; edi -  desired matrix
 
-    mov 	esp,ebp
-    pop 	ebp
+    mov         esp,ebp
+    pop         ebp
 
 ret
 
@@ -337,7 +337,7 @@ make_rotation_matrix:
 
      push      ebp
      mov       ebp,esp
-;     sub	esp,24
+;     sub       esp,24
 
 if 0
      movups    xmm0,.siny
@@ -346,14 +346,14 @@ if 0
      movhps    xmm0,.sinx
      shufps    xmm0,xmm0,10100101b
      movaps    xmm3,xmm0
-     shufps    xmm1,xmm1,11111011b  ; +0    +4	 +12   +16
-		 ;	  xmm0 ->   ; cosy, cosy, sinx, sinx
-		 ;	  xmm1	    ; cosz, sinz, cosz, sinz
+     shufps    xmm1,xmm1,11111011b  ; +0    +4   +12   +16
+                 ;        xmm0 ->   ; cosy, cosy, sinx, sinx
+                 ;        xmm1      ; cosz, sinz, cosz, sinz
 
 
      shufps    xmm2,xmm2,10100100b
-		;	  xmm2	->  ;		  ,siny, siny
-;     muaps	xmm1,xmm0
+                ;         xmm2  ->  ;             ,siny, siny
+;     muaps     xmm1,xmm0
      movlps    [edi],xmm1
      mulps     xmm1,xmm2
      movhps    [edi+12],xmm1
@@ -373,7 +373,7 @@ end if
      fmul      .sinz
      fchs
      faddp
- ;    fadd	dword[edi+12]
+ ;    fadd      dword[edi+12]
      fstp      dword[edi+12]
 
      fld       .cosx
@@ -394,7 +394,7 @@ end if
      fld       .cosx
      fmul      .cosz
      faddp
-;     fadd	dword[edi+16]
+;     fadd      dword[edi+16]
      fstp      dword[edi+16]
 
      fld       .cosx
@@ -424,17 +424,17 @@ end if
 ret 24
 
 ;---------------------
-;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
-;	edi - ptr to rotated points(normals)
-;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;	ecx - number of points(normals)
+;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
+;       edi - ptr to rotated points(normals)
+;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;       ecx - number of points(normals)
 rotary:
 ;   Copyright (C) 1999-2001  Brian Paul
 ;---------------------
-;  in:	esi - ptr to points(normals], each point(normal) coeficient as dword
-;	edi - ptr to rotated points(normals)
-;	ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
-;	ecx - number of points(normals)
+;  in:  esi - ptr to points(normals], each point(normal) coeficient as dword
+;       edi - ptr to rotated points(normals)
+;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
+;       ecx - number of points(normals)
 
   ;  push     ebp
 
@@ -469,11 +469,11 @@ ret
 
 
 mul_matrix4x4:
-;  in:	esi - ptr to points
-;	edi - ptr to multiplied points
-;	ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
-;	ecx - number of points (vertices)
-    push	 ebp
+;  in:  esi - ptr to points
+;       edi - ptr to multiplied points
+;       ebx - ptr to 4x4 (16 dwords, 64 bytes) matrix
+;       ecx - number of points (vertices)
+    push         ebp
 
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+16]

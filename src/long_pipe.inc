@@ -236,42 +236,53 @@ calc_Bspline:
   sub	esp,120
   and	ebp,-16
 
-  .a1	equ [ebp-16]
-  .b1	equ [ebp-32]
-  .c1	equ [ebp-48]
-  .d1	equ [ebp-64]
+  .a1	 equ [ebp-16]
+  .b1	 equ [ebp-32]
+  .c1	 equ [ebp-48]
+  .d1	 equ [ebp-64]
+
      ; a = 1/6*(1-3*t+3*t^2-t^3)
      ; b = 1/6*(4-6*t^2+3*t^3)
      ; c = 1/6*(1+3*t+3t^2-3t^3)
      ; d = 1/6*(t^3)
-  movaps  xmm0,[const1]
+  movaps  xmm7,[const1]
+  movaps  xmm6,xmm7	    ; (new)  6 * 3 + 7	+ (old) 8 * 3
+  addps   xmm6,xmm7	    ; 49 bytes
+  addps   xmm6,xmm7
+  movaps  xmm5,xmm6
+  addps   xmm5,xmm5
+  rcpps   xmm5,xmm5
+
+
+  movaps  xmm0,xmm7 ;[const1]	  ; 8 * 7 = 56 bytes
   movaps  xmm1,[esi]
   movaps  xmm2,xmm1
   mulps   xmm2,xmm2
   movaps  xmm3,xmm2
   mulps   xmm3,xmm1
-  mulps   xmm2,[const3]
-  mulps   xmm1,[const3]
+  mulps   xmm2,xmm6 ;[const3]
+  mulps   xmm1,xmm6 ;[const3]
+ ; addps   xmm6,xmm7
   subps   xmm0,xmm1
   addps   xmm0,xmm2
   subps   xmm0,xmm3
-  mulps   xmm0,[constrecipr6]
+  mulps   xmm0,xmm5 ;[constrecipr6]
   movaps  .a1,xmm0
-  movaps  xmm0,[const4]
+  movaps  xmm0,[const4]  ; unchanged
   subps   xmm0,xmm2
   subps   xmm0,xmm2
   movaps  xmm4,xmm3
-  mulps   xmm4,[const3]
+  mulps   xmm4,xmm6 ;[const3]
   addps   xmm0,xmm4
-  mulps   xmm0,[constrecipr6]
+  mulps   xmm0,xmm5 ;[constrecipr6]
   movaps  .b1,xmm0
-  movaps  xmm0,[const1]
+  movaps  xmm0,xmm7 ;[const1]
   addps   xmm0,xmm1
   addps   xmm0,xmm2
   subps   xmm0,xmm4
-  mulps   xmm0,[constrecipr6]
+  mulps   xmm0,xmm5 ;[constrecipr6]
   movaps  .c1,xmm0
-  mulps   xmm3,[constrecipr6]
+  mulps   xmm3,xmm5 ;[constrecipr6]
   movaps  .d1,xmm3
 
 
@@ -511,7 +522,7 @@ draw_long_pipe_derv_lines:
    punpcklwd xmm7,xmm6
 
    pushad
-   call     linea1
+   call     linea
    popad
   @@:
    pop	    esi

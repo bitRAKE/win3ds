@@ -4,7 +4,7 @@
 ; Line drawing procedure by Pablo Reda.
 ; Some changes by Maciej Guba.
 ;******************************************* 
-linea1:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
+linea:	; eax=x1 ebx=y1 ecx=x2 edx=y2
 	    ; mm1  - screen buffer
 	    ; mm2  - screen width
 	    ; mm3  - color 0x00rrggbb

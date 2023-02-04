@@ -287,7 +287,7 @@ ret
 ;==================================================================
 bar_edge:
  ;  ecx - edge index; signature
- ;  xmm0 - coordinates
+ ;  xmm0 - coordinates	, as floats
  ;  eax - color
  ;  edx  - xresm4
  ;  esi  - yresm4

@@ -705,12 +705,14 @@ rem_cracks:
      lodsd
      push	esi		    ; 2vert
      mov	.sec_vi,eax	    ; ed sec
-;     mov	 esi,ecx
-;     and	 ecx,111b
-;     shr	 esi,3
-;     add	 esi,[edge_s_d_ptr]
-;     bt	 word[esi],cx	; is single?
-;     jc	 .nx_ed 	; is double!
+
+
+     mov	esi,ecx
+     and	ecx,111b
+     shr	esi,3
+     add	esi,[edge_s_d_ptr]
+     bt 	word[esi],cx   ; is single?
+     jc 	.nx_ed	       ; is double!
 
      imul	eax,12 ;.i12
      imul	ebx,12 ;.i12
@@ -2079,10 +2081,7 @@ mark_inner_vert_th:
    pop	  ebp
 ret
 
-
-
-
-;===============================================================
+ ;===============================================================
 
 do_edges_list:
 ; in:
@@ -2109,6 +2108,7 @@ do_edges_list:
 
 
     mov     ebx,[triangles_count_var]
+;    imul    ebx,40
     lea     ebx,[ebx*3]
     shl     ebx,4
     add     ebx,50
@@ -2198,7 +2198,7 @@ do_edges_list:
    mov	  eax,[ebx+12]
    mov	  edx,[ebx+8]
    cmp	  eax,[ebx+4]
-   jge	  .g2
+   jge	  .gg2
    movq   xmm0,[ebx+8]
    push   ebx
  .c2:
@@ -2219,7 +2219,7 @@ do_edges_list:
 
  .p2:
    pop	  ebx
- .g2:
+ .gg2:
    add	  ebx,8
    dec	  ecx
    cmp	  ecx,1
@@ -2289,6 +2289,7 @@ do_edges_list:
    mov	    eax,.ed3_ptr
    mov	    ebx,.ed_ptr  ;[edges_ptr]
    mov	    ecx,[triangles_count_var]
+;   shl      ecx,4
    lea	    ecx,[ecx*3]
    add	    ecx,ecx
    xor	    esi,esi ; esi - counter
@@ -2308,17 +2309,59 @@ do_edges_list:
  .double:
    push     ecx
    push     esi
-   inc	    .ed_sd_cnt	  ; count double edges
+   inc	    .ed_sd_cnt	      ; count double edges
    mov	    ecx,esi
    shr	    esi,3
    and	    ecx,111b
    add	    esi,.ed_s_d
-   bts	    dword[esi],ecx    ; pre bit set
+   bts	    dword[esi],ecx    ; if edge is doubled -  bit set
    pop	    esi
    pop	    ecx
  .sin:
    add	    ebx,8
    loop     .seek
+
+ if 0
+   mov	    eax,.ed3_ptr
+   mov	    ebx,.ed_ptr  ;[edges_ptr]
+   mov	    ecx,[triangles_count_var]
+   lea	    ecx,[ecx*3]
+   add	    ecx,ecx
+   xor	    esi,esi ; esi - counter
+   mov	    .ed_sd_cnt,esi
+  .seek:
+   movq     xmm0,[ebx]
+   movq     xmm1,[ebx+8]
+   pcmpeqd  xmm1,xmm0
+   pmovmskb edx,xmm1
+   and	    edx,0xff
+   cmp	    edx,0xff
+   je	    @f
+   movq     [eax],xmm0
+   add	    eax,8
+   inc	    esi
+;   cmp      ebx,.ed_ptr
+;   jna      @f
+;   movq     xmm1,[ebx-8]
+;   pcmpeqd  xmm1,xmm0
+;   pmovmskb edx,xmm1
+;   and      edx,0xff
+;   cmp      edx,0xff
+;   jne      @f
+;   push     ecx
+;   push     esi
+;   inc      .ed_sd_cnt        ; count double edges
+;   mov      ecx,esi
+;   shr      esi,3
+;   and      ecx,111b
+;   add      esi,.ed_s_d
+;   bts      dword[esi],ecx    ; if edge is doubled -  bit is set
+;   pop      esi
+;   pop      ecx
+ @@:
+   add	    ebx,8
+   loop     .seek
+end if
 
    invoke   VirtualFree ,.ed_ptr ,0 , MEM_RELEASE
 
@@ -2336,6 +2379,10 @@ do_edges_list:
    mov	    esp,ebp
    pop	    ebp
 ret
+
+;==========================================================================
+
+;===============================================================
 
 ;===========================================================================
 
@@ -2396,15 +2443,23 @@ remove_redundant_vert:	  ; remove redundand vertices
  @@:
    mov	  .mask2,eax
 
-   mov	    edi,.mask	    ; bit mask
+   mov	    edi,.mask	     ; bit mask
    mov	    ecx,[points_count_var]
-   shr	    ecx,3+4
+   shr	    ecx,3+2
    inc	    ecx
-   pxor     xmm0,xmm0
- @@:
-   movdqa   [edi],xmm0
-   add	    edi,16
-   loop     @b
+   xor	    eax,eax
+   cld
+   rep	    stosd
+
+;   mov      edi,.mask	     ; bit mask
+;   mov      ecx,[points_count_var]
+;   shr      ecx,3+4
+;   inc      ecx
+;   pxor     xmm0,xmm0
+; @@:
+;   movdqa   [edi],xmm0
+;   add      edi,16
+;   loop     @b
 
 
    mov	    edi,.mask2	     ; bit mask
@@ -2414,12 +2469,6 @@ remove_redundant_vert:	  ; remove redundand vertices
    xor	    eax,eax
    cld
    rep	    stosd
-;   pxor     xmm0,xmm0
-; @@:
-;   movdqa   [edi],xmm0
-;   add      edi,16
-;   loop     @b
-
 
    mov	    eax,1	     ; export esi, edi
    mov	    ebx,0x33333333   ; only pivot
@@ -2572,63 +2621,6 @@ remove_redundant_vert:	  ; remove redundand vertices
    bts	   dword[edx],ebx
    jmp	   .nx_b
 
-
-if 0
- .rm_unu_vert:
-
-; remove verts that was removed
-  xor	  ecx,ecx
- .nx1:
-  mov	  eax,ecx
-  mov	  ebx,ecx
-  shr	  ebx,3
-  and	  eax,111b
-  add	  ebx,.mask2
-  bt	  dword[ebx],eax
-  jc	  .rm
-
- .nx2:
-  inc	  ecx
-  cmp	  ecx,[points_count_var]
-  jne	  .nx1
-
-  jmp	  .done
-
-
- .rm:		; fix lists
-  push	  ecx
-
-  mov	  ebx,ecx
-  inc	   ecx
-
-  mov	  esi,ecx
-  imul	  esi,12
-  add	  esi,[points_r_ptr]
-  lea	  edi,[esi-12]
- @@:
-  movsd
-  movsd
-  movsd
-  inc	  ecx
-  cmp	  ecx,[points_count_var]
-  jne	  @b
-
-  mov	  esi,[triangles_ptr]
-  mov	  ecx,[triangles_count_var]
-  lea	  ecx,[ecx*3]
- .fixx:
-  cmp	  [esi],ebx
-  jng	  @f
-  dec	  dword[esi]
-  @@:
-  add	  esi,4
-  loop	  .fixx
-
-
-  pop	  ecx
-  dec	  [points_count_var]
-  jmp	  .nx2
-end if
 
  .rm_v: 		   ; fix
 
@@ -3132,6 +3124,8 @@ normalize_object1:  ; procedure don't save registers !!
 ; do mesh coords in from -1.0 to 1.0
 ; in:	stack 1 - vertices count to normalise
 ;	stack 2 - pointer to vertices
+;	if eax = 'ocen' -> search only for center and
+;			   do not scale object
 ; out:	xmm7 - broadcasted reciprocal of maxscale
 ;	xmm0 - center
 
@@ -3171,6 +3165,12 @@ normalize_object1:  ; procedure don't save registers !!
        shufps  xmm4,xmm4,0
        rcpps   xmm4,xmm4
 
+       cmp     eax,'ocen'
+       jne     @f
+       mov     edx,1.0
+       movd    xmm4,edx
+       shufps  xmm4,xmm4,0   ; only_center:
+     @@:
        mov     ecx,[.points_count]
        mov     edi,[.points_r]
      @@:
@@ -3182,7 +3182,7 @@ normalize_object1:  ; procedure don't save registers !!
        movss   [edi+8],xmm1
        add     edi,12
        loop    @b
-
+     .only_center:
        movaps  xmm7,xmm4
        movaps  xmm0,xmm3
 

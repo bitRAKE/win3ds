@@ -1,61 +1,62 @@
-What's new in version 34?
+What's new in version 35?
+1. More refractoring work - split fist step of gouraud
+   based triangle functions (sorting cooeficientes, delta
+   calculating, two calling loops) into one. See files
+   3grd_tex.inc and 3grd_cat.inc.
 
-1. I introduce selected chunk 'bend' edition posibility.
+2. I unify call routines to all 4 threads rendering
+   models - (real Phong based procedures, and ray casted
+   shadows procedure).
 
-2. I add possibility to mirror reflection (according x axis)
-   of selected manifold chunk.
+3. At start program detect vertical resolution -
+   if it's below 900 pixels right side menu (buttons,
+   info area, "Next edit" area) height is shrinked.
 
-3. I add routines to optimize object. Every chunk has sorted,
-   coninuus part in vertices list. (For now I disabled its - 
-   to buggy.   
+4. I delete 3flat_cat.inc file (contains flat shading
+   procedure with integer Z coordinate interpolation).
+   Its redundand.
 
+5. Now flat shadows on textured background are avialable
+   in every rendering model. ("Shadows" button.)
 
-4. Now texture coordinates  passed to peeling procedure
-   (weighted sorted transparency) are  float.
+6. I increase "Next edit" edition posibilities - so bend,
+   xyz/xy scale, rotating avialable in modes - freshly
+   joined (M key) next object, separate chunk and whole
+   object. Use "NextM edit"  menu button.
 
-5. I introduce new procedural generated 3d mesh - under
-   'cur object' button- need furnish...
+7. Now saved files 3ds, asc, chunks binary formats have
+   letter from 'A' to 'Z' in its name. Value is increased
+   - when 'Z' letter is achived  next 'A' is switched.
 
-6. I remove some previus (33) version bugs - non correct
-   motion blurr, non rendered shadows in corresponding
-   render model.
+8. Attempt to write to 3ds files objects above 65536
+   vertices and triangles. In that cause single chunk
+   should not exceed 65535 elements - otherwise will be
+   clipped. This new save feature is very buggy. If
+   object has below 2^16 elements - old saving method
+   is performed after pressing 'save obj.' button.
 
-8. I done more refractoring, cleaning code work. So I tried,
-   unify edition routines - universal 'edit_particle_no' 
-   variable. It describes vertex, face, edge, chunks, pipe
-   derives index No. I unify edition submitting, some
-   triangles first step calling, decrease size of loops
-   and other minor changes.
+9. 'FFD' button - allow free form deformation based on
+   single Bezier patch.
 
-9. I assume that best testing soft is using it. So try done
-   a few meshes, add new options I currently need. I gives
-   me some fun and makes detect and isolate some bugs easier.
-   I done one ilustrated pdf to describe, how I build one of
-   this 3d objects..
+10. I tried improve manual -> see appropriate pdf.
+
 
 
 
 
    Bugs I noticed:
 
-1. When Bezier patches option is processed and derives lines
-   and nodes are displayed usually (unstable) after switching
-   'tea spoon' object app crashes.
+1. When Bezier patches 'bezier sr.' button completly not work -
+   avoid to hit this button - app will crash and exit to OS.
 
-2. Some (complex) models are non correctly triangulated.
-   ('do triang.' button).
+2. Similar to previous versions problems: normal vectors
+   displaying non correct in every rendering model,
 
-3. Dont correct ray shadow rendering - try first stop animation
-   'run / stop' button - need investigation..
+3. "Crazy" edges count info at every object info update..
 
-4. Similar to ver 33 problems: normal vectors displaying non
-   correct in every rendering model, flat shading with fixed
-   point z coordinate model non correct image...
-
-5. "Crazy" edges count info at every object info update..
-
-6. App is unstable - regularly using /save obj./ button will 
+4. App is unstable - regularly using /save obj./ button will
    prevent data loose..
 
-				  Maciej Guba, November 2022.
+				  Maciej Guba, Feb 2023.
 				  
+

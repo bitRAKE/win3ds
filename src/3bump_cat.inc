@@ -20,7 +20,7 @@ bump_line_z:
 .bmap	equ  dword [ebp+8]	  ; bump map pointer
 .emap	equ  dword [ebp+12]	  ; env map pointer
 .z_buff equ  dword [ebp+16]	  ; z buffer
-.tex_map equ dword [ebp+20]	 ; texture pointer
+.tex_map equ dword [ebp+20]	  ; texture pointer
 .y_min	equ  [ebp+24]
 .y_max	equ  [ebp+26]
 
@@ -178,7 +178,7 @@ bump_line_z:
 
 
      .draw:
-    ; if TEX = SHIFTING   ;bump drawing only in shifting mode
+
 	mov	esi,.czbuff	 ; .czbuff current address in buffer
 	mov	ebx,.cz 	 ; .cz - cur z position
 	cmp	ebx,dword[esi]
@@ -221,7 +221,7 @@ bump_line_z:
      ;	edx - vertical	 sub
 
 
-	movq	xmm0,xmm5	 ; mm5 - copy of cur env coords
+	movq	xmm0,xmm5	 ; xmm5 - copy of cur env coords
 	psrld	xmm0,ROUND
 	movd	ebx,xmm0
 	psrlq	xmm0,32
@@ -253,4 +253,4 @@ bump_line_z:
 
   .bl_end:
 	mov	esp,ebp
-ret 24	;60
+ret 24

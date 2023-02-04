@@ -1,5 +1,5 @@
 
-;------- Big thanks to Majuma (MIKOLaj Feliks) for absolutely great- ----
+;------- Big thanks to Mikolaj Feliks for absolutely great  -------------
 ;------- DOS 13h mode demos ---------------------------------------------
 ;------- Procedure draws horizontal line with two overlapped textures. --
 ;--------I use Catmull Z-buffer algorithm- (Z coordinate interpolation)--
@@ -71,7 +71,7 @@ two_tex_line_z:
 
     @@:
 	push	eax
-	push	ebx	      ;store x1, x2
+	push	ebx	       ;store x1, x2
 	movsx	ebx,[xres_var]
 	cmp	.x1,ebx
 	jge	.bl_end
@@ -201,7 +201,7 @@ two_tex_line_z:
 
   .bl_end:
 	mov	esp,ebp
-ret 24	;60
+ret 24
 
 
 

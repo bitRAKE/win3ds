@@ -1,37 +1,42 @@
 
 ;triangle_shd:
-;  procedure draws shadowed triangle - saturated substraction in
-;  every pixel ----------------------------------------------------
-;  ----------------in - eax - x1 shl 16 + y1 ----------------------
-;  -------------------- ebx - x2 shl 16 + y2 ----------------------
-;  -------------------- ecx - x3 shl 16 + y3 ----------------------
-;  -------------------- edx - shadow substracted color 0x00RRGGBB--
-;  -------------------- edi - pointer to screen buffer-------------
-; --------------------- esi - shadow buffer -----------------------
-; first stage sorting coord, cal deltas, two calling loops -
-;  - see  3stencil.inc file...
+;-  Procedure draws horizontal line - saturated substraction in
+;-  every pixel ------------------------------------------------
+;-  First stage sorting coord, calc deltas, two calling loops --
+;-  - see  3stencil.inc file...
+
+;----------------------------------------------------
+;-------------in xmm0 - lo -> hi z1, z2 -------------
+;--------------- xmm5 - lo -> hi y_min, y_max, x_min,
+;- -------------	x_max -----------------------
+;--------------- eax - x1 ---------------------------
+;--------------- ebx - x2 ---------------------------
+;--------------- ecx - y-----------------------------
+;--------------- edx - x_res shl 16 + y_res ---------
+;--------------- esi - pointer to z-buffer ----------
+;--------------- edi - pointer to screen buffer------
+;--------------- esi - shadow buffer ----------------
 
 shadow_line:
-;----------------
-;-------------in edi - pointer to screen buffer ----------------------------------
 
-.x_res	equ word[ebp-2]
-.y_res	equ [ebp-4]
-.x1	equ [ebp-8]
-.x2	equ [ebp-12]
-.z2	equ [ebp-16]
-.z1	equ [ebp-20]
-
-
-
+.xmax	equ [ebp-4]
+.xmin	equ [ebp-8]
+.ymax	equ [ebp-12]
+.ymin	equ [ebp-16]
+.xres	equ word[ebp-18]
+.yres	equ word[ebp-20]
+.x1	equ [ebp-24]
+.x2	equ [ebp-28]
 
      push	ebp
      mov	ebp,esp
+     sub	esp,16
+     movups	.ymin,xmm5
      push	edx
-     or 	ecx,ecx
+     cmp	ecx,.ymin
      jle	.l_quit
 
-     cmp	cx,dx  ;.y_res
+     cmp	ecx,.ymax  ;.y_res
      jge	.l_quit
 
      cmp	eax,ebx
@@ -41,20 +46,21 @@ shadow_line:
      xchg	eax,ebx
 
   .l_ok:
-     xor	edx,edx
-     cmp	ax,.x_res
+
+     cmp	eax,.xmax
      jge	.l_quit
-     cmp	bx,dx
+     cmp	ebx,.xmin
      jle	.l_quit
-     cmp	eax,edx
-     cmovb	eax,edx
-     movzx	edx,.x_res
-     cmp	ebx,edx
-     cmova	ebx,edx
+
+     cmp	eax,.xmin
+     cmovb	eax,.xmin
+     cmp	ebx,.xmax
+     cmova	ebx,.xmax
+
      push	eax
      push	ebx
-     sub	esp,8
 
+     movzx	edx,.xres
 ;     movzx	 edx,[xres_var]
      mov	eax,ecx
      mul	edx		     ; edi = edi + (SIZE_X * y + x1)*4

@@ -1,12 +1,11 @@
 
-
-
-write_text:
+write_text1:
 ;   eax - x * 65536 + y -> where to display
 ;   ebx - pointer to character table
 ;   ecx - size x * 65536 + size y -> size of screen buffer
 ;   esi - pointer to ASCIIZ string to display
 ;   edi - pointer to screen buffer
+;   edx - char width
  .x	       equ word   [ebp-2]
  .y	       equ word   [ebp-4]
  .chr_tab_ptr  equ dword  [ebp-8]
@@ -14,17 +13,29 @@ write_text:
  .yres_m       equ word   [ebp-12]
  .ascii_string_ptr equ dword  [ebp-16]
  .m_screen_ptr equ dword  [ebp-20]
+ .fact_char    equ dword  [ebp-24]
  .CHAR_X       equ  8
  .CHAR_Y       equ  16
  .CHAR_LN_X    equ  128
  .CHAR_LN_Y    equ  256
+
+
       pushad
       mov    ebp, esp
+
       push   eax
+
+      mov    eax,font_tab2 + 62
+      cmp    [menu_data+8],word 20
+      cmovne edx,[i9]
+      cmovne ebx,eax	 ; small font cause
+
       push   ebx
       push   ecx
       push   esi
       push   edi
+      push   edx
+
       cld
    .decode:
       lodsb
@@ -33,8 +44,7 @@ write_text:
       not    eax
       and    eax,0x0000000f
       and    ebx,0x000000f0
-  ;    shl    ebx,8
-      shl    ebx,4
+      imul   ebx,.fact_char
       add    eax,ebx
       add    eax,.chr_tab_ptr	; eax -> cur position in chr table
 
@@ -45,9 +55,8 @@ write_text:
       add    ebx,ecx
       shl    ebx,2
       add    ebx,.m_screen_ptr ; ebx - cur position on menu screen
-  ;   draw on char, eax char in char table -> 16 bytes
-  ;   draw first byte and next 15 bytes
-      mov    ecx,16
+
+      mov    ecx,.fact_char ; char width
     .loop1:
       push   ecx
       movzx  edx,byte[eax]
@@ -63,7 +72,6 @@ write_text:
 
       movzx  ecx,.xres_m
       shl    ecx,2
-   ;   sub    ecx,32
 
       add    ebx,ecx	   ; .xres_m menu buffer width*4 in dwords
       add    eax,16	   ; 16 chr_tab width  (in bytes)
@@ -76,6 +84,7 @@ write_text:
       mov   esp,ebp
       popad
 ret
+
 write_frame:
     ; xmm1  -  buffer ptr
     ; xmm2  -  width

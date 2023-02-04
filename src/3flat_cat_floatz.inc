@@ -77,7 +77,7 @@ flat_triangle_z_float:
 	xorps	  xmm2,xmm2
 	xorps	  xmm4,xmm4
 	movups	  xmm0,.y3
-	movups	  xmm3,.hlp1  ;x_res
+	movups	  xmm3,.hlp1
 	psrld	  xmm0,16   ; cut
 	psrld	  xmm3,16
 	pcmpgtw   xmm4,xmm0

@@ -1,4 +1,4 @@
-
+CATMULL_SHIFT = 8
 ROUND equ 8
 ;------- Big thanks to Mikolaj Feliks for absolutely great--------------
 ;------- DOS 13h mode demos --------------------------------------------
@@ -12,7 +12,7 @@ bump_tex_triangle_z:
 ;---------------------- edx - pointer to bump map-------
 ;---------------------- esi - pointer to env map--------
 ;---------------------- edi - pointer to screen buffer--
-;----------------------- xmm7 - dword horizontal line --
+;---------------------- xmm7 - dword horizontal line ---
 ;---------------------- 	proc adress ------------
 ;---------------------- stack : bump coordinates--------
 ;---------------------- 	environment coordinates-
@@ -187,11 +187,6 @@ bump_tex_triangle_z:
        movdqu	 .cey2_d,xmm7
        movdqu	 .cey1_d,xmm7
 
-    ;	movaps	  xmm7,xmm3
-    ;	pslld	  xmm7,ROUND
-    ;	movq	  .cty1,xmm7
-    ;	movq	  .cty2,xmm7
-	; int3
 
 
 if 0	     ; no check - was previously
@@ -408,7 +403,7 @@ end if
 
 
        movsx	eax,.z2
-       shl	eax,CATMULL_SHIFT
+       shl	eax,ROUND
        mov	.cz2_d,eax
 
        movsx	ebx,.x2
@@ -496,8 +491,6 @@ ret   54
        sar	eax,ROUND
        mov	ebx,.cx2
        sar	ebx,ROUND
-     ;	mov	 edx,.horiz_proc
-     ;	call	 edx
        call	.hor_proc_d
        popad
 
@@ -519,10 +512,9 @@ bump_tex_line_z:
 .bmap	equ  dword [ebp+8]	  ; bump map pointer
 .emap	equ  dword [ebp+12]	  ; env map pointer
 .z_buff equ  dword [ebp+16]	  ; z buffer
-.tex_map equ dword [ebp+20]	 ; texture pointer
+.tex_map equ dword [ebp+20]	  ; texture pointer
 .y_min	equ  [ebp+24]
 .y_max	equ  [ebp+26]
-
 
 
 .x1	equ [ebp-4]
@@ -547,11 +539,8 @@ bump_tex_line_z:
 .tsiz	equ [ebp-76]
 .tex_x	equ dword[ebp-80]
 
-
 	mov	ebp,esp
 
-      ;  mov	 ecx,.y
-      ;  movzx	 edx,word .y_min
 	cmp	cx,.y_min
 	jl	.bl_end
 	cmp	cx,.y_max
@@ -560,19 +549,13 @@ bump_tex_line_z:
 	cmp	eax,ebx
 	jl	.bl_ok
 	je	.bl_end
-
-	movaps xmm7,xmm0
-	movaps xmm6,xmm2
-
-	movaps xmm0,xmm1
-	movaps xmm2,xmm3
-
-	movaps xmm1,xmm7
-	movaps xmm3,xmm6
-
-
+	movaps	xmm7,xmm0
+	movaps	xmm6,xmm2
+	movaps	xmm0,xmm1
+	movaps	xmm2,xmm3
+	movaps	xmm1,xmm7
+	movaps	xmm3,xmm6
 	xchg	eax,ebx
-
   .bl_ok:
 
 	push	eax
@@ -601,8 +584,6 @@ bump_tex_line_z:
        movhps	 .cey,xmm0
        movlps	 .cby,xmm2
        movlps	 .cty,xmm0
-;	movaps	   xmm5,xmm0
-
 
        cvtdq2ps  xmm1,xmm1
        cvtdq2ps  xmm3,xmm3
@@ -619,10 +600,9 @@ bump_tex_line_z:
 
 
 	xor	eax,eax
-	cmp	dword .x1,eax  ;0	  ; set correctly begin variable
-	jge	@f	      ; CLIPPING ON FUNCTION
+	cmp	dword .x1,eax	       ; set correctly begin variable
+	jge	@f	       ; CLIPPING ON FUNCTION
 			       ; cutting triangle exceedes screen
-
 	mov	ebx,.x1
 	neg	ebx
 
@@ -631,7 +611,6 @@ bump_tex_line_z:
 	mov	eax,.dz
 	imul	ebx	      ; eax = .dz * abs(.x1)
 	add	.cz,eax
-
 
 	mov	eax,.dbx
 	imul	ebx
@@ -658,36 +637,30 @@ bump_tex_line_z:
 	add	.cty,eax
 
       @@:
-
 	movzx	eax,[xres_var]
-	cmp	dword .x2,eax  ;SIZE_X
+	cmp	dword .x2,eax
 	jl	@f
-	mov	dword .x2,eax  ;SIZE_X
+	mov	dword .x2,eax
       @@:
-	movzx	eax,[xres_var]	;SIZE_X       ;calc memory begin in buffers
+	movzx	eax,[xres_var]	  ; calc memory begin in buffers
 	mul	.y
 	add	eax,.x1
 	shl	eax,2
 	mov	esi,eax
 	add	esi,.z_buff	  ; z-buffer filled with dd variables
 	add	edi,eax
-
-
 	mov	ecx,.x2
 	sub	ecx,.x1
-
-	mov	  .czbuff,esi
-	mov	  .c_scr,edi
-
+	mov	.czbuff,esi
+	mov	.c_scr,edi
 
 	movdqu	xmm7,.cey
 	movdqu	xmm6,.dey
 	movq	xmm5,.cty
 	movq	xmm4,.dty
 	cld
-
      .draw:
-    ; if TEX = SHIFTING   ;bump drawing only in shifting mode
+
 	mov	esi,.czbuff	 ; .czbuff current address in buffer
 	mov	ebx,.cz 	 ; .cz - cur z position
 	cmp	ebx,dword[esi]
@@ -700,21 +673,20 @@ bump_tex_line_z:
       ;  psrldq  xmm1,4
 	movd	esi,xmm1
 
-
 	shl	eax,TEX_SHIFT
-	add	esi,eax 	;-  ; esi - current bump map index
+	add	esi,eax 	 ; esi - current bump map index
 	push	esi
 	mov	edi,.tsiz
 	mov	ebx,esi
 	dec	esi
-	and	esi,edi  ;.tsiz
+	and	esi,edi
 	add	esi,.bmap
 	xor	eax,eax
 	lodsb
 
 	mov	esi,ebx
 	inc	esi
-	and	esi,edi  ;.tsiz
+	and	esi,edi
 	add	esi,.bmap
 	xchg	eax,edx
 	xor	eax,eax
@@ -740,10 +712,10 @@ bump_tex_line_z:
 	lodsb
 	sub	eax,ebx
 
-
      ;	eax - horizontal sub	modificated x coord
      ;	edx - vertical	 sub	modificated y coord
      ;	xmm1 - copy of cur env coords
+
 	movhlps xmm2,xmm1
 	shufps	xmm1,xmm1,00111001b
 	movd	ebx,xmm1
@@ -751,10 +723,9 @@ bump_tex_line_z:
 	movd	ebx,xmm2
 	add	eax,ebx
 
-
-	shl	edx,TEX_SHIFT	; zaburzenie w emapie = zaburzenie w teksturze
-	add	edx,eax 	; proponuje nie stawiac czarnego pixela tylko
-	and	edx,edi  ;.tsiz  ;TEXTURE_SIZE
+	shl	edx,TEX_SHIFT
+	add	edx,eax
+	and	edx,edi  ;.tsiz ; TEXTURE_SIZE
 	mov	esi,edx
 	shl	esi,2
 	add	esi,.emap
@@ -765,12 +736,7 @@ bump_tex_line_z:
 	shufps	xmm1,xmm1,00111001b
 	movd	edi,xmm1
 
-
-  ;	 shl	  edx,TEX_SHIFT
-  ;	 add	  edi,edx
-  ;	 and	  edi,.tsiz  ;TEXTURE_SIZE
-  ;	 mov	  esi,edi
-	pop	 esi	   ; bump = tex coords
+	pop	 esi	  ; bump = tex coords
 	shl	 esi,2
 	add	 esi,.tex_map
 
@@ -785,26 +751,20 @@ bump_tex_line_z:
 	movd	   eax,xmm0
 	mov	   edi,.c_scr
 	stosd
-
-	mov	 eax,.cz
-	mov	 edi,.czbuff
+	mov	   eax,.cz
+	mov	   edi,.czbuff
 	stosd
-
       .skip:
-	add	dword .czbuff,4
-	add	dword .c_scr,4
-      ;  add	 dword .tex_map,4
-
-	paddd	xmm7,xmm6
-	paddd	xmm5,xmm4
-
-
-	mov	eax,.dz
-	add	.cz,eax
-      ;  loop	 .draw
-	dec	ecx
-	jnz	.draw
-
+	add	   dword .czbuff,4
+	add	   dword .c_scr,4
+     ;	add	   dword .tex_map,4
+	paddd	   xmm7,xmm6
+	paddd	   xmm5,xmm4
+	mov	   eax,.dz
+	add	   .cz,eax
+      ;  loop	  .draw
+	dec	   ecx
+	jnz	   .draw
   .bl_end:
 	mov	esp,ebp
 ret 24

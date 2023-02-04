@@ -8,7 +8,8 @@ stencil_tri:
 ;  -------------------- esi - pointer to s-buffer -----------------
 ;  -------------------- edx - x_res shl 16 + y_res ---------------
 ;  -------------------- xmm0 - lo -> hi z1, z2, z3 as dword float
-;			xmm5 - horizontal line proc address
+;---------------------- xmm1 - lo -> hi y_min, y_max, x_min, x_max
+;---------------------- xmm5 - horizontal line proc address
 
 .x1	equ [ebp-2]
 .y1	equ [ebp-4]
@@ -33,6 +34,7 @@ stencil_tri:
 .x_res	equ [ebp-70]
 .y_res	equ [ebp-72]
 .cal_line equ dword[ebp-76]
+.ymin	equ [ebp-92]
 
        push    ebp
        mov     ebp,esp
@@ -50,10 +52,11 @@ stencil_tri:
 	jmp	.sort2
       .sort3:
 	push	eax ebx ecx
-	   ; store triangle coordinates in user friendly variables
-	sub	 esp,70
+
+	sub	 esp,84
 	mov	.y_res,edx
 	movd	.cal_line,xmm5
+	movups	.ymin,xmm1
 
 	movups	 .z1,xmm0
 	movaps	 xmm1,xmm0
@@ -134,7 +137,7 @@ stencil_tri:
 	pushad
 	sar	ebx,ROUND2
 	sar	eax,ROUND2
-
+	movups	xmm5,.ymin
 
 	call	.cal_line  ;stencil_line
 
@@ -169,7 +172,7 @@ stencil_tri:
 	sar	eax,ROUND2
 	movlps	xmm0,.zz1
 	mov	esi,.s_buff
-
+	movups	xmm5,.ymin
 
 	call	.cal_line  ;stencil_line
 
@@ -197,13 +200,14 @@ ret
 
 stencil_line:
 ;----------------------------------------------------
-;-------------in xmm0 - lo -> hi z1, z2
+;-------------in xmm0 - lo -> hi z1, z2 -------------
+;--------------- xmm5 - lo -> hi y_min, y_max, ------
+;--------------- x_min, x_max -----------------------
 ;--------------- eax - x1 ---------------------------
 ;--------------- ebx - x2 ---------------------------
 ;--------------- ecx - y-----------------------------
 ;--------------- edx - x_res shl 16 + y_res ---------
 ;--------------- esi - pointer to z-buffer ----------
-
 
 
 .x_res	equ word[ebp-2]
@@ -260,7 +264,6 @@ stencil_line:
      cvtsi2ss	xmm2,eax
      mulss	xmm2,xmm6
      addss	xmm2,xmm0
-  ;   movss	 .z1,xmm2
      mov	dword .x1,0
      movzx	edx,.x_res
      dec	edx
@@ -271,7 +274,7 @@ stencil_line:
 
    @@:
      movzx	edx,.x_res
-     mov	eax,ecx  ; y
+     mov	eax,ecx
      mul	edx
      add	eax,.x1
 
@@ -280,7 +283,6 @@ stencil_line:
 
      mov	ecx,.x2
      sub	ecx,.x1
-   ;  movss	 xmm2,.z1   ; cz
      mov       ebx,4
    .ccalc:
      movss     xmm1,xmm2

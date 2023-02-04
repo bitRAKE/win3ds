@@ -1,5 +1,4 @@
 
-
 ;  rotary about arbitrary vector implemented by Maciej Guba,
 ;  macgub3@wp.pl , http://macgub.co.pl
 ;  ebx - normalized vector 3 dwords, each dword coefficient

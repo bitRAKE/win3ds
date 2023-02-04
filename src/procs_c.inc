@@ -1,5 +1,5 @@
 
-
+;===========================================================
 macro calc_reflected_ray a,b,c
 ;in:
 ;a -   normal vector
@@ -46,10 +46,9 @@ macro calc_refracted_ray n,l,cn,d,t,f
   subps  f,t
 }
 
-
+;===========================================================
 
 create_noise:
-
 ; random:
 ;  in  - ecx - min
 ;	 edx - max
@@ -93,7 +92,23 @@ Bputpixel:   ; Next Mesh edit
   mul	 edx
   add	 eax,ebx
   shl	 eax,2
-  add	 eax,Bbuffer
+  add	 eax,[bbuffer_ptr] ;Bbuffer
+
+
+;  push   esi
+;  push   eax
+
+;  mov	  esi,menu_data
+;  xor	  eax,eax
+;  mov	  ebx,-110
+;  cmp	  [esi+8],word 16
+;  cmove  eax,ebx
+;  imul   eax,BXRES
+;  pop	  ebx
+;  add	  eax,ebx
+
+;  pop	  esi
+
 
   mov	  edi,eax	       ; draw line handle
   and	  esi,0x00ffffff
@@ -135,7 +150,7 @@ NextMdraw_all:	;   Next Mesh edit
 
      mov   ecx,BXRES * BYRES
      mov   eax,0xff1f1f1f
-     mov   edi,Bbuffer
+     mov   edi,[bbuffer_ptr]  ;Bbuffer
      cld
      rep   stosd
 
@@ -232,7 +247,7 @@ NextMdraw_all:	;   Next Mesh edit
      imul	edx,BXRES
      add	edi,edx
      shl	edi,2
-     add	edi,Bbuffer
+     add	edi,[bbuffer_ptr]  ;Bbuffer
      mov	[edi],dword 0x30ffffff
    @@:
      add	esi,12
@@ -249,26 +264,34 @@ ret
 
 
 
-
-
 ;------------------------------------------------------------------------
 write_info:   ; Display unique edges, vertices, faces count, colided edges
 	      ; and individual chunks info.
     push ebp
     mov  ebp,esp
-    sub  esp,120
+    sub  esp,300
 
-    .str_ed   equ  [ebp-100]
-    .inf      equ  dword[ebp-104]
-    .font     equ  dword[ebp-108]
-    .wrtext   equ  dword[ebp-112]
-    .infxy    equ  dword[ebp-116]
-    .itoa     equ  dword[ebp-120]
+    .str_ed   equ  [ebp-300]
+    .inf      equ  dword[ebp-4]
+    .font     equ  dword[ebp-8]
+    .wrtext   equ  dword[ebp-12]
+    .infxy    equ  dword[ebp-16]
+    .itoa     equ  dword[ebp-20]
 
 
-    mov       .inf, info_screen
+  ;  mov       esi,menu_data
+  ;  xor       eax,eax
+  ;  mov       ebx,110
+  ;  cmp       [esi+8],word 16
+  ;  cmove     eax,ebx
+    mov        eax,[inf_screen_ptr]
+
+    mov       .inf,eax ; info_screen
+    mov       ebx,INFOX shl 2
+    imul      eax,ebx
+ ;   sub       .inf,eax
     mov       .font, font_table + 62
-    mov       .wrtext, write_text
+    mov       .wrtext, write_text1
     mov       .infxy, (INFOX shl 16 + INFOY )
     mov       .itoa,itoa
 
@@ -281,6 +304,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     rep    stosd
 
     mov    eax,5 shl 16 + 2
+    mov    edx,16
     mov    ebx,.font
     mov    ecx,.infxy
     mov    esi,uniq_ed
@@ -309,6 +333,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
 
@@ -317,6 +342,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi,faces
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[triangles_count_var]
@@ -329,6 +355,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,5 shl 16 + 36 + 17*2
@@ -336,6 +363,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi,vertices
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[points_count_var]
@@ -348,6 +376,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     cmp    [edges_intersect_ptr],0
@@ -358,6 +387,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi,edges_inter
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[edges_coll_count]  ; edges collided count
@@ -370,6 +400,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
   @@:
 
@@ -383,6 +414,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi,chunks_info
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[chunks_count]  ; edges collided count
@@ -395,6 +427,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
   @@:
   .in_vrr:
@@ -407,6 +440,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi,in_vert_info
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[inner_vert_number] ; edges collided count
@@ -419,6 +453,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
   @@:
     or	    eax,-1
@@ -429,6 +464,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     mov    esi, curr_edit_pr_info
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
 
     mov    eax,[curr_chunk] ; edges collided count
@@ -441,15 +477,16 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    ecx,.infxy
     lea    esi,.str_ed
     mov    edi,.inf
+    mov    edx,16
     call   .wrtext
   @@:
 
-    call   NextMdraw_all
+  ;  call   NextMdraw_all
 
  ;   movzx  eax,[xres_var]
  ;   mov    ebx,MYPRES
  ;   add    ebx,2
-   ; invoke StretchDIBits,[hdc],eax,ebx,INFOX,INFOY,0,0,INFOX,INFOY,.inf,Ibmi,0,SRCCOPY
+ ;   invoke StretchDIBits,[hdc],eax,ebx,INFOX,INFOY,0,0,INFOX,INFOY,.inf,Ibmi,0,SRCCOPY
 
     mov  esp,ebp
     pop  ebp

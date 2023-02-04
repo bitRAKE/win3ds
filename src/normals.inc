@@ -106,7 +106,7 @@ draw_triangles_normals:
     movd    xmm7,.xress  ;[xres_vard]
     punpcklwd xmm7,xmm6
 
-    call    linea1
+    call    linea
   @@:
     pop     esi
     pop     edi
@@ -164,7 +164,7 @@ draw_triangles_normals:
     movd    mm2,esi
     movd    xmm7,.xress
     punpcklwd xmm7,xmm6
-    call    linea1
+    call    linea
   @@:
     pop     eax
     pop     ecx
