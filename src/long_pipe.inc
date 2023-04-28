@@ -142,7 +142,7 @@ calc_long_curve:
  
     push    ebp
     mov     ebp,esp
-    sub     esp,110
+    sub     esp,128
     and     ebp,-16
 
     .step4  equ [ebp-16]
@@ -219,7 +219,7 @@ calc_long_curve:
 
 
     mov     ecx,.cnt
-    add     esp,110
+    add     esp,128
     pop     ebp
 ret
 
@@ -245,6 +245,8 @@ calc_Bspline:
      ; b = 1/6*(4-6*t^2+3*t^3)
      ; c = 1/6*(1+3*t+3t^2-3t^3)
      ; d = 1/6*(t^3)
+
+
   movaps  xmm7,[const1]
   movaps  xmm6,xmm7	    ; (new)  6 * 3 + 7	+ (old) 8 * 3
   addps   xmm6,xmm7	    ; 49 bytes
@@ -284,6 +286,9 @@ calc_Bspline:
   movaps  .c1,xmm0
   mulps   xmm3,xmm5 ;[constrecipr6]
   movaps  .d1,xmm3
+
+
+
 
 
   movss   xmm0,[ebx]  ;[p1x]
@@ -369,6 +374,13 @@ calc_bezier_curve:
 ; out edi - points (vertices) as dword float
 ;	    x1,y1,z1 x 16
 ;
+
+
+; if  eax = 'bend'  - only calc bend values:	 \
+;     ebx - derives, xmm0 - t value -		  \ to do
+;     out:					  /
+;	 edi - only one point float x, y, z	 /
+
   push	ebp
   mov	ebp,esp
   sub	esp,120
@@ -378,6 +390,7 @@ calc_bezier_curve:
   .b1	equ [ebp-32]
   .c1	equ [ebp-48]
   .d1	equ [ebp-64]
+
 
  movaps   xmm0,[const1]
  movaps   xmm1,[esi]
@@ -396,6 +409,55 @@ calc_bezier_curve:
  movaps   .c1,xmm0
  mulps	  xmm1,[esi]
  movaps   .d1,xmm1
+
+
+if 0
+
+   push   esi
+   push   edi
+   push   ecx
+
+
+   movss    xmm0,[esi]
+   lea	    edi,.d1
+   call     calc_bez_factors
+
+   movss    xmm0,[esi+4]
+   lea	    edi,.c1
+   call     calc_bez_factors
+
+   movss    xmm0,[esi+8]
+   lea	    edi,.b1
+   call     calc_bez_factors
+
+   movss    xmm0,[esi+12]
+   lea	    edi,.a1
+   call     calc_bez_factors
+
+   lea	    esi,.a1
+   lea	    edi,.a1
+   std
+   mov	    ecx,4
+  .llp:
+   push     esi
+   push     ecx
+   mov	    ecx,4
+ @@:
+   movsd
+   sub	    esi,12
+   loop     @b
+   pop	    ecx
+   pop	    esi
+   sub	    esi,4
+   loop     .llp
+
+   pop	    ecx
+   pop	    edi
+   pop	    esi
+  cld
+
+end if
+
 
 
   movss   xmm0,[ebx]  ;[Bp1x]
@@ -423,7 +485,7 @@ calc_bezier_curve:
 
 
 
-  movss   xmm0,[ebx+4] ;[Bp1y]
+  movss   xmm0,[ebx+4]	 ;[Bp1y]
   shufps  xmm0,xmm0,0
   mulps   xmm0,.a1	 ;   px = a*p1x + b*p2x + c*p3x + d*p4x
   movss   xmm1,[ebx+16]  ;[Bp2y]
@@ -432,13 +494,13 @@ calc_bezier_curve:
   movss   xmm2,[ebx+28]  ;[Bp3y]
   shufps  xmm2,xmm2,0
   mulps   xmm2,.c1
-  movss   xmm3,[ebx+40] ;[Bp4y]
+  movss   xmm3,[ebx+40]  ;[Bp4y]
   shufps  xmm3,xmm3,0
   mulps   xmm3,.d1
   addps   xmm0,xmm1
   addps   xmm2,xmm3
   addps   xmm0,xmm2
-  movss   [edi+4],xmm0	  ;  4 x coordinates
+  movss   [edi+4],xmm0	 ;4 x coordinates
   shufps  xmm0,xmm0,00111001b
   movss   [edi+16],xmm0
   shufps  xmm0,xmm0,00111001b
@@ -448,13 +510,13 @@ calc_bezier_curve:
 
 
 
-  movss   xmm7,[ebx+8] ;[Bp1z]
+  movss   xmm7,[ebx+8]	 ;[Bp1z]
   shufps  xmm7,xmm7,0
   mulps   xmm7,.a1
   movss   xmm6,[ebx+20]  ;[Bp2z]
   shufps  xmm6,xmm6,0
   mulps   xmm6,.b1
-  movss   xmm5,[ebx+32] ;[Bp3z]
+  movss   xmm5,[ebx+32]  ;[Bp3z]
   shufps  xmm5,xmm5,0
   mulps   xmm5,.c1
   movss   xmm4,[ebx+44]
@@ -463,7 +525,7 @@ calc_bezier_curve:
   addps   xmm4,xmm5
   addps   xmm6,xmm7
   addps   xmm4,xmm6
-  movss   [edi+8],xmm4	  ;  4 x coordinates
+  movss   [edi+8],xmm4	 ;4 x coordinates
   shufps  xmm4,xmm4,00111001b
   movss   [edi+20],xmm4
   shufps  xmm4,xmm4,00111001b
@@ -485,53 +547,47 @@ draw_long_pipe_derv_lines:
 ; derives list must be scaled and translated into screen coords
 
    pushad
+   mov	     ebp,esp
+   sub	     esp,28
 
+	 .col	   equ dword[ebp-4]
+	 .yres	   equ dword[ebp-8]
+	 .xres	   equ [ebp-12]
+	.scr	   equ [ebp-16] 		    ; .scr
+	.zbuff	   equ [ebp-20] 		    ; .zbu
+	.tex_ptr   equ [ebp-24] 		    ; .linetexptr
+	.width	   equ [ebp-28] 		    ; .width
 
-   emms
-   movd     mm2,eax
-   movd     mm1,edi
-   mov	    eax,0x0000ff00
-   movd     mm3,eax
+    mov       .col,0x0000ff00
+    mov       .width,eax
+    mov       .scr,edi
+    pxor      xmm6,xmm6
+    movd      xmm7,[xres_vard]
+    punpcklwd xmm7,xmm6
+    movq      .xres,xmm7
+    mov       .tex_ptr,dword 0x0000ff00
  .aagain:
-   push      ecx
-   push      esi
-   movlps    xmm0,[esi]
-   movhps    xmm0,[esi+12]
-   cvtps2dq  xmm0,xmm0
+   push       ecx
+   push       esi
+   movlps     xmm0,[esi]
+   movhps     xmm0,[esi+12]
+   cvtps2dq   xmm0,xmm0
+   sub	      esp,16
+   movups     [esp],xmm0
+   pop	      eax ebx ecx edx
+   pxor       xmm6,xmm6
 
-   pxor      xmm3,xmm3	  ; check if in sreeen area
-   movd      xmm4,[xres_vard]
-   punpcklwd xmm4,xmm3
-   movlhps   xmm4,xmm4
-   pcmpgtd   xmm4,xmm0
-   pcmpgtd   xmm3,xmm0
-   pxor      xmm3,xmm4
-   pmovmskb  eax,xmm3
-   and	     eax,0x0000ffff
-   cmp	     eax,0x0000ffff
-   jne	     @f
-   pxor      xmm6,xmm6
-   movd      eax,xmm0
-   psrldq    xmm0,4
-   movd      ebx,xmm0
-   psrldq    xmm0,4
-   movd      ecx,xmm0
-   psrldq    xmm0,4
-   movd      edx,xmm0
-   movd      xmm7,[xres_vard]
-   punpcklwd xmm7,xmm6
+   movups     xmm5,.width
+   movq       xmm7,.xres
+   mov	      edi,plain_horizontal
 
-   pushad
-   call     linea
-   popad
-  @@:
-   pop	    esi
-   pop	    ecx
-   add	    esi,12
-   loop     .aagain
+   call       line_grd_tex
 
-
-
+   pop	      esi
+   pop	      ecx
+   add	      esi,12
+   loop       .aagain
+   mov	      esp,ebp
    popad
 
 ret
@@ -628,7 +684,7 @@ do_long_pipe:
   .vert_cnt	  equ dword [ebp-116]
   .counter	  equ dword [ebp-120]
   .axx		  equ dword [ebp-124]
-  .mx		  equ	    [ebp-156]
+  .mx		  equ	    [ebp-160]
 
 
   mov	.curve_vert_ptr,esi

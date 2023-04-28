@@ -154,17 +154,24 @@ r_phg_bf_line_z:
 	mov	ecx,.lx2
 	sub	ecx,.lx1
 	movaps	xmm2,.tx1
-
+	cld
    .ddraw:
 	movhlps  xmm7,xmm2
 	cmpnltss xmm7,dword[esi]
 	movd	 eax,xmm7
 	or	 eax,eax
 	jnz	 .skip
+
+	xorps	 xmm4,xmm4
+	cmp	 [rph_bump_flag],0
+	je	 @f
+	call	 calc_r_phg_bumps
+      @@:
 	xorps	 xmm5,xmm5
 	movhlps  xmm7,xmm2
 	movss	 [esi],xmm7
 	movaps	 xmm7,.n1  ;xmm0
+	addps	 xmm7,xmm4
 	mulps	 xmm7,xmm7 ; normalize
 	haddps	 xmm7,xmm7
 	haddps	 xmm7,xmm7
@@ -203,9 +210,12 @@ r_phg_bf_line_z:
 	minps	 xmm5,.mask_255f
 
 	  ; texture coords work
-	movd	 eax,xmm7
-	psrldq	 xmm7,4
-	movd	 ebx,xmm7
+	sub	 esp,8
+	movq	 [esp],xmm7
+	pop	 eax ebx
+    ;	 movd	  eax,xmm7
+    ;	 psrldq   xmm7,4
+    ;	 movd	  ebx,xmm7
 	shl	 ebx,TEX_SHIFT
 	add	 eax,ebx
 	shl	 eax,2

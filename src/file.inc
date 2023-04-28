@@ -532,7 +532,7 @@ save3ds:
    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or      eax,eax
    jnz     @f
-   invoke MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
+   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
   @@:
    mov    .3dbuffer_ptr,eax
 
@@ -698,7 +698,6 @@ open_file:
    je      .failed
    mov     [FileSize],eax
    malloc  eax
-;   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    mov     [File_ptr],eax
    invoke  ReadFile,[hfile],eax,[FileSize],BytesRead,0
    or      eax,eax
@@ -762,6 +761,7 @@ open_next_mesh:
   .BytesRead     equ  [ebp-52]
   .NMmem         equ  [ebp-56]
 
+
    mov     .JoinNew,eax
 
    xor     edx,edx
@@ -783,7 +783,6 @@ open_next_mesh:
    je      .failed
    mov     [FileSize],eax
    malloc  eax
- ;  invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    mov     [File_ptr],eax
    invoke  ReadFile,[hfile],eax,[FileSize],BytesRead,0
    or      eax,eax
@@ -794,8 +793,8 @@ open_next_mesh:
 
 
    mov    ebx,[FileSize]   ;.BytesRead   ;.FileSize
-   mov    eax,[File_ptr]  ;[NMmem]
-   xor    edx,edx         ; no read chunks
+   mov    eax,[File_ptr]   ;[NMmem]
+   xor    edx,edx          ; no read chunks
    call   read_tp_variables1
    mov    .points_count,ecx
    mov    .tri_count,ebx
@@ -812,7 +811,7 @@ open_next_mesh:
    mov     eax,dword .points_count
    mov     ebx,[points_count_var]
    add     eax,ebx
-   imul    eax,[i12]
+   imul    eax,12
    add     eax,20
    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or      eax,eax
@@ -822,7 +821,7 @@ open_next_mesh:
    mov     eax,dword .tri_count
    mov     ebx,[triangles_count_var]
    add     eax,ebx
-   imul    eax,[i12]
+   imul    eax,12
    add     eax,65536
    invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
    or      eax,eax
@@ -862,13 +861,13 @@ open_next_mesh:
 ;     edx - triangles count
    mov   eax,.tri_ptr
    mov   ebx,[triangles_count_var]
-   imul  ebx,[i12]
+   imul  ebx,12
    add   eax,ebx   ; offset in triangles list
 
    push  eax
    mov   ebx,.vertices_ptr
    mov   edx,[points_count_var]
-   imul  edx,[i12]
+   imul  edx,12
    add   ebx,edx    ; offset in vartices list
    pushad
    push  ebx

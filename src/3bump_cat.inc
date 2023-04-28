@@ -40,8 +40,9 @@ bump_line_z:
 .czbuff equ dword [ebp-52]
 
 
-.z2	equ	  [ebp-60]
-.z1	equ	  [ebp-64]
+.z2	  equ	    [ebp-60]
+.z1	  equ	    [ebp-64]
+.tex_size equ dword [ebp-68]
 
 	mov	ebp,esp
 
@@ -76,19 +77,18 @@ bump_line_z:
 	pshufd	xmm5,xmm5,11100001b
 
 
-
   .bl_ok:
 	 ; xm2 - z1, z2
-
 	push	   eax
 	push	   ebx		 ;store x1, x2
 	sub	   esp,70
-	movq	  .z1,xmm5
-	movdqu	  .cey,xmm0
-	movd	  .cz,xmm5
+	mov	   .tex_size,TEXTURE_SIZE
+	movq	   .z1,xmm5
+	movdqu	   .cey,xmm0
+	movd	   .cz,xmm5
 
 	movzx	eax,[xres_var]
-	cmp	.x1,eax  ;SIZE_X
+	cmp	.x1,eax
 	jge	.bl_end
 	cmp	.x2,0
 	jle	.bl_end
@@ -96,16 +96,15 @@ bump_line_z:
 	mov	ebx,.x2
 	sub	ebx,.x1
 
+	cvtsi2ss  xmm3,ebx	      ;rcps
+	shufps	  xmm3,xmm3,0
+	rcpps	  xmm3,xmm3
+	psubd	  xmm1,xmm0
+	cvtdq2ps  xmm1,xmm1
 
-       cvtsi2ss  xmm3,ebx	     ;rcps
-       shufps	 xmm3,xmm3,0
-       rcpps	 xmm3,xmm3
-       psubd	 xmm1,xmm0
-       cvtdq2ps  xmm1,xmm1
-
-       mulps	 xmm1,xmm3
-       cvtps2dq  xmm1,xmm1
-       movdqu	 .dey,xmm1
+	mulps	  xmm1,xmm3
+	cvtps2dq  xmm1,xmm1
+	movdqu	  .dey,xmm1
 
 
 	mov	eax,.z2        ; calc .dz
@@ -159,13 +158,12 @@ bump_line_z:
 	mov	ecx,.x2
 	sub	ecx,.x1
 	; init current variables
+	mov	edx,esi
 
-	mov	.czbuff,esi
+	movups	xmm6,.dey
+	movups	xmm5,.cey
 
-	movups	 xmm6,.dey
-	movups	 xmm5,.cey
-
-	mov    eax,TEXTURE_SIZE
+	mov    eax,.tex_size ;TEXTURE_SIZE
 	movd   xmm1,eax
 	shufps xmm1,xmm1,0
 	push   dword  TEX_X
@@ -175,81 +173,69 @@ bump_line_z:
 	movups xmm2,[esp]
 	movd   xmm3,.bmap
 	shufps xmm3,xmm3,0
-
-
+	mov    eax,.cz
      .draw:
-
-	mov	esi,.czbuff	 ; .czbuff current address in buffer
-	mov	ebx,.cz 	 ; .cz - cur z position
-	cmp	ebx,dword[esi]
+;	mov	esi,.czbuff	 ; .czbuff current address in buffer
+	mov	eax,.cz 	 ; .cz - cur z position
+	cmp	eax,dword[edx]
 	jge	.skip
-
+	mov	[edx],eax
 	movhlps xmm0,xmm5
+	movlhps xmm0,xmm5
 	psrld	xmm0,ROUND
-	movd	eax,xmm0
-	psrlq	xmm0,32
-	movd	esi,xmm0
+	sub	esp,16
+	movups	[esp],xmm0
 
+	pop	eax
+	pop	esi
 	shl	eax,TEX_SHIFT	;-
 	add	esi,eax 	;-  ; esi - current bump map index
+	sub	esp,16
+	movd	xmm4,esi
+	pshufd	xmm4,xmm4,0
+	paddd	xmm4,xmm2
+	pand	xmm4,xmm1
+	paddd	xmm4,xmm3
 
-	movd	xmm0,esi
-	shufps	xmm0,xmm0,0
-	paddd	xmm0,xmm2
-	pand	xmm0,xmm1
-	paddd	xmm0,xmm3
-
-	movd	ebx,xmm0
+	movups	[esp],xmm4
+	pop	ebx
 	movzx	eax,byte[ebx]
-	movhlps xmm7,xmm0
-	psrldq	xmm0,4
-	movd	ebx,xmm0
+	pop	ebx
 	movzx	ebx,byte[ebx]
 	sub	eax,ebx
+	pop	ebx
+	movzx	esi, byte[ebx]
 
-     ;	 psrldq  xmm0,4
-	movd	ebx,xmm7
-	movzx	edx, byte[ebx]
+	pop	ebx
 
-	psrldq	xmm7,4
-	movd	ebx,xmm7
-	movzx	ebx, byte [ebx]
-	sub	edx,ebx
+	movzx	ebx,byte[ebx]
+	sub	esi,ebx
 ;
 
      ;	eax - horizontal sub
-     ;	edx - vertical	 sub
+     ;	esi - vertical	 sub
+     ;	xmm5 - copy of cur env coords
 
-
-	movq	xmm0,xmm5	 ; xmm5 - copy of cur env coords
-	psrld	xmm0,ROUND
-	movd	ebx,xmm0
-	psrlq	xmm0,32
+	pop	ebx
 	add	eax,ebx
-	movd	ebx,xmm0
-	add	edx,ebx
+	pop	ebx
+	add	esi,ebx
 
-
-	shl	edx,TEX_SHIFT
-	add	edx,eax
-	and	edx,TEXTURE_SIZE
-	lea	esi,[edx*4]
+	shl	esi,TEX_SHIFT
+	add	esi,eax
+	and	esi,.tex_size  ;TEXTURE_SIZE
+	shl	esi,2
 	add	esi,.emap
 	movsd
-	mov	ebx,.cz
-	mov	esi,.czbuff
-	mov	dword[esi],ebx
 	jmp	.sk
      .skip:
 	add	edi,4
       .sk:
-	add	.czbuff,4
+	add	edx,4
 	paddd	xmm5,xmm6
 	mov	eax,.dz
 	add	.cz,eax
-     ;	 loop	 .draw
-	dec	 ecx
-	jnz	.draw
+	loop	.draw
 
   .bl_end:
 	mov	esp,ebp

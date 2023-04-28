@@ -43,7 +43,7 @@ ret
  ;  movups xmm2,[esi+24]
  ;  movaps xmm3,xmm0
  ;  movaps xmm4,xmm1
-   
+
  ;  punpckldq xmm3,xmm1    ; xmm3       +16  +4   +12  +0
  ;  movlps xmm3,xmm0
  ;  movhps xmm3,xmm1       ; m3 -     1,0  0,1 1,0 0,0
@@ -55,7 +55,7 @@ ret
 ;  shufps  xmm3,xmm0,11111001b    ; +8 +4
 ;  shufps  xmm5,xmm2,11110111b    ;
 ;  shufps  xmm4,xmm1,1111
-   
+
 
 
 reverse_mx_3x3:
@@ -332,91 +332,69 @@ make_rotation_matrix:
    .cosx   equ dword[ebp+12]
    .siny   equ [ebp+16]
    .cosy   equ dword[ebp+20]
-   .sinz   equ dword[ebp+24]
+   .sinz   equ [ebp+24]
    .cosz   equ dword[ebp+28]
 
      push      ebp
      mov       ebp,esp
 ;     sub       esp,24
 
-if 0
-     movups    xmm0,.siny
-     movaps    xmm1,xmm0
-     movhlps   xmm2,xmm0
-     movhps    xmm0,.sinx
-     shufps    xmm0,xmm0,10100101b
-     movaps    xmm3,xmm0
-     shufps    xmm1,xmm1,11111011b  ; +0    +4   +12   +16
-                 ;        xmm0 ->   ; cosy, cosy, sinx, sinx
-                 ;        xmm1      ; cosz, sinz, cosz, sinz
 
 
-     shufps    xmm2,xmm2,10100100b
-                ;         xmm2  ->  ;             ,siny, siny
-;     muaps     xmm1,xmm0
-     movlps    [edi],xmm1
-     mulps     xmm1,xmm2
-     movhps    [edi+12],xmm1
-     int3
-end if
+     movss     xmm0,.cosy
+     mulss     xmm0,.cosz
+     movss     [edi],xmm0
 
-     fninit
+     movss     xmm0,dword .sinx
+     mulss     xmm0,.cosz
+     mulss     xmm0,dword .siny
+     movss     xmm1,.cosx
+     mulss     xmm1,.sinz
+     subss     xmm0,xmm1
+     movss     [edi+12],xmm0
 
-     fld       .cosy
-     fmul      .cosz
-     fstp      dword[edi]
+     movss    xmm0,dword .sinx
+     mulss    xmm0,.sinz
+     mulss    xmm0,dword .siny
+     movss    xmm1,.cosx
+     mulss    xmm1,.cosz
+     addps    xmm0,xmm1
+     movss    dword[edi+16],xmm0
 
-     fld       dword .sinx
-     fmul      .cosz
-     fmul      dword .siny
-     fld       .cosx
-     fmul      .sinz
-     fchs
-     faddp
- ;    fadd      dword[edi+12]
-     fstp      dword[edi+12]
+     movss    xmm0,.cosx
+     mulss    xmm0,dword .siny
+     mulss    xmm0,.sinz
+     movss    xmm1,dword .sinx
+     mulss    xmm1,.cosz
+     subss    xmm0,xmm1
+     movss    dword[edi+28],xmm0
 
-     fld       .cosx
-     fmul      .cosz
-     fmul      dword .siny
-     fld       dword .sinx
-     fmul      .sinz
-     faddp
-     fstp      dword[edi+24]
+     movss     xmm0,.cosx
+     mulss     xmm0,.cosz
+     mulss     xmm0,dword .siny
+     movss     xmm1,dword .sinx
 
-     fld       .cosy
-     fmul      .sinz
-     fstp      dword[edi+4]
+     mulss     xmm1,.sinz
+     addps     xmm0,xmm1
+     movss     [edi+24],xmm0
 
-     fld       dword .sinx
-     fmul      .sinz
-     fmul      dword .siny
-     fld       .cosx
-     fmul      .cosz
-     faddp
-;     fadd      dword[edi+16]
-     fstp      dword[edi+16]
+     movss     xmm0,.cosy
+     mulss     xmm0,.sinz
+     movss     [edi+4],xmm0
 
-     fld       .cosx
-     fmul      dword .siny
-     fmul      .sinz
-     fld       dword .sinx
-     fchs
-     fmul      .cosz
-     faddp
-     fstp      dword[edi+28]
 
-     fld       dword .siny
-     fchs
-     fstp      dword[edi+8]
+     movss    xmm0,dword .siny
+     xorps    xmm2,xmm2
+     subps    xmm2,xmm0
+     movss    dword[edi+8],xmm2
 
-     fld       .cosy
-     fmul      dword .sinx
-     fstp      dword[edi+20]
+     movss    xmm0,.cosy
+     mulss    xmm0,dword .sinx
+     movss    dword[edi+20],xmm0
 
-     fld       .cosx
-     fmul      .cosy
-     fstp      dword[edi+32]
+     movss    xmm0,.cosx
+     mulss    xmm0,.cosy
+     movss    dword[edi+32],xmm0
 
      mov       esp,ebp
      pop       ebp

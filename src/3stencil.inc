@@ -31,10 +31,10 @@ stencil_tri:
 .z2	equ [ebp-60]
 .z1	equ [ebp-64]
 .s_buff equ [ebp-68]
-.x_res	equ [ebp-70]
+.x_res	equ word[ebp-70]
 .y_res	equ [ebp-72]
 .cal_line equ dword[ebp-76]
-.ymin	equ [ebp-92]
+.ymin	equ [ebp-92]   ; ymin ymax xmin xmax
 
        push    ebp
        mov     ebp,esp
@@ -77,7 +77,7 @@ stencil_tri:
 	pslldq	  xmm2,2
 
 	por	  xmm0,xmm4
-	por	  xmm3,xmm3
+	por	  xmm3,xmm2
 
 	movaps	  xmm2,xmm0
 	movaps	  xmm4,xmm3

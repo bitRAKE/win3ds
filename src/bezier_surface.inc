@@ -1,11 +1,11 @@
-; Calculating Bezier surfaces;
+; Calculating Bezier objects;
 ; Implemented in Flat assembler by Maciej Guba,
 ; http://macgub.co.pl
 ; Requires SSE3
 
 
 
-; I use this equation:
+; I use this equation for Bezier patch:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
 ;	 +3*(1-s)^2*s*(x21*a+x22*b+x23*c+x24*d)+
 ;	 +3*(1-s)*s^2*(x31*a+x32*b+x33*c+x34*d)+
@@ -17,33 +17,319 @@
 ;  d = t^3
 
 
-;		      (x11*a+x12*b+x13*c+x14*d)+
-;		      (x21*a+x22*b+x23*c+x24*d)+
-;		      (x31*a+x32*b+x33*c+x34*d)+
-;		      (x41*a+x42*b+x43*c+x44*d)
+
+; for volume:
+; x(s,t,r)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
+;	   +3*(1-s)^2*s*(x21*a+x22*b+x23*c+x24*d)+
+;	   +3*(1-s)*s^2*(x31*a+x32*b+x33*c+x34*d)+
+;	   +s^3*(x41*a+x42*b+x43*c+x44*d)
+
+; ......
+
+; x11*a =  (x111*A+x112*B+x113*C+x114*D)*a
+; x12*b =  (x121*A+x122*B+x123*C+x124*D)*b
+
+; ......
+
+;  A = (1-r)^3
+;  B = 3*(1-r)^2*r
+;  C = 3*(1-r)*r^2
+;  D = r^3
+
+; a - b -similar
+; s,t - similar
 
 
 
-;		      ; kind of matrix - I called it as tensor product of
-;		      ; x11 - x44
-if 0
-tens_product:
-  ; esi -  a, b, c, d factors
-  ; ebx -  x11	-  x44
-  ;	   y11	-  y44
-  ;	   z11	-  z44
-  ; edi - product
+calc_tensor:
 
-   movups xmm0,[ebx]
-   mulps  xmm0,[esi]
-   haddps xmm0,xmm0
-   haddps xmm0,xmm0
-   movss  [edi],xmm0
+; in:
+;    eax - factors aligned  - abcd
+;    edx - 64 nodes, each node - float
+;    ebx - middle sum
+; out:
+;    ebx - mid sum  - 64 bytes
 
 
+  .x11 equ [edx]	      ;      .x111-x114
+  .x12 equ [edx+16]	      ;      .x121-x124
+  .x13 equ [edx+32]	      ;      .x131-x134
+  .x14 equ [edx+48]	      ;      .x141-x144
+
+  .f11 equ [ebx]	      ;      .f14-f4
 
 
+   movaps   xmm0,[eax]	      ;  dpps xmm0,xmm0,00110111b
+			      ;  part 0011b - addition, part 0111b - spread
+   movaps   xmm1,xmm0
+   movaps   xmm2,xmm0
+   movaps   xmm3,xmm0
+   movaps   xmm4,xmm0
+   xorps    xmm5,xmm5
+   mulps    xmm0,.x11
+   mulps    xmm1,.x12
+   mulps    xmm2,.x13
+   mulps    xmm3,.x14
+if Ext = SSE3
+   haddps   xmm1,xmm1
+   haddps   xmm2,xmm2
+   haddps   xmm3,xmm3
+   haddps   xmm0,xmm0
+   haddps   xmm1,xmm1
+   haddps   xmm2,xmm2
+   haddps   xmm3,xmm3
+   haddps   xmm0,xmm0
+   movlhps  xmm0,xmm5
+   movlhps  xmm1,xmm5
+   movlhps  xmm2,xmm5
+   movlhps  xmm3,xmm5
+   shufps   xmm0,xmm0,11111100b
+   shufps   xmm1,xmm1,11110011b
+   shufps   xmm2,xmm2,11001111b
+   shufps   xmm3,xmm3,00111111b
+else
+   dpps     xmm0,.x11,11110001b
+   dpps     xmm1,.x12,11110010b
+   dpps     xmm2,.x13,11110100b
+   dpps     xmm3,.x14,11111000b
 end if
+   orps     xmm1,xmm0
+   orps     xmm3,xmm2
+   orps     xmm3,xmm1
+   movaps   .f11,xmm3
+
+ret
+;===============================================================
+bezier_volume:
+
+
+; makes bezier volume through tensor product
+      ; xm0, xm1, xm2 - r, s, t
+
+       push	ebp
+       mov	ebp,esp
+       sub	esp,150
+       and	ebp,-16
+
+
+
+  .x11 equ  [esi]	    ;	   .x111-x114
+  .x12 equ  [esi+16]	    ;	   .x121-x124
+  .x13 equ  [esi+32]	    ;	   .x131-x134
+  .x14 equ  [esi+48]	    ;	   .x141-x144
+
+  .x21 equ  [esi+16*4]		;      .x211-x214
+  .x22 equ  [esi+16*5]		;      .x221-x224
+  .x23 equ  [esi+16*6]		;      .x231-x234
+  .x24 equ  [esi+16*7]		;      .x241-x244
+
+  .x31 equ  [esi+16*8]	     ;	    .x311-x314
+  .x32 equ  esi+16*9	     ;	    .x321-x324
+  .x33 equ  esi+16*10	     ;	    .x331-x334
+  .x34 equ  esi+16*11	     ;	    .x341-x344
+
+  .x41 equ  [esi+16*12] 	;      .x411-x414
+  .x42 equ  [esi+16*13] 	;      .x421-x424
+  .x43 equ  [esi+16*14] 	;      .x431-x434
+  .x44 equ  [esi+16*15] 	;      .x441-x444
+
+  .y11 equ  [esi+16*16]      ;	    .y111-y114
+  .y12 equ  [esi+16*17]      ;	    .y121-y124
+  .y13 equ  [esi+16*18]      ;	    .y131-y134
+  .y14 equ  [esi+16*19]      ;	    .y141-y144
+
+
+  .y21 equ  [esi+16*20] 	;      .y211-y214
+  .y22 equ  [esi+16*21] 	;      .y221-y224
+  .y23 equ  [esi+16*22] 	;      .y231-y234
+  .y24 equ  [esi+16*23] 	;      .y241-y244
+
+  .y31 equ  [esi+16*24]      ;	    .y311-y314
+  .y32 equ  esi+16*25	     ;	    .y321-y324
+  .y33 equ  esi+16*26	     ;	    .y331-y334
+  .y34 equ  esi+16*27	     ;	    .y341-y344
+
+  .y41 equ  [esi+16*28] 	;      .y411-y414
+  .y42 equ  [esi+16*29] 	;      .y421-y424
+  .y43 equ  [esi+16*30] 	;      .y431-y434
+  .y44 equ  [esi+16*31] 	;      .y441-y444
+
+  .z11 equ  [esi+16*32] 	;      .z111-z114
+  .z12 equ  [esi+16*33] 	;      .z121-z124
+  .z13 equ  [esi+16*34] 	;      .z131-z134
+  .z14 equ  [esi+16*35] 	;      .z141-z144
+
+  .z21 equ  [esi+16*36] 	  ;	 .z211-z214
+  .z22 equ  [esi+16*37] 	  ;	 .z221-z224
+  .z23 equ  [esi+16*38] 	  ;	 .z231-z234
+  .z24 equ  [esi+16*39] 	  ;	 .z241-z244
+
+  .z31 equ  [esi+16*40] 	;      .z311-z314
+  .z32 equ  esi+16*41		;      .z321-z324
+  .z33 equ  esi+16*42		;      .z331-z334
+  .z34 equ  esi+16*43		;      .z341-z344
+
+
+  .z41 equ  [esi+16*44] 	 ;	.z411-z414
+  .z42 equ  [esi+16*45] 	 ;	.z421-z424
+  .z43 equ  [esi+16*46] 	 ;	.z431-z434
+  .z44 equ  [esi+16*47] 	 ;	.z441-z444
+
+
+  .r   equ	    [ebp-4]
+  .s   equ	    [ebp-8]
+  .t   equ	    [ebp-12]
+  .calc_tensor	equ dword[ebp-16]
+
+  .d   equ   [ebp-20]
+  .c   equ   [ebp-24]
+  .b   equ   [ebp-28]
+  .a   equ   [ebp-32]
+
+  .d1  equ   [ebp-36]
+  .c1  equ   [ebp-40]
+  .b1  equ   [ebp-44]
+  .a1  equ   [ebp-48]
+
+  .d2  equ   [ebp-52]
+  .c2  equ   [ebp-56]
+  .b2  equ   [ebp-60]
+  .a2  equ   [ebp-64]
+
+  .f11 equ [ebp-80]	       ;      .x111-x114
+  .f12 equ [ebp-96]	       ;      .x121-x124
+  .f13 equ [ebp-112]	       ;      .x131-x134
+  .f14 equ [ebp-128]	       ;      .x141-x144
+
+
+   movss    .r,xmm2
+   movss    .t,xmm1
+   movss    .s,xmm0
+   mov	    .calc_tensor,calc_tensor
+
+   push     edi
+   lea	    edi,.a
+   movss    xmm0,.t
+   call     calc_bez_factors
+   lea	    edi,.a1
+   movss    xmm0,.s
+   call     calc_bez_factors
+   lea	    edi,.a2
+   movss    xmm0,.r
+   call     calc_bez_factors
+   pop	    edi
+
+   lea	    eax,.a2
+   lea	    ebx,.f11
+   lea	    edx,.x11
+   call     .calc_tensor
+
+
+   lea	    eax,.a2
+   lea	    ebx,.f12
+   lea	    edx,.x21
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f13
+   lea	    edx,.x31
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f14
+   lea	    edx,.x41
+   call     .calc_tensor
+
+   lea	    eax,.a1
+   lea	    ebx,.f14
+   lea	    edx,.f14
+   call     .calc_tensor
+
+   movaps   xmm3,.f14
+
+   mulps    xmm3,.a
+   haddps   xmm3,xmm3
+   haddps   xmm3,xmm3
+
+ ;  dpps     xmm3,.a,0xff
+   movss    [edi],xmm3
+
+
+   lea	    eax,.a2
+   lea	    ebx,.f11
+   lea	    edx,.y11
+   call     .calc_tensor
+
+
+   lea	    eax,.a2
+   lea	    ebx,.f12
+   lea	    edx,.y21
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f13
+   lea	    edx,.y31
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f14
+   lea	    edx,.y41
+   call     .calc_tensor
+
+   lea	    eax,.a1
+   lea	    ebx,.f14
+   lea	    edx,.f14
+   call     .calc_tensor
+
+   movaps   xmm3,.f14
+   mulps    xmm3,.a
+   haddps   xmm3,xmm3
+   haddps   xmm3,xmm3
+
+ ;  dpps     xmm3,.a,0xff
+   movss    [edi+4],xmm3
+
+
+   lea	    eax,.a2
+   lea	    ebx,.f11
+   lea	    edx,.z11
+   call     .calc_tensor
+
+
+   lea	    eax,.a2
+   lea	    ebx,.f12
+   lea	    edx,.z21
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f13
+   lea	    edx,.z31
+   call     .calc_tensor
+
+   lea	    eax,.a2
+   lea	    ebx,.f14
+   lea	    edx,.z41
+   call     .calc_tensor
+
+   lea	    eax,.a1
+   lea	    ebx,.f14
+   lea	    edx,.f14
+   call     .calc_tensor
+
+   movaps   xmm3,.f14
+   mulps    xmm3,.a
+   haddps   xmm3,xmm3
+   haddps   xmm3,xmm3
+
+;   dpps     xmm3,.a,0xff
+   movss    [edi+8],xmm3
+
+   add	   esp,150
+   pop	   ebp
+ret
+
+
+;==========================================================
 
 
 calc_bez_factors:
@@ -51,6 +337,7 @@ calc_bez_factors:
 ; xmm0 - factor value - 't'
 ; out:
 ; edi - a, b, c, d
+; destrous xmm0 - xmm4
 
 ;  a = (1-t)^3
 ;  b = 3*(1-t)^2*t
@@ -87,14 +374,20 @@ ret
 ;============================================================================
 bezier_surface:
  ; makes bezier surface through tensor product
-	; if eax = 'offd'   - calc only one vertex value  - x,y,z
+	; if eax = 'offd'  (Only Free Form Deformation) - calc only one
+	; vertex value	- x,y,z
 	;	 xmm0 - t
 	;	 xmm1 - s
-	; edx - patch qality dimensions  as word integer: x shl 16 + y
+	; esi 16 nodes: x12,..x12,....x44,....z44 - see definitions below
+	; edi - vertices
+	; ebx - triangles
+	; if eax <> 'offd'
+	;   edx - patch quality dimensions  as word integer: x shl 16 + y
+
 
 	push	 ebp
 	mov	 ebp,esp
-	sub	 esp,90
+	sub	 esp,150
 	and	 ebp,-16
 
   .tB		 equ [ebp-4]
@@ -105,20 +398,20 @@ bezier_surface:
   .tri_countBB	 equ dword [ebp-24]
 
 
-  .x1 equ esi		;      .x41-x44
-  .x2 equ esi+16	;      .x31-x34
-  .x3 equ esi+32	;      .x21-x24
-  .x4 equ esi+48	;      .x11-x14
+  .x1 equ [esi] 	;      .x11-x14
+  .x2 equ esi+16	;      .x21-x24
+  .x3 equ esi+32	;      .x31-x34
+  .x4 equ esi+48	;      .x41-x44
 
-  .y1 equ esi+64	;      .y41-y44
-  .y2 equ esi+80	;      .y31-y34
-  .y3 equ esi+96	;      .y21-y24
-  .y4 equ esi+112	;      .y11-y14
+  .y1 equ [esi+64]	;      .y11-y14
+  .y2 equ esi+80	;      .y21-y24
+  .y3 equ esi+96	;      .y31-y34
+  .y4 equ esi+112	;      .y41-y44
 
-  .z1 equ eax		;      .z41-z44
-  .z2 equ eax+16	;      .z31-z34
-  .z3 equ eax+32	;      .z21-z24
-  .z4 equ eax+48	;      .z11-z14
+  .z1 equ [eax] 	;      .z11-z14
+  .z2 equ eax+16	;      .z21-z24
+  .z3 equ eax+32	;      .z31-z34
+  .z4 equ eax+48	;      .z41-z44
 
   .dsB equ   [ebp-28]	  ; delta s
   .dtB equ   [ebp-32]	  ; delta t
@@ -129,14 +422,24 @@ bezier_surface:
   .a  equ    [ebp-48]
   .abcd equ  [ebp-48]
 
-  .d1  equ   [ebp-52]
-  .c1  equ   [ebp-56]
-  .b1  equ   [ebp-60]
-  .a1  equ   [ebp-64]
-  .abcd1 equ [ebp-64]
-  .one_v equ	dword[ebp-68]
+  .d1	 equ	 [ebp-52]
+  .c1	 equ	 [ebp-56]
+  .b1	 equ	 [ebp-60]
+  .a1	 equ	 [ebp-64]
+  .abcd1 equ	 [ebp-64]
+  .one_v equ	 dword[ebp-68]
+  .tris_ptr equ  dword[ebp-72]
+  .calc_tensor	 equ dword[ebp-76]
+
+  .f11 equ [ebp-80-16]		  ;	 .x111-x114
+  .f12 equ [ebp-96-16]		  ;	 .x121-x124
+  .f13 equ [ebp-112-16] 	  ;	 .x131-x134
+  .f14 equ [ebp-128-16]
+
 
    mov	    .one_v,eax
+   mov	    .tris_ptr,ebx
+   mov	    .calc_tensor,calc_tensor
    movss    .tB,xmm1
    movss    .sB,xmm0
    xchg     ecx,eax
@@ -169,13 +472,11 @@ bezier_surface:
  .ffd1:
    push      ebx
  .looptt:
- ;  movss    .sB,xmm1
-;  .ffd1:
    push     ecx
    push     edi
    lea	    edi,.abcd
    movss    xmm0,.tB
-   call     calc_bez_factors ;calc_factors
+   call     calc_bez_factors
    pop	    edi
    xor	    ecx,ecx
    cmp	    .one_v,'offd'
@@ -189,84 +490,32 @@ bezier_surface:
 
    call     calc_bez_factors
    pop	    edi
-   movups   xmm4,.a1
-   movaps   xmm5,xmm4
-   movaps   xmm6,xmm4
-   movaps   xmm7,xmm4
 
-   mulps    xmm4,[.x1]
-   mulps    xmm5,[.x2]
-   mulps    xmm6,[.x3]
-   mulps    xmm7,[.x4]
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   mulss    xmm4,.a
-   mulss    xmm5,.b
-   mulss    xmm6,.c
-   mulss    xmm7,.d
-   addss    xmm4,xmm5
-   addss    xmm6,xmm7
-   addss    xmm4,xmm6
-   movss    [edi],xmm4
+   lea	    eax,.a1
+   lea	    ebx,.f14
+   lea	    edx,.x1
+   call     .calc_tensor
 
+   lea	    eax,.a1
+   lea	    ebx,.f13
+   lea	    edx,.y1
+   call     .calc_tensor
 
-   movups   xmm4,.a1
-   movaps   xmm5,xmm4
-   movaps   xmm6,xmm4
-   movaps   xmm7,xmm4
+   lea	    eax,.a1
+   lea	    ebx,.f12
+   lea	    edx,.z1
+   call     .calc_tensor
 
-   mulps    xmm4,[.y1]
-   mulps    xmm5,[.y2]
-   mulps    xmm6,[.y3]
-   mulps    xmm7,[.y4]
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   mulss    xmm4,.a
-   mulss    xmm5,.b
-   mulss    xmm6,.c
-   mulss    xmm7,.d
-   addss    xmm4,xmm5
-   addss    xmm6,xmm7
-   addss    xmm4,xmm6
-   movss    [edi+4],xmm4
+   lea	    eax,.a
+   lea	    edx,.f14
+   mov	    ebx,edx
+   call     .calc_tensor
 
-   movups   xmm4,.a1
-   movaps   xmm5,xmm4
-   movaps   xmm6,xmm4
-   movaps   xmm7,xmm4
+   movups   xmm0,.f14
+   movlps   [edi],xmm0
+   movhlps  xmm0,xmm0
+   movss    [edi+8],xmm0
 
-   mulps    xmm4,[.z1]
-   mulps    xmm5,[.z2]
-   mulps    xmm6,[.z3]
-   mulps    xmm7,[.z4]
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   haddps   xmm4,xmm4
-   haddps   xmm5,xmm5
-   haddps   xmm6,xmm6
-   haddps   xmm7,xmm7
-   mulss    xmm4,.a
-   mulss    xmm5,.b
-   mulss    xmm6,.c
-   mulss    xmm7,.d
-   addss    xmm4,xmm5
-   addss    xmm6,xmm7
-   addss    xmm4,xmm6
-   movss    [edi+8],xmm4
 
    movss    xmm0,.sB
    addss    xmm0,.dsB
@@ -293,10 +542,10 @@ bezier_surface:
 
   ; vertices described one bezier surface calculated
   ; calc triangles list
-
+ ;  int3
    cld
    mov	  edx,.ctB
-   mov	  esi,ebx
+   mov	  esi,.tris_ptr  ;ebx
    xor	  ebx,ebx
  .oop1:
    mov	  ecx,.csB
@@ -341,12 +590,12 @@ bezier_surface:
    mov	    ecx,.vert_countBB
 
 
-   add	    esp,90
+   add	    esp,150
    pop	    ebp
 
 ret
 .break:
-    add     esp,98
+    add     esp,158
     pop     ebp
 ret
 
@@ -360,53 +609,46 @@ draw_bezier_derives1:
   ; uses some globals
      push     ebp
      mov      ebp,esp
-  ;   sub      esp,16
-  ;   .counter equ dword[ebp-4]
-     emms
-;     mov      .screen,edi
-     movzx    eax,[xres_var]
-     movd     mm2,eax
-     movd     mm1,edi  ;.screen
-     mov      eax,0x0000ff00
-     movd     mm3,eax
+     sub      esp,24
 
-     movd     xmm7,dword[xres_var]
-     mov      eax,1
-     movd     xmm5,eax
-     shufps   xmm5,xmm5,0
-     pxor     xmm6,xmm6
-     punpcklwd xmm7,xmm6
-     movlhps  xmm7,xmm7
-     psubd    xmm7,xmm5
-;     push     esi
+    .ym4      equ dword[ebp-4]
+    .xm4      equ [ebp-8]
+    .screen   equ [ebp-12]
+    .yres     equ [ebp-16]
+    .xres     equ [ebp-20]
+    .col      equ [ebp-24]
+
+	movzx	 edx,[xres_var]
+	movzx	 eax,[yres_var]
+	mov	 .xres,edx
+	mov	 .yres,eax
+	sub	 edx,4
+	sub	 eax,4
+	mov	 .ym4,eax
+	mov	 .xm4,edx
+	mov	 .screen,edi
+	mov	 .col,dword 0x0000ff00
+
+     push     ebx
+
+ if 0
      push     ebx
      mov      ecx,4
   .again1:
-     push     ebx
      push     ecx
      mov      ecx,3
-  .again:
+  @@:
      push     ecx
      push     ebx
-     movzx    eax,word[ebx]  ;.counter
+     push     esi
+
+     movzx    eax,word[ebx]   ;.counter
      movzx    edx,word[ebx+2] ; .counter
      imul     edx,12
-     add      edx,esi
      imul     eax,12
-     add      eax,esi
-     movlps   xmm0,[eax]
-     movhps   xmm0,[edx]
- ;    movaps   xmm3,xmm0
-     cvtps2dq xmm0,xmm0
-     movaps   xmm2,xmm0
-     movaps   xmm1,xmm0
-     pcmpgtd  xmm0,xmm7
-     pcmpgtd  xmm1,xmm6
-     pxor     xmm0,xmm1
-     pmovmskb eax,xmm0
-     and      ah,al
-     cmp      ah,0xff
-     jne      .skip1
+     movlps   xmm2,[eax+esi]
+     movhps   xmm2,[edx+esi]
+     cvtps2dq xmm2,xmm2
 
 
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
@@ -414,18 +656,63 @@ draw_bezier_derives1:
      movups   [esp],xmm2
      pop      eax ebx ecx edx
 
+     push     dword .screen
+     push     0
+     push     0
+     push     dword .xres
+
+     movups   xmm5,[esp]
+     add      esp,16
 
      pxor     xmm6,xmm6
-     movd     xmm7,[xres_vard]
-     punpcklwd xmm7,xmm6
+     movq     xmm7,.xres
+
+     mov      edi,plain_horizontal
      pushad
- ;    movd     mm0,[Zbuffer_ptr]
- ;    pcmpeqd  xmm0,xmm0
- ;    psrldq   xmm0,2
- ;    movaps   xmm1,xmm0
- ;    pxor     xmm2,xmm2
- ;    pxor     xmm3,xmm3
-     call     linea  ;_grd ;a
+     call     line_grd_tex
+     popad
+     pop     esi
+     pop     ebx
+     add     ebx,2
+     pop     ecx
+     loop    @b
+     pop     ecx
+     add     ebx,2
+     loop    .again1
+
+else
+
+     push     ebx
+     mov      ecx,4
+  .again1:
+   ;  push     ebx
+     push     ecx
+     mov      ecx,3
+  .again:
+     push     ecx
+     push     ebx
+     movzx    eax,word[ebx]   ;.counter
+     movzx    edx,word[ebx+2] ; .counter
+     imul     edx,12
+     imul     eax,12
+     movlps   xmm2,[eax+esi]
+     movhps   xmm2,[edx+esi]
+     cvtps2dq xmm2,xmm2
+
+
+     ; eax=x1 ebx=y1 ecx=x2 edx=y2
+     sub      esp,16
+     movups   [esp],xmm2
+     pop      eax ebx ecx edx
+     movd     xmm1,.screen
+     movd     xmm2,.xres
+     movd     xmm3,.col
+
+     pxor     xmm6,xmm6
+     movq     xmm7,.xm4
+     pushad
+
+     call     linea
      popad
 
 
@@ -436,17 +723,16 @@ draw_bezier_derives1:
      loop    .again
 
      pop     ecx
-     pop     ebx
-     add     ebx,8
-     dec     ecx
-     jnz   .again1
+  ;   pop     ebx
+     add     ebx,2
+     loop    .again1
+end if
 
      pop     ebx
 
-     mov      ecx,4
-  .again2:
-     push     ecx
-     mov      ecx,3
+
+
+     mov      ecx,12
   .again3:
      push     ecx
      push     ebx
@@ -454,46 +740,32 @@ draw_bezier_derives1:
      movzx    edx,word[ebx+8]
      imul     eax,12
      imul     edx,12
-     movlps   xmm0,[esi+eax]
-     movhps   xmm0,[esi+edx]
-     cvtps2dq xmm0,xmm0
-     movaps   xmm2,xmm0
-     movaps   xmm1,xmm0
-     pcmpgtd  xmm0,xmm7
-     pcmpgtd  xmm1,xmm6
-     pxor     xmm0,xmm1
-     pmovmskb eax,xmm0
-     and      ah,al
-     cmp      ah,0xff
-     jne      .skip2
+     movlps   xmm2,[esi+eax]
+     movhps   xmm2,[esi+edx]
+     cvtps2dq xmm2,xmm2
 
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
+     sub      esp,16
+     movups   [esp],xmm2
+     pop      eax ebx ecx edx
      pxor     xmm6,xmm6
-     movd     eax,xmm2
-     psrldq   xmm2,4
-     movd     ebx,xmm2
-     psrldq   xmm2,4
-     movd     ecx,xmm2
-     psrldq   xmm2,4
-     movd     edx,xmm2
-     movd     xmm7,[xres_vard]
-     punpcklwd xmm7,xmm6
+     movq     xmm7,.xm4
+
+     movd     xmm1,.screen
+     movd     xmm2,.xres
+     movd     xmm3,.col
 
      pushad
      call     linea
      popad
-   .skip2:
-     pop     ebx
-     add     ebx,2
-     pop     ecx
-     dec     ecx
-     jnz     .again3
-     pop     ecx
-     dec     ecx
-     jnz     .again2
 
-     mov   esp,ebp
-     pop   ebp
+     pop      ebx
+     add      ebx,2
+     pop      ecx
+     loop     .again3
+  .en:
+     mov     esp,ebp
+     pop     ebp
 
 ret
 ;====================================================

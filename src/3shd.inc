@@ -1,8 +1,9 @@
 
-;triangle_shd:
+
 ;-  Procedure draws horizontal line - saturated substraction in
 ;-  every pixel ------------------------------------------------
-;-  First stage sorting coord, calc deltas, two calling loops --
+;-  First stage of triangle rend - sorting coord, calc deltas,
+;-  two calling loops --
 ;-  - see  3stencil.inc file...
 
 ;----------------------------------------------------
@@ -12,8 +13,7 @@
 ;--------------- eax - x1 ---------------------------
 ;--------------- ebx - x2 ---------------------------
 ;--------------- ecx - y-----------------------------
-;--------------- edx - x_res shl 16 + y_res ---------
-;--------------- esi - pointer to z-buffer ----------
+;--------------- edx - y_res shl 16 + x_res ---------
 ;--------------- edi - pointer to screen buffer------
 ;--------------- esi - shadow buffer ----------------
 
@@ -24,18 +24,20 @@ shadow_line:
 .ymax	equ [ebp-12]
 .ymin	equ [ebp-16]
 .xres	equ word[ebp-18]
-.yres	equ word[ebp-20]
+.yres	equ [ebp-20]
 .x1	equ [ebp-24]
 .x2	equ [ebp-28]
 
      push	ebp
      mov	ebp,esp
-     sub	esp,16
+     sub	esp,30
      movups	.ymin,xmm5
-     push	edx
+  ;   mov	 edx,[xres_vard]
+     mov	.yres,edx
      cmp	ecx,.ymin
-     jle	.l_quit
-
+     jl 	.l_quit
+   ;  cmp	 ecx,.ymax
+   ;  jg	 .l_quit
      cmp	ecx,.ymax  ;.y_res
      jge	.l_quit
 
@@ -53,15 +55,14 @@ shadow_line:
      jle	.l_quit
 
      cmp	eax,.xmin
-     cmovb	eax,.xmin
+     cmovl	eax,.xmin
      cmp	ebx,.xmax
-     cmova	ebx,.xmax
+     cmovg	ebx,.xmax
+     mov	.x1,eax
+     mov	.x2,ebx
 
-     push	eax
-     push	ebx
 
-     movzx	edx,.xres
-;     movzx	 edx,[xres_var]
+     movzx	edx, .xres
      mov	eax,ecx
      mul	edx		     ; edi = edi + (SIZE_X * y + x1)*4
      add	eax,.x1
@@ -71,18 +72,9 @@ shadow_line:
 
      mov	ecx,ebx ;.x2
      sub	ecx,.x1
-
      mov	eax,0x00444444
      movd	xmm0,eax  ;.col
      
-   ;  pshufd	 xmm0,xmm0,0
-   ;  shr	 ecx,1
-   ;  jnc	 @f
-   ;  movd	 xmm1,[edi]
-   ;  psubusb	 xmm1,xmm0
-   ;  movd	 [edi],xmm1
-   ;  add	  edi,4
-   ;  jecxz	 .fl_quit
    .ddraw:
      cmp       byte[esi],0
      jne       @f

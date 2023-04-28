@@ -23,5 +23,6 @@ Greeting and thanks to:
 - Thomas Moeller for triangle-ray intersection algo;
 - Przemyslaw Kiciak for Bezier pipes, and ostrich scene idea;
 - Agner Fog for optimization ideas (ex. phaddb on sse2);
-- Evgeny Gretschnikov - I took from his app KFAR two bmp fonts files;
+- Thanks to all authors of nVidia tutorials (its nice source of knowledge 
+  I currently need);
 - many others...

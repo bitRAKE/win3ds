@@ -32,7 +32,7 @@ real_phg_line_col:
 
    push  ebp
    mov   ebp,esp
-   sub   esp,256
+   sub   esp,150
    sub   ebp,16
    and   ebp,0xfffffff0
 
@@ -53,17 +53,20 @@ real_phg_line_col:
  ;.dz      equ [ebp-100]
  ;.y       equ [ebp-104]
  .dz      equ [ebp-112]
- .y       equ [ebp-116]
+ .y_l     equ [ebp-116]
+ .shd_mrk equ [ebp-120]
 
 
  .t_one   equ [ebp-32]
  .dot_pr  equ [ebp-16]
-
-        mov     .y,ecx
+        emms
+        movd     mm1,ecx
+        mov     .y_l,ecx
         packssdw xmm2,xmm2
         movq    .y_min,xmm2
         cmp     cx,.y_min
         jl      .end_rp_line
+    ;    dec     word .y_max
         cmp     cx,.y_max
         jge     .end_rp_line          ;
 
@@ -124,7 +127,7 @@ real_phg_line_col:
         mov     .lx2,eax
       @@:
         movzx   eax,word[xres_var]
-        mul     dword .y
+        mul     dword .y_l
       ;  mov     edx,.x1
         add     eax,.lx1
         shl     eax,2
@@ -148,6 +151,8 @@ real_phg_line_col:
         mov     ebx,4
         mov     edx,lights_aligned_end
    .ddraw:
+
+
         movaps   xmm7,xmm2
         movaps   xmm6,xmm2
         addps    xmm7,.t_one
@@ -158,7 +163,15 @@ real_phg_line_col:
         movd     eax,xmm6
         or       eax,eax
         jz       .skip
+
+;        xorps    xmm4,xmm4
+;        cmp      [rph_bump_flag],0
+;        je       @f
+;        call     calc_r_phg_bumps
+;      @@:
+
         movaps   xmm7,xmm0
+    ;    addps    xmm7,xmm4
         mulps    xmm7,xmm7 ; normalize
         haddps   xmm7,xmm7
         haddps   xmm7,xmm7
@@ -169,6 +182,8 @@ real_phg_line_col:
         mov      eax,lights_aligned    ; lights - global variable
         xorps    xmm1,xmm1     ; instead global can be used .lv - light vect.
       .again_col:
+
+
         movaps   xmm7,[eax]
         andps    xmm7,xmm4  ;[zero_hgst_dd]  ; global
 
@@ -183,12 +198,27 @@ real_phg_line_col:
         mulps    xmm7,xmm7
         mulps    xmm7,[eax+48]
      .no_reflective:
+        pushad
+       ;  int3
+      ;  cmp
+        mov       eax,.lx1
+
+        movd      ebx,mm1
+    ;    call      calc_cones
+        mov       .shd_mrk,eax
+        popad
+        xor       ebx,ebx
+        cmp      .shd_mrk,ebx
+        je        @f
+
+
       ;  movups   xmm5,.dot_pr
         mulps    xmm5,[eax+16]
         addps    xmm5,[eax+32]
+  ;   @@:
         addps    xmm5,xmm7
         mulps    xmm5,.col
-
+     @@:
         minps    xmm5,xmm3
         maxps    xmm1,xmm5
         add      eax,64
@@ -200,8 +230,9 @@ real_phg_line_col:
         packuswb xmm1,xmm1
         movd     [edi],xmm1
      .skip:
-        add      edi,ebx
-        add      esi,ebx
+        inc      dword .lx1
+        add      edi,4
+        add      esi,4
         addps    xmm0,.dn
         addps    xmm2,.dz
         dec      ecx
@@ -209,7 +240,7 @@ real_phg_line_col:
       ;  loop     .ddraw
 
   .end_rp_line:
-        add      esp,256
+        add      esp,150
         pop      ebp
 
 ret

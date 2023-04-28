@@ -211,6 +211,13 @@ end if
 
        movdqu	xmm7,.hlp1
        psrld	xmm7,16
+
+       pxor	xmm4,xmm4
+
+       pcmpgtw	 xmm4,xmm7
+       pslldq	 xmm4,2
+       por	 xmm7,xmm4
+
        movdqa	xmm6,xmm7
        pshufd	xmm7,xmm7,11000001b
        pshufd	xmm6,xmm6,11011010b
@@ -537,7 +544,8 @@ bump_tex_line_z:
 .cty	equ [ebp-68]
 .c_scr	equ [ebp-72]
 .tsiz	equ [ebp-76]
-.tex_x	equ dword[ebp-80]
+.tex_x	  equ dword[ebp-80]
+.temp_esi equ dword[ebp-84]
 
 	mov	ebp,esp
 
@@ -561,9 +569,10 @@ bump_tex_line_z:
 	push	eax
 	push	ebx	      ;store x1, x2
 	movzx	eax,[xres_var]
+	xor	ebx,ebx
 	cmp	dword .x1,eax  ;SIZE_X
 	jge	.bl_end
-	cmp	dword .x2,0
+	cmp	dword .x2,ebx
 	jle	.bl_end
 
 	mov	ebx,.x2
@@ -656,26 +665,27 @@ bump_tex_line_z:
 
 	movdqu	xmm7,.cey
 	movdqu	xmm6,.dey
-	movq	xmm5,.cty
-	movq	xmm4,.dty
+	pshufd	xmm7,xmm7,01001110b
+	pshufd	xmm6,xmm6,01001110b
+
+    ; I assume tex coords = bump coords
 	cld
      .draw:
-
-	mov	esi,.czbuff	 ; .czbuff current address in buffer
-	mov	ebx,.cz 	 ; .cz - cur z position
-	cmp	ebx,dword[esi]
+	mov	edi,.czbuff	 ; .czbuff current address in buffer
+	mov	eax,.cz 	 ; .cz - cur z position
+	cmp	eax,dword[edi]
 	jge	.skip
-	movhlps xmm1,xmm7
-	movlhps xmm1,xmm7
+	stosd
+	movups	xmm1,xmm7
 	psrld	xmm1,ROUND
-	movd	eax,xmm1
-	shufps	xmm1,xmm1,00111001b
-      ;  psrldq  xmm1,4
-	movd	esi,xmm1
+	sub	esp,16
+	movups	[esp],xmm1
+	pop	eax esi
 
 	shl	eax,TEX_SHIFT
 	add	esi,eax 	 ; esi - current bump map index
-	push	esi
+
+	mov	.temp_esi,esi
 	mov	edi,.tsiz
 	mov	ebx,esi
 	dec	esi
@@ -702,7 +712,6 @@ bump_tex_line_z:
 	xor	eax,eax
 	lodsb
 
-
 	pop	esi
 	add	esi,.tex_x
 	and	esi,edi  ;.tsiz
@@ -716,11 +725,9 @@ bump_tex_line_z:
      ;	edx - vertical	 sub	modificated y coord
      ;	xmm1 - copy of cur env coords
 
-	movhlps xmm2,xmm1
-	shufps	xmm1,xmm1,00111001b
-	movd	ebx,xmm1
+	pop	ebx
 	add	edx,ebx
-	movd	ebx,xmm2
+	pop	ebx
 	add	eax,ebx
 
 	shl	edx,TEX_SHIFT
@@ -731,14 +738,10 @@ bump_tex_line_z:
 	add	esi,.emap
 	lodsd
 
-	movaps	xmm1,xmm5
-	movd	edx,xmm1
-	shufps	xmm1,xmm1,00111001b
-	movd	edi,xmm1
-
-	pop	 esi	  ; bump = tex coords
-	shl	 esi,2
-	add	 esi,.tex_map
+	mov	esi,.temp_esi
+     ;	bump = tex coords
+	shl	esi,2
+	add	esi,.tex_map
 
 	movd	   xmm0,eax
 	pxor	   xmm1,xmm1
@@ -751,18 +754,13 @@ bump_tex_line_z:
 	movd	   eax,xmm0
 	mov	   edi,.c_scr
 	stosd
-	mov	   eax,.cz
-	mov	   edi,.czbuff
-	stosd
       .skip:
 	add	   dword .czbuff,4
 	add	   dword .c_scr,4
-     ;	add	   dword .tex_map,4
 	paddd	   xmm7,xmm6
-	paddd	   xmm5,xmm4
 	mov	   eax,.dz
 	add	   .cz,eax
-      ;  loop	  .draw
+    ;	 loop	  .draw
 	dec	   ecx
 	jnz	   .draw
   .bl_end:

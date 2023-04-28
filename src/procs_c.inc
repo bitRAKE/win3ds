@@ -19,13 +19,13 @@ macro calc_reflected_ray a,b,c
 
 macro calc_refracted_ray n,l,cn,d,t,f
 ;in:
-;n  -	 Normal vector - unit vector of surface
-;l  -	 Light vector  - unit light vect
-;cn -	 broadCasted N - transparency factor
-;d  -	 Dot pr <n,l>
-;t  -	 Tmp
+;n  -    Normal vector - unit vector of surface
+;l  -    Light vector  - unit light vect
+;cn -    broadCasted N - transparency factor
+;d  -    Dot pr <n,l>
+;t  -    Tmp
 ;out:
-;f  -	 reFracted ray
+;f  -    reFracted ray
 {
   movaps t,n
   movaps f,[the_one]
@@ -51,7 +51,7 @@ macro calc_refracted_ray n,l,cn,d,t,f
 create_noise:
 ; random:
 ;  in  - ecx - min
-;	 edx - max
+;        edx - max
 ;  out - eax - random number
     mov   edi,noise_buff
     cld
@@ -77,62 +77,62 @@ Bputpixel:   ; Next Mesh edit
 ;     cl  - markup
 ;     esi - color 0x00rrggbb
 
-  mov	  ebx,(BYRES-5) shl 16 +BXRES-5
-  movd	  xmm0,ebx
-  mov	  ebx,5 shl 16 +5
-  movd	  xmm1,ebx
-  movd	  xmm2,eax
+  mov     ebx,(BYRES-5) shl 16 +BXRES-5
+  movd    xmm0,ebx
+  mov     ebx,5 shl 16 +5
+  movd    xmm1,ebx
+  movd    xmm2,eax
   pmaxsw  xmm2,xmm1
   pminsw  xmm2,xmm0
 
-  movd	 eax,xmm2
-  mov	 edx,BXRES
+  movd   eax,xmm2
+  mov    edx,BXRES
   movzx  ebx,ax
-  shr	 eax,16
-  mul	 edx
-  add	 eax,ebx
-  shl	 eax,2
-  add	 eax,[bbuffer_ptr] ;Bbuffer
+  shr    eax,16
+  mul    edx
+  add    eax,ebx
+  shl    eax,2
+  add    eax,[bbuffer_ptr] ;Bbuffer
 
 
 ;  push   esi
 ;  push   eax
 
-;  mov	  esi,menu_data
-;  xor	  eax,eax
-;  mov	  ebx,-110
-;  cmp	  [esi+8],word 16
+;  mov    esi,menu_data
+;  xor    eax,eax
+;  mov    ebx,-110
+;  cmp    [esi+8],word 16
 ;  cmove  eax,ebx
 ;  imul   eax,BXRES
-;  pop	  ebx
-;  add	  eax,ebx
+;  pop    ebx
+;  add    eax,ebx
 
-;  pop	  esi
+;  pop    esi
 
 
-  mov	  edi,eax	       ; draw line handle
-  and	  esi,0x00ffffff
-  mov	  al,cl 	       ; cl -> crucial point number
-  shl	  eax,24
-  or	  eax,esi
-  movd	  xmm0,eax
+  mov     edi,eax              ; draw line handle
+  and     esi,0x00ffffff
+  mov     al,cl                ; cl -> crucial point number
+  shl     eax,24
+  or      eax,esi
+  movd    xmm0,eax
   pshufd  xmm0,xmm0,0
-  mov	  eax,BXRES * 4
-  mov	  ebx,16
-  sub	  edi,2*BXRES*4+20
+  mov     eax,BXRES * 4
+  mov     ebx,16
+  sub     edi,2*BXRES*4+20
 
-  mov	  ecx,5
+  mov     ecx,5
  @@:
   movdqu  [edi],xmm0
-  movd	  [edi+ebx],xmm0
-  add	  edi,eax
-  loop	  @b
+  movd    [edi+ebx],xmm0
+  add     edi,eax
+  loop    @b
 
 
 ret
 ;============================================================
 
-NextMdraw_all:	;   Next Mesh edit
+NextMdraw_all:  ;   Next Mesh edit
 
 ;in  eax - dword value to fill,
 ;    ecx - area size in dwords
@@ -163,7 +163,7 @@ NextMdraw_all:	;   Next Mesh edit
      mov     ax,5
      mov     cl,2
      mov     esi,0x00ff00ff
-     call   .Bput_call	; write bar on Bbuffer area
+     call   .Bput_call  ; write bar on Bbuffer area
      mov     ax,[NextScale]
      shl     eax,16
      mov     ax,BXRES - 10
@@ -179,7 +179,7 @@ NextMdraw_all:	;   Next Mesh edit
      mov     esi,0x0000ff00
      call    .Bput_call  ; write bar on Bbuffer area
 
-     lea     eax,[NextBend1]	   ; bend work
+     lea     eax,[NextBend1]       ; bend work
      mov     ecx,6
     @@:
      push    ecx
@@ -195,63 +195,63 @@ NextMdraw_all:	;   Next Mesh edit
      jne     @b
 
 
-     mov	 eax,NextBend1
-     lea	 edi,.derv_vertNx
-     pxor	 xmm1,xmm1
-     mov	 ecx,4
+     mov         eax,NextBend1
+     lea         edi,.derv_vertNx
+     pxor        xmm1,xmm1
+     mov         ecx,4
    @@:
-     movd	 xmm0,[eax]
-     punpcklwd	 xmm0,xmm1
-     cvtdq2ps	 xmm0,xmm0
-     movups	 [edi],xmm0   ; x, y, z = 0
-     add	 edi,12
-     add	 eax,4
-     loop	 @b
+     movd        xmm0,[eax]
+     punpcklwd   xmm0,xmm1
+     cvtdq2ps    xmm0,xmm0
+     movups      [edi],xmm0   ; x, y, z = 0
+     add         edi,12
+     add         eax,4
+     loop        @b
 
-     mov	eax,NEXT_CURV_NUMB
-     mov	ebx,1
-     lea	ecx,.derv_vertNx
-     mov	edx,NextBendDerv
-     xor	esi,esi
-     call	calc_long_curve
+     mov        eax,NEXT_CURV_NUMB
+     mov        ebx,1
+     lea        ecx,.derv_vertNx
+     mov        edx,NextBendDerv
+     xor        esi,esi
+     call       calc_long_curve
 ; calc_long_curve:
 ; in:
 ;  eax - curve one segment steps count, must be divisable by 4
 ;  ebx - curve segments count
 ;  ecx - curve derives ptr, Bspline - must end redundand
-;	 first two derives vertices (closed curve)
+;        first two derives vertices (closed curve)
 ;  edx - curve_vertices ptr, must be allocated enough memory
 ;  esi - curve type, 0 - bezier, 1 - bspline
 
-     mov	esi,NextBendDerv
-     mov	ecx,NEXT_CURV_NUMB
-     mov	eax,BXRES
-     cvtsi2ss	xmm1,eax
-     xorps	xmm2,xmm2
-     shufps	xmm1,xmm1,0
+     mov        esi,NextBendDerv
+     mov        ecx,NEXT_CURV_NUMB
+     mov        eax,BXRES
+     cvtsi2ss   xmm1,eax
+     xorps      xmm2,xmm2
+     shufps     xmm1,xmm1,0
    .lll:
-     movlps	xmm0,[esi]
-     movaps	xmm3,xmm0
-     movaps	xmm4,xmm0
-     cmpps	xmm3,xmm2,1
-     cmpps	xmm4,xmm1,1
-     xorps	xmm3,xmm4
-     movmskps	eax,xmm3
-     and	eax,11b
-     cmp	eax,11b
-     jne	@f
-     cvtps2dq	xmm0,xmm0
-     movd	edi,xmm0
-     psrldq	xmm0,4
-     movd	edx,xmm0
-     imul	edx,BXRES
-     add	edi,edx
-     shl	edi,2
-     add	edi,[bbuffer_ptr]  ;Bbuffer
-     mov	[edi],dword 0x30ffffff
+     movlps     xmm0,[esi]
+     movaps     xmm3,xmm0
+     movaps     xmm4,xmm0
+     cmpps      xmm3,xmm2,1
+     cmpps      xmm4,xmm1,1
+     xorps      xmm3,xmm4
+     movmskps   eax,xmm3
+     and        eax,11b
+     cmp        eax,11b
+     jne        @f
+     cvtps2dq   xmm0,xmm0
+     movd       edi,xmm0
+     psrldq     xmm0,4
+     movd       edx,xmm0
+     imul       edx,BXRES
+     add        edi,edx
+     shl        edi,2
+     add        edi,[bbuffer_ptr]  ;Bbuffer
+     mov        [edi],dword 0x30ffffff
    @@:
-     add	esi,12
-     loop	.lll
+     add        esi,12
+     loop       .lll
 
      push     dword NextBendDerv   ; after draw - normalize
      push     dword NEXT_CURV_NUMB
@@ -264,9 +264,9 @@ ret
 
 
 
-;------------------------------------------------------------------------
+;==========================================================================
 write_info:   ; Display unique edges, vertices, faces count, colided edges
-	      ; and individual chunks info.
+              ; and individual chunks info.
     push ebp
     mov  ebp,esp
     sub  esp,300
@@ -278,12 +278,6 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     .infxy    equ  dword[ebp-16]
     .itoa     equ  dword[ebp-20]
 
-
-  ;  mov       esi,menu_data
-  ;  xor       eax,eax
-  ;  mov       ebx,110
-  ;  cmp       [esi+8],word 16
-  ;  cmove     eax,ebx
     mov        eax,[inf_screen_ptr]
 
     mov       .inf,eax ; info_screen
@@ -298,7 +292,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
 
 
     cld
-    xor    eax,eax	    ; clear draw buffer
+    xor    eax,eax          ; clear draw buffer
     mov    edi,.inf
     mov    ecx,INFOX * INFOY
     rep    stosd
@@ -313,9 +307,9 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
 
 ; unsigned dword integer to ascii procedure
 ;     in   eax - variable
-;	   esi - Pointer to ascii string
+;          esi - Pointer to ascii string
 ;   out    esi - desired ascii string
-;	   edi - end of ascii string  - ptr to memory
+;          edi - end of ascii string  - ptr to memory
 
     mov    eax,[edges_count]
     lea    esi,.str_ed
@@ -380,7 +374,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     call   .wrtext
 
     cmp    [edges_intersect_ptr],0
-    je	   @f
+    je     @f
 
     mov    eax,5 shl 16 + 36 + 17*4
     mov    ebx,.font
@@ -405,9 +399,9 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
   @@:
 
     cmp    [chunks_ptr],0
-    je	   @f
+    je     @f
     cmp    [chunks_count],0
-    je	   @f
+    je     @f
 
     mov    eax,200 shl 16 + 17*0
     mov    ebx,.font
@@ -433,7 +427,7 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
   .in_vrr:
 
     cmp    [inner_vert_ptr],0
-    je	   @f
+    je     @f
 
     mov    eax,200 shl 16 + 17*2
     mov    ebx,.font
@@ -456,9 +450,9 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    edx,16
     call   .wrtext
   @@:
-    or	    eax,-1
+    or      eax,-1
     cmp    [curr_chunk],eax
-    je	   @f
+    je     @f
     mov    eax,200 shl 16 + 17*4
     mov    ebx,.font
     mov    ecx,.infxy
@@ -481,13 +475,6 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     call   .wrtext
   @@:
 
-  ;  call   NextMdraw_all
-
- ;   movzx  eax,[xres_var]
- ;   mov    ebx,MYPRES
- ;   add    ebx,2
- ;   invoke StretchDIBits,[hdc],eax,ebx,INFOX,INFOY,0,0,INFOX,INFOY,.inf,Ibmi,0,SRCCOPY
-
     mov  esp,ebp
     pop  ebp
 ret
@@ -502,7 +489,7 @@ normalize_plane_equation:
   haddps  xmm0,xmm0
   haddps  xmm0,xmm0
   rsqrtps xmm0,xmm0
-  mulps   xmm1,xmm0	; xmm1 - normalized plane equat.
+  mulps   xmm1,xmm0     ; xmm1 - normalized plane equat.
   movups  [plane_equation],xmm1
 ret
 

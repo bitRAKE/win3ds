@@ -8,45 +8,50 @@ macro malloc  arg1
 }
 ;macro imul arg1,[i12]
 ;{
-;  shl	 arg1,2
-;  lea	 arg1,[arg1*3]
+;  shl   arg1,2
+;  lea   arg1,[arg1*3]
 ;}
+
+macro mfree arg1
+{
+    invoke  VirtualFree ,arg1 ,0 , MEM_RELEASE
+}
 
 
 macro dbg_ptr arg1
 {
    push     ebx
    push     ecx
-   mov	    ebx,arg1
-   mov	    ecx,3
+   mov      ebx,arg1
+   mov      ecx,3
  @@:
    vmovups  ymm0,[ebx]
    vmovups  ymm1,[ebx+32]
    vmovups  ymm2,[ebx+64]
    vmovups  ymm3,[ebx+96]
    int3
-   add	    ebx,128
+   add      ebx,128
    loop     @b
-   pop	    ecx
-   pop	    ebx
+   pop      ecx
+   pop      ebx
 }
 
 macro dbg_ptr_lea arg1
 {
    push     ebx
    push     ecx
-   lea	    ebx,arg1
-   mov	    ecx,3
+   lea      ebx,arg1
+   mov      ecx,3
  @@:
    vmovups  ymm0,[ebx]
    vmovups  ymm1,[ebx+32]
    vmovups  ymm2,[ebx+64]
    vmovups  ymm3,[ebx+96]
    int3
-   add	    ebx,128
+   add      ebx,128
    loop     @b
-   pop	    ecx
-   pop	    ebx
+   pop      ecx
+   pop      ebx
 }
 
 

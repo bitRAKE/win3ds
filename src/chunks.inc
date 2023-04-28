@@ -152,7 +152,7 @@ mirror_chunk:
   .bbc:
    push   ecx
    lodsd
-   cmp	  eax,.pcv  ;[points_count_var]
+   cmp	  eax,.pcv	    ;[points_count_var]
    jnbe   .nxc
    push   edi
    mov	  edx,eax
@@ -161,7 +161,7 @@ mirror_chunk:
    movups xmm0,[edx]
    xorps  xmm0,xmm2	   ; negate x cooef
    mov	  edi,.new_ptsI
-   or	  ecx,-1	   ;.vert_cnt  ;.tri_in_ch  ;  -1
+   or	  ecx,-1	   ;.vert_cnt  ;.tri_in_ch
    repne  scasd
 
 
@@ -170,14 +170,14 @@ mirror_chunk:
    dec	  edi
    mov	  eax,edi
    pop	  edi
-   add	  eax,.pcv  ;[points_count_var]
+   add	  eax,.pcv	   ;[points_count_var]
    mov	  edx,eax
    imul   edx,12
    add	  edx,.new_vert
-   movlps [edx],xmm0	; new vertex in new_vert lst
+   movlps [edx],xmm0	   ; new vertex in new_vert lst
    movhlps xmm0,xmm0
    movss  [edx+8],xmm0
-   stosd	; new vert index in .new_ptsI2 list
+   stosd		   ; new vert index in .new_ptsI2 list
   .nxc:
    pop	  ecx
    loop   .bbc
@@ -218,7 +218,7 @@ mirror_chunk:
     pop     [triangles_ptr]
 
 	sub	 esp,60
-	mov	 esi,matrix   ;_scaled
+	mov	 esi,matrix
 	lea	 edi,.mxx
 	call	 reverse_mx_3x3
 
@@ -244,6 +244,8 @@ opt_chunks:
   ; proc should do:
   ; every chunk has only its own coninous fragment of vertices list
   ; localised in standard chunks order (like triangles list)
+
+  prompt  prompt_opt
 
 
   push	  ebp
@@ -271,6 +273,11 @@ opt_chunks:
   .vrt_tmp     equ dword[ebp-90]
   .nor_tmp     equ dword[ebp-94]
   .sort        equ dword[ebp-98]
+  .tri_count   equ dword[ebp-102]
+  .ch_ptr      equ dword[ebp-106]
+  .ch_cnt      equ dword[ebp-110]
+  .chunks_desc_ptr  equ dword[ebp-114]
+
   cmp	 [chunks_count],1
   je	 .end_och
 
@@ -327,6 +334,15 @@ opt_chunks:
   push	  eax	 ; cur nor ptr
 
   sub	  esp,90
+  push	  [chunks_ptr]
+  push	  [triangles_count_var]
+  push	  [chunks_count]
+  push	  [chunks_desc_ptr]
+  pop	  .chunks_desc_ptr
+  pop	  .ch_cnt
+  pop	  .tri_count
+  pop	  .ch_ptr
+
 
   mov	  eax,0.1
   movd	  xmm7,eax
@@ -350,17 +366,18 @@ opt_chunks:
   xor	  eax,eax
   mov	  ebx,1
   mov	  .a_vert_cnt,eax      ; vertex count accumulator
-  mov	  .cur_ch,ebx ;eax
-  mov	  edi,[chunks_ptr]
+  mov	  .cur_ch,ebx
+  mov	  edi,.ch_ptr
   mov	  dx,[edi]
   or	  dx,dx
   cmove   dx,bx
   mov	  [edi],bx
 
  .Chunks_LOOP:
+
    cld
-   mov	  edi,[chunks_ptr]
-   mov	  ecx,[triangles_count_var]
+   mov	  edi,.ch_ptr
+   mov	  ecx,.tri_count
    mov	  eax,.cur_ch
    repne  scasw
 
@@ -368,7 +385,7 @@ opt_chunks:
    mov	  esi,edi	      ; edi - start of curr chunk
 
    push   edi
-   sub	  esi,[chunks_ptr]
+   sub	  esi,.ch_ptr
 
 ;  (esi-2)/2 - tris cnt to skip
 ;   dbg_ptr edi  ;.new_ptsI
@@ -376,7 +393,7 @@ opt_chunks:
    add	  esi,.tri_old	      ; [triangles_ptr]
    mov	  .tri_offset,esi
 
-;   dbg_ptr edi  ;.new_ptsI
+
 ;
 ;   esi - val to skip
 ;   mov   .skip_val,esi
@@ -407,14 +424,13 @@ opt_chunks:
    pop	  ecx
    call   .sort  ; sort_hybrid_dd
 
-
    ; calc distinc verts count in curr chun
    mov	  esi,.new_ptsI2
    mov	  edi,.new_ptsI
    mov	  ecx,.tri_in_ch
    lea	  ecx,[ecx*3]
    xor	  edx,edx
-;   mov      edx,1
+;  mov	    edx,1
    cld
   .bb1a:
    lodsd
@@ -449,7 +465,7 @@ opt_chunks:
    mov	   edx,esi ;ecx
    mov	   ecx,3
    sub	   edx,.tri_old   ;[triangles_ptr]
-   add	   edx,.tnor_old  ;triangles_normals_ptr]
+   add	   edx,.tnor_old  ;[triangles_normals_ptr]
    movups  xmm4,[edx]
 
   .bbc:
@@ -458,15 +474,15 @@ opt_chunks:
    push    esi
    mov	   edx,eax
    imul    edx,12
-   add	   edx,.pnor_old   ;[points_normals_ptr]
-   mov	   .nor_tmp,edx    ;xm6
+   add	   edx,.pnor_old  ;[points_normals_ptr]
+   mov	   .nor_tmp,edx
 
    push    edi
-   mov	   edx,eax	    ; eax - old index
+   mov	   edx,eax	  ; eax - old index
    imul    edx,12
-   add	   edx,.pts_r	    ;[points_r_ptr] ; vert  with old index
+   add	   edx,.pts_r	  ; [points_r_ptr] ; vert  with old index
 ;   push    edx
-   mov	   .vrt_tmp,edx     ;xmo
+   mov	   .vrt_tmp,edx
 
    mov	   edi,.new_ptsI
    mov	   ecx,.c_vert_cnt
@@ -482,13 +498,13 @@ opt_chunks:
    imul    edi,12
    push    edi
    add	   edi,.points1_ptr ; .new_vert
-   mov	   esi,.vrt_tmp     ; xm0
+   mov	   esi,.vrt_tmp
    movsd
    movsd
    movsd		    ; new vertex in new_vert lst
    pop	   edi
    add	   edi,.new_pn	    ; new normal position
-   mov	   esi,.nor_tmp     ; xm6
+   mov	   esi,.nor_tmp
    movsd
    movsd
    movsd		    ; new normal vec in new lst
@@ -513,7 +529,7 @@ opt_chunks:
    lodsd
    imul    eax,12
    movups  xmm5,[eax+ebx]
-;   int3
+
    pop	   esi
    cld
    subps   xmm1,xmm5
@@ -575,22 +591,23 @@ end if
    mov	    eax,.cur_ch
    mov	    ebx,eax
    shl	    ebx,4
-   add	    ebx,[chunks_desc_ptr]
+   add	    ebx,.chunks_desc_ptr
    mov	    [ebx+4],edx 	 ; fill aprpopiate filed data in chunks_desc  struct
    mov	    [ebx+8],ecx 	 ; verts offset
-;   add      edx, .a_vert_cnt  ; last
-;   mov      [ebx+12],edx      ; last
+;   add      edx, .a_vert_cnt
+;   mov      [ebx+12],edx
    inc	    eax
    mov	    .cur_ch,eax
-   cmp	    eax,[chunks_count]
+   cmp	    eax,.ch_cnt
    jle	    .Chunks_LOOP
+
 
    mov	    eax,[ebx-16]
    add	    eax,[ebx-4]     ; tiny fix of chunks desc list
    mov	    [ebx+12],eax
 
 
-    .skp:
+
 
     ;	[chunks_desc_ptr] -  struct should have (for every chunk)
     ;				  + 0 - count of tris in chunk
@@ -625,6 +642,7 @@ ret
 ;======================================================================
 
 sort_chunks:
+
    ; sort chunks, sort triangles, triangles normal vectors
 
    push   ebp
@@ -670,14 +688,14 @@ sort_chunks:
     xor    ecx,ecx
     cld
   @@:
-	     ;make pivot table
+		     ;make pivot table
     lodsw
     movzx  eax,ax
     stosd
     mov    eax,ecx
     stosd
     inc    ecx	     ; tri no
-    cmp    ecx,.tcv  ;[triangles_count_var]
+    cmp    ecx,.tcv  ; [triangles_count_var]
     jnz    @b
 
     mov      esi,.ptr1
@@ -697,7 +715,7 @@ sort_chunks:
     lodsd
     push     esi
     imul     eax,12
-    add      eax,.tptr ;[triangles_ptr]
+    add      eax,.tptr	      ; [triangles_ptr]
     mov      esi,eax
     movsd
     movsd
@@ -710,10 +728,10 @@ sort_chunks:
  ;   mov      word[ebx],1
 
 
-    mov      esi,.ptr1		      ; renew tri normals list
-    mov      edi,.tptr ;[triangles_ptr]
+    mov      esi,.ptr1	      ; renew tri normals list
+    mov      edi,.tptr	      ; [triangles_ptr]
     mov      ebx,[triangles_normals_ptr]
-    mov      ecx,.tcv ;[triangles_count_var]
+    mov      ecx,.tcv	      ; [triangles_count_var]
     cld
    @@:
     lodsd
@@ -729,8 +747,8 @@ sort_chunks:
 
 
    ; do chunks struct, renew points, triangles list, so -
-   ; -	vert indexes/indices in tri list and rearange vertices list,
-   ; sort according to every chunk..   not yet!!
+   ; -	vert indexes/indices in tri list. Rearanging  vertices list,
+   ; sort according to every chunk - opt_chunks proc..
 
    or	  eax,-1
    mov	  .chunks_struct,eax
@@ -742,19 +760,19 @@ sort_chunks:
    add	  ebx,200
    malloc ebx
    push   eax
- ;  mov    .chunks_struct,eax
+;  mov	  .chunks_struct,eax
 
    shl	  ebx,2
    malloc ebx
    push   eax
- ;  mov    .chunks_structEx,eax     ; max, min, avg vertices
-				   ; in chunk
+;  mov	  .chunks_structEx,eax	   ; max, min, avg vertices
+				    ; in chunk
 
    mov	  ebx,[points_count_var]
    add	  ebx,300
    malloc ebx
    push   eax
-;   mov    .was_used,eax
+;  mov	  .was_used,eax
 
 
    mov	  edi,eax
@@ -769,8 +787,8 @@ sort_chunks:
 
    mov	  edi,.chunks_struct	   ; make chunks stuct
    mov	  esi,[chunks_ptr]	   ; every dword - triangles count in chunk
-   mov	  ecx,.tcv   ;[triangles_count_var]
-   mov	  edx,.ptr2  ;[triangles_ptr]
+   mov	  ecx,.tcv		   ; [triangles_count_var]
+   mov	  edx,.ptr2		   ; [triangles_ptr]
 
    cld
    lodsw
@@ -822,14 +840,13 @@ sort_chunks:
    shl	   edx,6
    add	   edx,.chunks_structEx
 
-   movups  [edx],xmm0  ; max
+   movups  [edx],xmm0	 ; max
    movups  [edx+12],xmm2 ; min
    subps   xmm0,xmm2
    mulps   xmm0,[f05x3]
    addps   xmm0,xmm2
    movups  [edx+24],xmm0
 
-;   pop     edx
    xorps   xmm0,xmm0
    xorps   xmm2,xmm2
    mov	   edx,.accum_tris
@@ -853,9 +870,9 @@ sort_chunks:
 
 
   .end:
-   invoke  VirtualFree , .was_used   ,0 , MEM_RELEASE
-   invoke  VirtualFree ,[triangles_normals_ptr],0 , MEM_RELEASE
-   invoke  VirtualFree ,.ptr1,0 , MEM_RELEASE
+   invoke  VirtualFree , .was_used, 0 , MEM_RELEASE
+   invoke  VirtualFree , [triangles_normals_ptr], 0 , MEM_RELEASE
+   invoke  VirtualFree , .ptr1, 0 , MEM_RELEASE
 
   ; invoke  VirtualFree ,[points_r_ptr],0 , MEM_RELEASE
 
@@ -869,6 +886,7 @@ sort_chunks:
 
    push    dword .ptr2
    pop	   [triangles_ptr]
+
 ;  call    opt_chunks
 
    mov	   esp,ebp
@@ -921,11 +939,6 @@ invert_normals_ch:
   loop	  .nxx
 ret
 
-;=========================================================================
-
-
-
-
 
 ;=========================================================================
 detect_chunks:
@@ -972,19 +985,20 @@ detect_chunks:
 
     mov     .fix_mark,0
 
-if 1
+ ;  int3
 
-   ;  push    [points_count_var]
+  ;  push    [points_count_var]
      mov     eax,[triangles_ptr]
      mov     ebx,[points_r_ptr]
      mov     ecx,[triangles_count_var]
      mov     edx,[points_count_var]
-     call    remove_unused_vertices
+     call    remove_unused_verticesB
      mov     [points_count_var],ecx
-    ; pop     ebx
+  ;   int3
+   ;  pop     ebx
    ;  cmp     ebx,ecx
    ;  jne     .ag
-end if
+
 
    prompt  prompt_det_chunks1 ; macro
 
@@ -1022,11 +1036,11 @@ end if
 
    shr	   ebx,4
    malloc  ebx
-   mov	   .chmr,eax	 ; chunks mark if bit is set - tri was used
+   mov	   .chmr,eax	  ; chunks mark if bit is set - tri was used
 
 
 
-; .ag: ; again
+;  .ag: ; again
 ;   mov     .fix_mark,0
  .ag:
 
@@ -1080,21 +1094,21 @@ end if
 
    mov	     esi,.tri_ch
    mov	     edi,esi
-;   sub       edi,2;
-if 1
+;  sub	     edi,2;
+
 
      push    [points_count_var]
      mov     eax,[triangles_ptr]
      mov     ebx,[points_r_ptr]
      mov     ecx,[triangles_count_var]
      mov     edx,[points_count_var]
-     call    remove_unused_vertices
+     call    remove_unused_verticesB
      mov     [points_count_var],ecx
      pop     ebx
 
    ;  cmp     ebx,ecx
    ;  jne     .ag
-end if
+
 
 
    mov	  ecx,[triangles_count_var]
@@ -1106,96 +1120,6 @@ end if
    mov	 .endt,esi
 
 
-if 0
-   cmp	 .pivot,0x33
-   je	 .dnC
-
-;check if remove unused vert must be done
-
-  mov	  esi,.tri_ch
-  cld
- .ptC:
-  lodsd
-    ; esi - vert index
-  add	  esi,4
-; .ptCff:
-  cmp	  esi,.endt
-  jae	  .dnC
-  cmp	  eax,[esi]
-  je	  .ptC
-  lea	  ebx,[eax+1]
-  cmp	  ebx,[esi]
-  je	  .ptC
-       ; check done
-
-
- .movt:
-
-
-  push	  esi
-  movd	  xmm7,ebx	; vert index + 1
-  mov	  edi,[esi]	; edi - ver index
-  sub	  edi,ebx
-  movd	  xmm6,edi
-
- @@:
-  cmp	  esi,.endt
-  jnb	   @f
-  sub	  [esi],edi    ; fix .tri_ch pivot table list
-  add	  esi,8
-  jmp	  @b
-
- @@:
-
-  ;shrink vert
-  lea	  ebx,[ebx*3]
-  shl	  ebx,2
-  add	  ebx,[points_r_ptr]
-  imul	  edi,12
-  add	  edi,ebx
-
-  cmp	  edi,.endVptr		 ; fix points_r  list
-  ja	  .dnV
- @@:
-  movq	  xmm0,[edi]
-  movd	  xmm1,[edi+8]
-  movq	  [ebx],xmm0
-  movd	  [ebx+8],xmm1
-  add	  edi,12
-  add	  ebx,12
-  cmp	  edi,.endVptr
-  jna	  @b
-
- .dnV:
-
-; recalc tri  all indices above ebx - sub edi
-;  push   ecx
-
-  mov	 esi,[triangles_ptr]
-  mov	 ecx,[triangles_count_var]
-  lea	 ecx,[ecx*3]
-  movd	 edi,xmm6
-  movd	 ebx,xmm7
- .agT:
-  cmp	 [esi],ebx  ; eax
-  jb	 @f
-  sub	 [esi],edi
- @@:
-  add	esi,4
-  loop	.agT
-
-
-  pop	 esi
-
-  sub	 [points_count_var],edi
-
-
-  jmp	.ptC		 ; again check sth found
-
-
- .dnC:	    ; check done
-
-end if
 
    prompt  prompt_det_chunks ; sec stage
 
@@ -1248,7 +1172,7 @@ end if
    ; triangles indexes, each triangles from such index contains this vertice
 
   ; search for chunks
-	mov	eax,ecx ;[triangles_count_var]
+	mov	eax,ecx     ; [triangles_count_var]
 	mov	.cntt,eax   ; temp help cnt
 	xor	ecx,ecx
 	mov	.cc,ecx
@@ -1264,9 +1188,9 @@ end if
 	mov	.str,edi
     .lb1:
 
-     ;	 mov	 edi,.str  ;	       ; nx chunk
+     ;	mov	edi,.str   ;	       ; nx chunk
 	cmp	edi,.ltch1
-	jnb	.endl		       ;nb
+	jnb	.endl		       ; nb
 	mov	.str,edi
 	mov	eax,.cc
 	mov	edx,.cc
@@ -1306,11 +1230,11 @@ end if
 	shr	esi,3
 	and	ebx,111b
 	add	esi,.chmr
-	bts	[esi],ebx	    ; mark
-	jc	@f		    ; tri was stored
+	bts	[esi],ebx	   ; mark
+	jc	@f		   ; tri was stored
 	dec	.cntt
 	je	.endl
-	mov	esi,[eax+4]	    ; [eax+4] - tri ind
+	mov	esi,[eax+4]	   ; [eax+4] - tri ind
 	add	esi,esi
 	add	esi,.chunks
 	mov	[esi],cx
@@ -1341,13 +1265,13 @@ end if
  .end:
    cmp	   .lsparam,1
    je	   @f
-   invoke  VirtualFree ,.t_ptr,0 , MEM_RELEASE
-   invoke  VirtualFree ,.tri_ch,0 , MEM_RELEASE
+   invoke  VirtualFree, .t_ptr,0 ,MEM_RELEASE
+   invoke  VirtualFree, .tri_ch,0 ,MEM_RELEASE
  @@:
-   invoke  VirtualFree ,.chmr,0 , MEM_RELEASE
+   invoke  VirtualFree, .chmr,0 ,MEM_RELEASE
    mov	  ebx,.chunks
   .end2_piv:
-   invoke  VirtualFree, .tri_ch1,0 , MEM_RELEASE
+   invoke  VirtualFree, .tri_ch1,0 ,MEM_RELEASE
 
    cmp	  .pivot,0x33333333
 
@@ -1366,5 +1290,5 @@ end if
    pop	  ebp
 ret
 
-;--------------------------------------------------------------------------
+;=--------------------------------------------------------------------------
 

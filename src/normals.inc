@@ -1,35 +1,31 @@
-draw_vertices_normals:
-    mov    eax,'vert'
 draw_triangles_normals:
-    push    ebp
-    mov     ebp,esp
-    sub     esp,120
-    and     ebp,-16
-  .scr	    equ [ebp-4]
-  .col	    equ dword[ebp-8]
-  .up_res   equ [ebp-32]
-  .4x	    equ [ebp-32-16]
-  .xress    equ [ebp-64]
-  .f03	    equ [ebp-80]
-  .f30	    equ [ebp-96]
+    push     ebp
+    mov      ebp,esp
+    sub      esp,80
+    and      ebp,-16
 
-    pxor      xmm3,xmm3
-    movd      xmm4,[xres_vard]
-    movdqa    xmm7,xmm4
-    punpcklwd xmm4,xmm3 ;[the_zero]
-    pshufd    xmm4,xmm4,01000100b
-    movdqa    xmm5,[i4x4]
-    psubd     xmm4,xmm5
-    movdqa    .up_res,xmm4
-    movdqa    .4x,xmm5
-;    movq      xmm7,[xres_vard]
+   .xress    equ [ebp-16]
+   .f03      equ [ebp-32]
+   .f30      equ [ebp-48]
+   .scr       equ [ebp-52]                     ; .scr
+   .zbuff     equ [ebp-56]                     ; .zbu
+   .tex_ptr   equ dword[ebp-60]                ; .linetexptr / col
+   .width     equ [ebp-64]                     ; .width
+
+
+    cld
+    pxor      xmm6,xmm6
+    movd      xmm7,[xres_vard]
     punpcklwd xmm7,xmm6
     movdqa    .xress,xmm7
+    movd      .width,xmm7
+    mov       .tex_ptr,0x000000ff
+
     mov       esi,[screen_ptr]
-    mov       .scr,esi
     mov       ebx,30.0
-    movd      xmm2,ebx
     mov       edx,0.33333333
+    mov       .scr,esi
+    movd      xmm2,ebx
     movd      xmm3,edx
     shufps    xmm2,xmm2,0
     shufps    xmm3,xmm3,0
@@ -37,146 +33,98 @@ draw_triangles_normals:
     movaps    .f30,xmm2
     mov       .col,0x0000ffff
     cmp       eax,'vert'
-    je	      .vert
+    je        .vert
 
 
     mov     ecx,[triangles_count_var]
     mov     esi,[triangles_ptr]
     mov     edi,[triangles_normals_rotated_ptr]
     mov     edx,[points_rotated_ptr]
-    cld
-    emms
-  .next:
+
+  @@:
     push    edx
     push    ecx
     push    edi
 
     lodsd
-    lea     eax,[eax*3]
-    shl     eax,2
-    add     eax,edx
-    movups  xmm0,[eax]
-
+    xchg    ebx,eax
     lodsd
-    lea     eax,[eax*3]
-    shl     eax,2
-    add     eax,edx
-    movups  xmm1,[eax]
-
+    xchg    ecx,eax
     lodsd
-    lea     eax,[eax*3]
-    shl     eax,2
-    add     eax,edx
-    movups  xmm2,[eax]
+    imul    eax,12
+    imul    ebx,12
+    imul    ecx,12
+    movups  xmm0,[eax+edx]
+    movups  xmm1,[ebx+edx]
+    movups  xmm2,[ecx+edx]
+
     push    esi
 
     addps   xmm0,xmm1
     addps   xmm0,xmm2
     mulps   xmm0,.f03
 
-
     movups  xmm1,[edi]
     mulps   xmm1,.f30
     addps   xmm1,xmm0
+    movlhps  xmm0,xmm1
     cvtps2dq xmm0,xmm0
-    cvtps2dq xmm1,xmm1
+
+    sub      esp,16
+    movdqu   [esp],xmm0
+    pop      eax ebx ecx edx
+    pxor       xmm6,xmm6
+    movups     xmm5,.width
+    movq       xmm7,.xress
+    mov        edi,plain_horizontal
+    call       line_grd_tex
 
 
-    movdqa  xmm5,xmm0	; is in screen area ?
-    movlhps xmm5,xmm1
-    movaps  xmm6,xmm5
-    pcmpgtd xmm5,.up_res
-    pcmpgtd xmm6,.4x  ;[i4x4]
-    pxor    xmm5,xmm6
-    movmskps eax,xmm5
-    cmp     eax,00001111b
-    jnz     @f
-
-    movd    eax,xmm0
-    movd    ecx,xmm1
-    pxor    xmm6,xmm6
-    psrldq  xmm0,4
-    psrldq  xmm1,4
-    movd    ebx,xmm0
-    movd    edx,xmm1
-    movd    mm3,.col
-    movd    mm1,.scr
-    movzx   esi,word .xress
-    movd    mm2,esi  ;.xres  ;esi
-    movd    xmm7,.xress  ;[xres_vard]
-    punpcklwd xmm7,xmm6
-
-    call    linea
-  @@:
     pop     esi
     pop     edi
     pop     ecx
     pop     edx
     add     edi,12
-    dec     ecx
-    jnz     .next
-
+    loop    @b  ;.next
 
     jmp     .end
 
   .vert:
-
     mov     ecx,[points_count_var]
     mov     edi,[points_normals_rotated_ptr]
     mov     esi,[points_rotated_ptr]
-    mov     eax,.col
 
-  .again:
+  @@:
     push     esi
     push     edi
     push     ecx
-    push     eax
 
-
-    movups   xmm0,[edi]
-    movups   xmm1,[esi]
+    movups   xmm0,[edi] ; nr
+    movups   xmm1,[esi] ; pts
     mulps    xmm0,.f30
     addps    xmm0,xmm1
-    movd     mm3,eax
-
+    movhps   xmm0,[esi]
     cvtps2dq xmm0,xmm0
-    cvtps2dq xmm1,xmm1
+    sub      esp,16
+    movdqu   [esp],xmm0
+    pop      eax ebx ecx edx
 
-    movdqa  xmm5,xmm0
-    movlhps xmm5,xmm1
-    movaps  xmm6,xmm5
-    pcmpgtd xmm5,.up_res
-    pcmpgtd xmm6,.4x
-    pxor    xmm5,xmm6
-    movmskps eax,xmm5
-    cmp     eax,00001111b
-    jnz     @f
+    pxor       xmm6,xmm6
+    movups     xmm5,.width
+    movq       xmm7,.xress
+    mov        edi,plain_horizontal
+    call       line_grd_tex
 
-    movd    eax,xmm0
-    movd    ecx,xmm1
-    pxor    xmm6,xmm6
-    psrldq  xmm0,4
-    psrldq  xmm1,4
-    movd    ebx,xmm0
-    movd    edx,xmm1
-    movd    mm1,.scr
-    movzx   esi,word .xress
-    movd    mm2,esi
-    movd    xmm7,.xress
-    punpcklwd xmm7,xmm6
-    call    linea
-  @@:
-    pop     eax
     pop     ecx
     pop     edi
     pop     esi
     add     edi,12
     add     esi,12
-    loop    .again
+    loop    @b
 
    .end:
 
 
-    add     esp,120
+    add     esp,80
     pop     ebp
 ret

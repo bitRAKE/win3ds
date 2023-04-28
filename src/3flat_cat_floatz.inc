@@ -85,7 +85,7 @@ flat_triangle_z_float:
 	pslldq	  xmm4,2
 	pslldq	  xmm2,2
 	por	  xmm0,xmm4
-	por	  xmm3,xmm3
+	por	  xmm3,xmm2
 
 	movaps	  xmm2,xmm0
 	movaps	  xmm4,xmm3
@@ -138,7 +138,7 @@ flat_triangle_z_float:
      .loop1:
 
 	pushad
-	mov	 edx,.xxres
+	mov	edx,.xxres
 	movd	xmm5,.ymax
 	sar	ebx,ROUND2
 	sar	eax,ROUND2
@@ -213,24 +213,28 @@ flat_line:
 ;--------------- xmm7 - col -------------------------
 ;		 xmm5 - ymax, ymin as words ---------
 
+; edx - col
+
 .x_res	equ [ebp-4]
-.x1	equ [ebp-8]
-.x2	equ [ebp-12]
+.x1	equ dword[ebp-8]
+.x2	equ dword[ebp-12]
 .z2	equ [ebp-16]
 .z1	equ [ebp-20]
+.ymin	equ [ebp-22]
+.ymax	equ [ebp-24]
 
 
      push	ebp
      mov	ebp,esp
      push	edx
-     movd	edx,xmm5
+     sub	esp,24
+     movd	.ymax,xmm5
 
-     cmp	cx,dx
-     jg 	.l_quit
+     cmp	cx,.ymax
+     jge	.l_quit
 
-     ror	edx,16
-     cmp	cx,dx
-     jle	.l_quit
+     cmp	cx,.ymin
+     jl 	.l_quit
 
      movzx	ecx,cx
      cmp	eax,ebx
@@ -240,16 +244,11 @@ flat_line:
      xchg	eax,ebx
      shufps	xmm0,xmm0,11100001b
    .l_ok:
-
-
-     push	eax
-     push	ebx
-     sub	esp,30
-
-     mov	edx,.x_res
-     cmp	dword .x1,edx
+     mov	.x1,eax
+     mov	.x2,ebx
+     cmp	eax,edx
      jge	.l_quit
-     cmp	dword .x2,0
+     or 	ebx,ebx
      jle	.l_quit
 
      movlps	.z1,xmm0
@@ -260,7 +259,7 @@ flat_line:
      subss	xmm6,xmm0  ;.z1
      mulss	xmm6,xmm1
 
-     cmp	eax,0	; clipping
+     or 	eax,eax    ; clipping
      jge	@f
      mov	eax,.x1
      neg	eax
@@ -268,10 +267,10 @@ flat_line:
      mulss	xmm2,xmm6 ;.dz
      addss	xmm2,xmm0 ;.z1
      movss	.z1,xmm2
-     mov	dword .x1,0
+     and	.x1,0
+     int3
   @@:
 
-     mov	edx,.x_res
      cmp	.x2,edx
      jl 	@f
      mov	.x2,edx
@@ -280,7 +279,6 @@ flat_line:
      mov	eax,ecx
      mul	edx
      add	eax,.x1
-
      shl	eax,2
      add	esi,eax
      add	edi,eax

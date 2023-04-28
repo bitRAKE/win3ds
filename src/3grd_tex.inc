@@ -464,7 +464,7 @@ horizontal_tex_grd_line:
 .tex_ptr  equ [ebp+14]
 .screen   equ [ebp+10]
 .z_buffer equ [ebp+6]
-.y	  equ [ebp+4]
+.y	  equ word[ebp+4]
 
 
 .x1 equ  word[ebp-2]
@@ -494,7 +494,7 @@ horizontal_tex_grd_line:
 
 	mov	ebp,esp
 
-	mov	cx,word .y
+	movsx	ecx, .y
 	cmp	cx,.y_min
 
 	jl	.quit_l
@@ -646,7 +646,7 @@ end if
 	mov	  .x2,dx
     @@:
 ; calc line addres begin in screen and Z buffer
-	movsx	  eax,word .y
+	movsx	  eax, .y
 	mul	  edx
 	movsx	  edx,.x1
 	add	  eax,edx
