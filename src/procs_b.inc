@@ -1,12 +1,80 @@
+if 0
+merge_triangles:
+; triangles with similar normal vector.....
+     .piv   equ [ebp-4]
+     .piv2  equ [ebp-8]
+
+
+
+     push       ebp
+     mov        ebp,esp
+
+
+     mov        ebx,[triangles_count_var]
+     shl        ebx,3
+     add        ebx,200
+     malloc     ebx
+     push       eax
+
+     malloc     ebx
+     push       eax
+
+     mov        edi,.piv2
+     mov        esi,[triangles_ptr]
+     cld
+     mov        ecx,[triangles_count_var]
+   @@:
+     mov        eax,esi
+     movsd
+     stosd
+     movsd
+     stosd
+     movsd
+     stosd
+     loop       @b
+
+
+     mov        esi,.piv2
+     mov        edi,.piv
+     mov        ecx,[triangles_count_var]
+     call       sort_hybrid1
+
+
+     mov        esi,.piv2
+     mov        ecx,[triangles_count_var]
+
+     lodsd
+     mov        ebx,eax
+     lodsd
+
+
+
+
+
+
+
+end if
+
+
+
 
 
 if 0    ; fog disabled..
 do_fog_seeds:
      push       ebp
 
-     mov       [rand_seed],0xa1f5
+  ;  mov    esi,long_pipe_derv_init
+  ;  mov    edi,long_pipe_derv+12
+  ;  mov    ecx,32 * 4
+  ;  lea    ecx,[ecx*3 + 8]
+  ;  or     edx,-1
+  ;  call   init_long_pipe_derives
+
+
+
+     mov       [rand_seed],50001 ;0xa1f5
      mov       edi,fog_seeds
-     mov       ecx,80000     ; no of seeds
+     mov       ecx,8000     ; no of seeds
 ;     mov       eax,400
 ;     cvtsi2ss  xmm6,eax
 ;     shufps    xmm6,xmm6,0
@@ -21,7 +89,7 @@ do_fog_seeds:
 ;  out - eax - random number
 
       push      ecx
-      mov       ecx,6
+      mov       ecx,3
       movd      xmm1,edi
     @@:
       movd      xmm0,ecx
@@ -32,10 +100,14 @@ do_fog_seeds:
       movd      ecx,xmm0
       loop      @b
       movd      edi,xmm1
-      movups    xmm1,[esp]
-      movups    xmm7,[esp+12]
-      add       esp,24
-      cvtdq2ps  xmm1,xmm1
+      movups    xmm7,[esp]
+;      movups    xmm7,[esp+12]
+      add       esp,12
+      mov       eax,255
+      cvtsi2ss  xmm1,eax
+      shufps    xmm1,xmm1,11000000b
+  ;    xorps     xmm1,xmm1
+  ;    cvtdq2ps  xmm1,xmm1
                                 ; 1.0 - 400.0 values
       cvtdq2ps  xmm7,xmm7
       subps     xmm7,xmm5
@@ -59,7 +131,9 @@ do_fog_seeds:
       pop         ebp
      ; 80000 fog seeds
 ret
+end if
 ;==============================================================
+if 0
 move_fog_seeds:
 
     mov      esi,fog_seeds
@@ -70,9 +144,9 @@ move_fog_seeds:
     shufps   xmm6,xmm6,0
     shufps   xmm7,xmm7,0
     xorps    xmm5,xmm5
-    mov      ecx,80000
+    mov      ecx,800
   .lbbb:
-  ;  int3
+
     movups  xmm1,[esi]         ; vec
     movups  xmm2,[esi+12]      ; pos
     movaps  xmm0,xmm1
@@ -80,7 +154,7 @@ move_fog_seeds:
     addps   xmm2,xmm0
     movaps  xmm3,xmm2
     movaps  xmm4,xmm2
- ;   int3
+
     cmpltps  xmm3,xmm5
     cmpltps  xmm4,xmm7
     xorps    xmm3,xmm4
@@ -101,13 +175,13 @@ move_fog_seeds:
     add     esi,28
     loop    .lbbb
 ret
+end if
 ;==========================================================
-
+if 0
 render_fog:
      push   ebp
      mov    ebp,esp
-     sub    esp,24
-
+     sub    esp,28
 
      .factroX equ  [ebp-4]
      .factorY equ  [ebp-8]
@@ -115,27 +189,174 @@ render_fog:
      .Zbuff   equ  [ebp-16]
      .yres    equ  [ebp-20]
      .xres    equ  [ebp-24]
+     .xres4   equ  [ebp-28]
 
+    mov    esi,long_pipe_derv_init
+    mov    edi,long_pipe_derv+12
+
+    mov    ecx,32 * 4
+    lea    ecx,[ecx*3 + 8]
+    or     edx,-1
+    call   init_long_pipe_derives
+
+
+    mov       eax,1
+    mov       ebx,511
+    cvtsi2ss  xmm6,eax
+    cvtsi2ss  xmm7,ebx
+    shufps    xmm6,xmm6,0
+    shufps    xmm7,xmm7,0
+    xorps     xmm5,xmm5
+
+
+    mov       ebx,long_pipe_derv + 24
+    mov       eax,fog_seeds
+    mov       ecx,2
+    mov       edx,counter
+    xorps     xmm1,xmm1
+    inc       dword[edx]
+    cvtsi2ss  xmm1,[edx]
+    shufps    xmm1,xmm1,11110000b
+
+  @@:
+    movups    xmm0,[eax]
+ ;   movaps    xmm4,xmm0
+    mulps     xmm0,xmm1
+    movups    xmm2,[ebx]
+    addps     xmm2,xmm0
+    movlps    [ebx],xmm2
+;    movaps    xmm3,xmm2
+;    cmpltps   xmm3,xmm6
+;    cmpltps   xmm2,xmm7
+;    pxor      xmm2,xmm3
+;    pslld     xmm2,31
+;    pand      xmm2,[zero_hgst_dd]
+;    pxor      xmm4,xmm2
+;    movups    [eax],xmm4
+    add       ebx,12
+    add       eax,28
+    loop      @b
+
+;end if
+
+
+
+
+;if 0
+
+       mov      esi,long_pipe_derv
+       mov      ecx,24
+       inc      [counter]
+       cvtsi2ss xmm2,[counter]
+       mov      eax,0.001
+       movd     xmm0,eax
+       mulps    xmm0,xmm2
+       shufps   xmm0,xmm0,0
+
+
+     @@:
+       movups   xmm1,[esi]
+       movaps   xmm4,xmm1
+       subps    xmm1,xmm0
+       movaps   xmm3,xmm1
+       movaps   xmm2,xmm1
+       cmpltps  xmm3,xmm0
+       cmpltps  xmm2,[the_one]
+       pxor     xmm2,xmm3
+       pcmpeqd  xmm7,xmm7
+       pxor     xmm7,xmm2
+       pxor     xmm7,xmm0
+       subps    xmm4,xmm0
+       movups   [esi],xmm4
+       add      esi,16
+       loop     @b
+;end if
+
+       mov     edx,[long_pipe_vert_ptr]
+       mov     eax,(2 + 4) shl 3             ; one segment
+       mov     ebx,32 * 3 * 5 + 8            ; segments count
+       mov     ecx,long_pipe_derv
+
+       mov     esi,1  ; bspl [lpcurve_tp]
+       call    calc_long_curve
+   ;    push    [long_pipe_vert_ptr]
+   ;    push    dword 16 * 16 * 8  + 8
+   ;    call    normalize_object1
 
      mov        edi,[Zbuffer_ptr]
      mov        .Zbuff,edi
+
 
      cld
      movzx      ecx,[xres_var]
      movzx      ebx,[yres_var]
      mov        .xres,ecx
      mov        .yres,ebx
-
      cld
      imul        ecx,ebx
      xor         eax,eax
      rep         stosd         ; clear
 
+
+   ;  cvtpi2ps    xmm1,.xres
+
+     mov         eax,200
+     mov         ebx,260
+     cvtsi2ss    xmm2,eax
+     cvtsi2ss    xmm3,ebx
+     shufps      xmm2,xmm2,0
+     shufps      xmm3,xmm3,0
+   ;  draw l crv
+     mov       esi,[long_pipe_vert_ptr]
+     mov       ecx,2400
+  @@:
+     movups    xmm0,[esi]
+     mulps     xmm0,xmm2
+     addps     xmm0,xmm3
+     cvtps2dq  xmm0,xmm0
+     sub       esp,8
+     movlps    [esp],xmm0
+     pop       eax
+     pop       ebx
+     mov       edx,.xres
+     imul      ebx,edx
+     add       ebx,eax
+     lea       edi,[ebx*4]
+     add       edi,.Zbuff
+     mov       eax,0xfff
+     stosd
+     add       esi,12
+     loop      @b
+
+
+  ;   move  fog seeds cloud shape depend
+
+
+
+ ; jmp .draw2
+     mov         eax,.xres
+     sub         eax,6
+     shl         eax,2
+     mov         .xres4,eax
+
      mov       esi,fog_seeds
-     mov       ecx,80000
-   @@:
+     mov       ecx,800
+     pcmpeqd   xmm2,xmm2
+     pslld     xmm2,31
+
+     mov       eax,0xfff
+     movd      xmm5,eax
+     pshufd    xmm5,xmm5,0
+   .LLP:
      push      ecx
      movups    xmm0,[esi+12]  ; position
+     movups    xmm1,[esi]  ; vec
+     addps     xmm0,xmm1
+
+     movlps    [esi+12],xmm0
+     movhlps   xmm3,xmm0
+     movss     [esi+20],xmm3
+ ;    movaps    xmm3,xmm0
      cvtps2dq  xmm0,xmm0
      movd      edx,xmm0
      psrldq    xmm0,4
@@ -144,21 +365,55 @@ render_fog:
      add       edi,edx
      shl       edi,2
      add       edi,.Zbuff
+     mov       eax,.xres
+     shl       eax,3
+     add       eax,edi
+     movups    xmm7,[edi]
+     movups    xmm6,[edi+16]
+     movups    xmm4,[eax]
+     movups    xmm3,[eax+16]
+     pcmpeqd   xmm7,xmm5
+     pcmpeqd   xmm6,xmm5
+     pcmpeqd   xmm4,xmm5
+     pcmpeqd   xmm3,xmm5
+
+     por       xmm6,xmm7
+     por       xmm3,xmm4
+     por       xmm3,xmm6
+     pmovmskb  eax,xmm3
+     or        ax,ax
+     jz        @f
+
+     pxor      xmm1,xmm2
+     movlps    [esi],xmm1
+     movhlps   xmm1,xmm1
+     movss     [esi+8],xmm1
+  @@:
      mov       eax,[esi+24]
-     stosd
- ;    stosd
-     add       esi,28
-     pop       ecx
+     mov       ecx,6
+   @@:
+   ;  stosd
+   ;l  stosd
+   ;  stosd
+   ;  stosd
+   ;  stosd
+   ;  stosd
+     add       edi,.xres4
      loop      @b
 
+     add       esi,28
+     pop       ecx
+     dec       ecx
+     jnz       .LLP
+    ; loop      .LLP
 
-
+   ;  jmp       .draw2
      ; try blur
      mov       ecx,.xres
      mov       ebx,.yres
      sub       ebx,6
      imul      ecx,ebx
-     shr       ecx,1
+  ;   shr       ecx,1
    ;  shl       ecx,1
    ;  mov       ecx,32000
      movd      xmm7,ecx
@@ -186,7 +441,7 @@ render_fog:
      loop      @b
      pop       ecx
      loop      .lbb
-
+   .draw2:
      mov        esi,.Zbuff
      mov        edi,[screen_ptr]
      cld
@@ -199,12 +454,13 @@ render_fog:
      lodsd
      or         eax,eax
      jz         @f
+
      movd       xmm0,eax
      movd       xmm1,[edi]
      paddusb    xmm0,xmm1
      movd       eax,xmm0
      mov        [edi],eax
-     stosd
+  ;   stosd
    @@:
      add        edi,4
      loop       .bb
@@ -221,8 +477,9 @@ make_series:
 ;  clone/copy current  object
     push        ebp
     mov         ebp,esp
-    sub         esp,24
+    sub         esp,28
 
+    .p_ptr               equ [ebp-28]
     .tris_ptr            equ [ebp-24]
     .points_count_var    equ dword[ebp-20]
     .triangles_count_var equ dword[ebp-16]
@@ -244,7 +501,7 @@ make_series:
     shl         ebx,3
     add         ebx,1000
     malloc      ebx
-    mov         .points_r_ptr,eax
+    mov         .p_ptr,eax
 
 
     mov         ebx,.triangles_count_var
@@ -289,11 +546,11 @@ make_series:
     push        esi
 
 
-    mov         edi,.points_r_ptr
+    mov         edi,.p_ptr
     rep         movsd
     pop         esi
     pop         ecx
-  @@:
+  .b1:
     lodsd
     movd        xmm0,eax
     addps       xmm0,xmm7
@@ -301,20 +558,19 @@ make_series:
     stosd
     movsd
     movsd
-    loop        @b
+    loop        .b1
 
-    invoke      VirtualFree, [points_r_ptr] , 0,  MEM_RELEASE
-    invoke      VirtualFree, [triangles_ptr] , 0,  MEM_RELEASE
+    mfree       [points_r_ptr]
+    mfree       [triangles_ptr]
 
     mov         eax,[points_count_var]
     add         eax,eax
     mov         [points_count_var],eax
-
     mov         eax,[triangles_count_var]
     add         eax,eax
     mov         [triangles_count_var],eax
 
-    mov         ebx,.points_r_ptr
+    mov         ebx,.p_ptr
     mov         edx,.tris_ptr
     mov         [points_r_ptr],ebx
     mov         [triangles_ptr],edx
@@ -340,55 +596,42 @@ calc_combo:
     .tri_ch   equ [ebp-8]
     .t_ptr    equ [ebp-12]
 
-    push     eax
-  ;  cmp      eax,'memd'   ; free mem and realloc done
-  ;  je       @f
-    pushad
-    call     remove_dead_tri
-    popad
-    mov      eax,33       ; not free tri and vert
-    call     free_mem_for_tp1
-    ; chunks, remove dead tris, unused verts, calc normals for all
-  @@:
-    invoke   VirtualFree, [chunks_ptr] , 0,  MEM_RELEASE
-    mov      eax,1         ; export  tri_ch and t_ptr
+     push     eax
+;     cmp      .mem_sign,'bez'
+;     je       .bezier
+     call     remove_dead_tri
+     mov      eax,[triangles_ptr]
+     mov      ebx,[points_r_ptr]
+     mov      ecx,[triangles_count_var]
+     mov      edx,[points_count_var]
+     call     remove_unused_verticesB
+     mov      [points_count_var],ecx
+     cmp      .mem_sign,'firs'
+     je       .no_mem_work
+;     cmp      .mem_sign,'nmem'
+     mov      eax,33       ; not free tri and vert
+     call     free_mem_for_tp
+     xor      eax,eax ; not alloc for tri and vert
+     call     alloc_mem_for_tp1
+ .no_mem_work:
+    push       dword [points_r_ptr]
+    push       [points_count_var]
+    call       normalize_object1
+; .bezier:
+    call     init_triangles_normals
+    call     init_point_normals
+    mov      eax,[tex_scale]
+    call     calc_bumpmap_coords
+    xor      eax,eax
     call     detect_chunks
     mov      [chunks_ptr],ebx
     mov      [chunks_count],ecx
-   ;  esi - .tri_ch
-   ;  edi - .t_ptr
-    push     esi   ; init locals vars
-    push     edi
 
- ;   cmp      .mem_sign,'memd'
- ;   je       @f
-    xor      eax,eax ; not alloc for tri and vert
-    call     alloc_mem_for_tp1
-;  @@:
-    push     ebp
-    push     dword [points_r_ptr]
-    push     [points_count_var]
-    call     normalize_object1
-    mov      ebx,100
-    call     init_triangles_normals
-    pop      ebp
-    mov      edx,3  ;.edg    ; if edx = 3  use chunks lists to computation
-    mov      esi,.tri_ch
-    mov      edi,.t_ptr
-    call     init_pt_norm_th
-    push     ebp
-    mov      eax,[tex_scale]
-    call     calc_bumpmap_coords
-    pop      ebp
-   ; call     do_edges_list
-  ;  mov      [edges_count],ecx
-  ;  xor      eax,eax
-  ;  call     detect_chunks
     call     sort_chunks
-    call     do_edges_list
-    mov      [edges_count],ecx
-    call     write_info
-    call     draw_menu
+    call     do_edges_list_ch
+  ;  mov      [edges_count],ecx
+;    call     write_info
+;    call     draw_menu
 
     mov      esp,ebp
     pop      ebp
@@ -532,8 +775,8 @@ intersect_tri: ; Moeller-Trumbore method
       movss    .ed_l,xmm6
       subps    xmm3,xmm2
       subps    xmm4,xmm2
-      andps    xmm3,xmm7 ;.zero_hgst
-      andps    xmm4,xmm7 ;.zero_hgst
+      andps    xmm3,xmm7
+      andps    xmm4,xmm7
       movaps   .e1,xmm3
       movaps   .e2,xmm4
 

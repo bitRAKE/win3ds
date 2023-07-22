@@ -59,7 +59,7 @@ calc_tensor:
   .f11 equ [ebx]	      ;      .f14-f4
 
 
-   movaps   xmm0,[eax]	      ;  dpps xmm0,xmm0,00110111b
+   movups   xmm0,[eax]	      ;  dpps xmm0,xmm0,00110111b
 			      ;  part 0011b - addition, part 0111b - spread
    movaps   xmm1,xmm0
    movaps   xmm2,xmm0
@@ -70,7 +70,7 @@ calc_tensor:
    mulps    xmm1,.x12
    mulps    xmm2,.x13
    mulps    xmm3,.x14
-if Ext = SSE3
+if Ext = sse3
    haddps   xmm1,xmm1
    haddps   xmm2,xmm2
    haddps   xmm3,xmm3
@@ -430,13 +430,16 @@ bezier_surface:
   .one_v equ	 dword[ebp-68]
   .tris_ptr equ  dword[ebp-72]
   .calc_tensor	 equ dword[ebp-76]
+  .qfac 	 equ dword[ebp-80]
 
   .f11 equ [ebp-80-16]		  ;	 .x111-x114
   .f12 equ [ebp-96-16]		  ;	 .x121-x124
   .f13 equ [ebp-112-16] 	  ;	 .x131-x134
   .f14 equ [ebp-128-16]
-
-
+  .vec_start  equ [ebp-128-20]
+  .dest       equ [ebp-128-20]
+   mov	    .vec_start,edi
+   mov	    .qfac,edx		  ; quality factor
    mov	    .one_v,eax
    mov	    .tris_ptr,ebx
    mov	    .calc_tensor,calc_tensor
@@ -459,9 +462,6 @@ bezier_surface:
    cvtsi2ss xmm0,edx
    rcpss    xmm0,xmm0
    movss    .dtB,xmm0
-
- ;  push     edi
- ;  push     ebx
 
 
    xor	    ecx,ecx
@@ -490,7 +490,13 @@ bezier_surface:
 
    call     calc_bez_factors
    pop	    edi
-
+; tensor calling cov
+; in:
+;    eax - factors aligned  - abcd
+;    edx - 64 nodes, each node - float
+;    ebx - middle sum
+; out:
+;    ebx - mid sum  - 64 bytes
    lea	    eax,.a1
    lea	    ebx,.f14
    lea	    edx,.x1
@@ -508,10 +514,10 @@ bezier_surface:
 
    lea	    eax,.a
    lea	    edx,.f14
-   mov	    ebx,edx
+   lea	    ebx,.f11
    call     .calc_tensor
 
-   movups   xmm0,.f14
+   movups   xmm0,.f11
    movlps   [edi],xmm0
    movhlps  xmm0,xmm0
    movss    [edi+8],xmm0
@@ -536,22 +542,26 @@ bezier_surface:
 
    pop	    ecx
    inc	    ecx
-   cmp	    ecx,.ctB
+   mov	    eax,.ctB
+   inc	    eax
+   cmp	    ecx,eax ;.ctB
    jb	   .looptt
 
 
   ; vertices described one bezier surface calculated
   ; calc triangles list
  ;  int3
+
    cld
    mov	  edx,.ctB
+   add	  edx,2
    mov	  esi,.tris_ptr  ;ebx
    xor	  ebx,ebx
  .oop1:
    mov	  ecx,.csB
+   dec	  ecx
   @@:
    mov	  eax,ebx
-
    mov	  [esi],eax
    inc	  eax
    mov	  [esi+20],eax
@@ -565,32 +575,44 @@ bezier_surface:
    inc	  ebx
    add	  .tri_countBB,2
    loop   @b
+
+   dec	  dword[esi-8]
    inc	  ebx
    dec	  edx
    jnz	  .oop1
 
-;   pop      ebx
-;   pop      edi
+if 1
+   mov	  esi,.tris_ptr  ;ebx
+   add	  esi,14*8*12
 
-   mov	     ebx,.tri_countBB
-   imul      ebx,12
+   mov	  eax,8  ;[esi-40]
+   mov	  ebx,0
+   mov	  ecx,8
+ @@:
+   mov	  [esi],eax
+   inc	  eax
+   mov	  [esi+4],eax ;ebx
+;   inc    eax
+   mov	  [esi+8],ebx
+   add	  esi,12
+   add	  eax,7
+   add	  ebx,8
+   inc	  .tri_countBB
+   loop   @b
 
-   pop	     ecx
+end if
+;   mov      ebx,esi
+;   pop      ecx
 
-;   add       ecx,ecx
+ ;  add      ebx,ecx
 
-   add	     ebx,ecx
-
-  ; ebx - end of computed triangles list ptr
+  ; esi - end of computed triangles list ptr
   ; edi - end of calculated vertices ptr
-
-;   mov      ecx,.vert_countB
 
    mov	    edx,.tri_countBB
    mov	    ecx,.vert_countBB
 
-
-   add	    esp,150
+   add	    esp,154
    pop	    ebp
 
 ret
@@ -611,131 +633,63 @@ draw_bezier_derives1:
      mov      ebp,esp
      sub      esp,24
 
-    .ym4      equ dword[ebp-4]
-    .xm4      equ [ebp-8]
-    .screen   equ [ebp-12]
-    .yres     equ [ebp-16]
-    .xres     equ [ebp-20]
-    .col      equ [ebp-24]
+     .yres     equ [ebp-4]
+     .xres     equ [ebp-8]
+     .scr      equ [ebp-12]		       ; .scr
+     .zbuff    equ [ebp-16]		       ; .zbu
+     .tex_ptr  equ dword[ebp-20]	       ; .linetexptr
+     .width    equ [ebp-24]		       ; .width
 
-	movzx	 edx,[xres_var]
-	movzx	 eax,[yres_var]
+	mov	 eax,xres_var
+	movzx	 edx,word[eax]
+	movzx	 eax,word[eax+2]
 	mov	 .xres,edx
 	mov	 .yres,eax
-	sub	 edx,4
-	sub	 eax,4
-	mov	 .ym4,eax
-	mov	 .xm4,edx
-	mov	 .screen,edi
-	mov	 .col,dword 0x0000ff00
+	mov	 .width,edx
+	mov	 .tex_ptr,0x0000ff00	       ; col
+	mov	 .scr,edi
 
-     push     ebx
 
- if 0
-     push     ebx
-     mov      ecx,4
-  .again1:
-     push     ecx
-     mov      ecx,3
-  @@:
-     push     ecx
-     push     ebx
      push     esi
-
-     movzx    eax,word[ebx]   ;.counter
-     movzx    edx,word[ebx+2] ; .counter
-     imul     edx,12
-     imul     eax,12
-     movlps   xmm2,[eax+esi]
-     movhps   xmm2,[edx+esi]
-     cvtps2dq xmm2,xmm2
-
-
-     ; eax=x1 ebx=y1 ecx=x2 edx=y2
-     sub      esp,16
-     movups   [esp],xmm2
-     pop      eax ebx ecx edx
-
-     push     dword .screen
-     push     0
-     push     0
-     push     dword .xres
-
-     movups   xmm5,[esp]
-     add      esp,16
-
-     pxor     xmm6,xmm6
-     movq     xmm7,.xres
-
-     mov      edi,plain_horizontal
-     pushad
-     call     line_grd_tex
-     popad
-     pop     esi
-     pop     ebx
-     add     ebx,2
-     pop     ecx
-     loop    @b
-     pop     ecx
-     add     ebx,2
-     loop    .again1
-
-else
-
      push     ebx
+
      mov      ecx,4
   .again1:
-   ;  push     ebx
      push     ecx
      mov      ecx,3
-  .again:
-     push     ecx
-     push     ebx
-     movzx    eax,word[ebx]   ;.counter
+
+  @@:
+     push     ecx ebx esi
+     movzx    eax,word[ebx]   ; .counter
      movzx    edx,word[ebx+2] ; .counter
      imul     edx,12
      imul     eax,12
      movlps   xmm2,[eax+esi]
      movhps   xmm2,[edx+esi]
      cvtps2dq xmm2,xmm2
-
-
      ; eax=x1 ebx=y1 ecx=x2 edx=y2
      sub      esp,16
      movups   [esp],xmm2
      pop      eax ebx ecx edx
-     movd     xmm1,.screen
-     movd     xmm2,.xres
-     movd     xmm3,.col
-
+     movups   xmm5,.width
      pxor     xmm6,xmm6
-     movq     xmm7,.xm4
-     pushad
+     movlps   xmm7,.xres
+     movlhps  xmm7,xmm7
+     mov      edi,plain_horizontal
+     call     line_grd_tex
+     pop      esi ebx ecx
+     add      ebx,2
+     loop     @b
+     pop      ecx
+     add      ebx,2
+     loop     .again1
 
-     call     linea
-     popad
-
-
-   .skip1:
-     pop     ebx
-     add     ebx,2
-     pop     ecx
-     loop    .again
-
-     pop     ecx
-  ;   pop     ebx
-     add     ebx,2
-     loop    .again1
-end if
-
-     pop     ebx
-
-
+     pop      ebx
+     pop      esi
 
      mov      ecx,12
   .again3:
-     push     ecx
-     push     ebx
+     push     esi ecx ebx
      movzx    eax,word[ebx]
      movzx    edx,word[ebx+8]
      imul     eax,12
@@ -743,27 +697,22 @@ end if
      movlps   xmm2,[esi+eax]
      movhps   xmm2,[esi+edx]
      cvtps2dq xmm2,xmm2
-
-     ; eax=x1 ebx=y1 ecx=x2 edx=y2
+       ; eax=x1 ebx=y1 ecx=x2 edx=y2
      sub      esp,16
      movups   [esp],xmm2
      pop      eax ebx ecx edx
+     movups   xmm5,.width
      pxor     xmm6,xmm6
-     movq     xmm7,.xm4
-
-     movd     xmm1,.screen
-     movd     xmm2,.xres
-     movd     xmm3,.col
-
-     pushad
-     call     linea
-     popad
-
-     pop      ebx
+     movlps   xmm7,.xres
+     movlhps  xmm7,xmm7
+     mov      edi,plain_horizontal
+     call     line_grd_tex
+     pop      ebx ecx esi
      add      ebx,2
-     pop      ecx
      loop     .again3
   .en:
+
+
      mov     esp,ebp
      pop     ebp
 
@@ -779,6 +728,7 @@ draw_bezier_bars:
 ;  globals - screen_ptr
    push   ebp
    mov	  ebp,esp
+
    .ym4   equ dword[ebp-4]
 
    shl	    ecx,4
@@ -787,7 +737,6 @@ draw_bezier_bars:
    sub	    edx,4
    sub	    edi,4
    push     edi
-
    pxor     xmm0,xmm0
  .oop:
    push   ecx

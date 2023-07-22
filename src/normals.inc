@@ -1,16 +1,16 @@
 draw_triangles_normals:
     push     ebp
     mov      ebp,esp
-    sub      esp,80
+    sub      esp,90
     and      ebp,-16
 
-   .xress    equ [ebp-16]
-   .f03      equ [ebp-32]
-   .f30      equ [ebp-48]
-   .scr       equ [ebp-52]                     ; .scr
-   .zbuff     equ [ebp-56]                     ; .zbu
-   .tex_ptr   equ dword[ebp-60]                ; .linetexptr / col
-   .width     equ [ebp-64]                     ; .width
+   .xress     equ [ebp-16]
+   .f03       equ [ebp-32]
+   .f30       equ [ebp-48]
+   .scr       equ [ebp-52]		       ; .scr
+   .zbuff     equ [ebp-56]		       ; .zbu
+   .tex_ptr   equ dword[ebp-60] 	       ; .linetexptr / col
+   .width     equ [ebp-64]		       ; .width
 
 
     cld
@@ -33,7 +33,7 @@ draw_triangles_normals:
     movaps    .f30,xmm2
     mov       .col,0x0000ffff
     cmp       eax,'vert'
-    je        .vert
+    je	      .vert
 
 
     mov     ecx,[triangles_count_var]
@@ -64,17 +64,17 @@ draw_triangles_normals:
     addps   xmm0,xmm2
     mulps   xmm0,.f03
 
-    movups  xmm1,[edi]
-    mulps   xmm1,.f30
-    addps   xmm1,xmm0
+    movups   xmm1,[edi]
+    mulps    xmm1,.f30
+    addps    xmm1,xmm0
     movlhps  xmm0,xmm1
     cvtps2dq xmm0,xmm0
 
-    sub      esp,16
-    movdqu   [esp],xmm0
-    pop      eax ebx ecx edx
+    sub        esp,16
+    movdqu     [esp],xmm0
+    pop        eax ebx ecx edx
     pxor       xmm6,xmm6
-    movups     xmm5,.width
+    movaps     xmm5,.width
     movq       xmm7,.xress
     mov        edi,plain_horizontal
     call       line_grd_tex
@@ -85,7 +85,7 @@ draw_triangles_normals:
     pop     ecx
     pop     edx
     add     edi,12
-    loop    @b  ;.next
+    loop    @b	;.next
 
     jmp     .end
 
@@ -110,7 +110,7 @@ draw_triangles_normals:
     pop      eax ebx ecx edx
 
     pxor       xmm6,xmm6
-    movups     xmm5,.width
+    movaps     xmm5,.width
     movq       xmm7,.xress
     mov        edi,plain_horizontal
     call       line_grd_tex
@@ -125,6 +125,6 @@ draw_triangles_normals:
    .end:
 
 
-    add     esp,80
+    add     esp,90
     pop     ebp
 ret

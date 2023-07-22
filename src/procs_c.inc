@@ -55,12 +55,17 @@ create_noise:
 ;  out - eax - random number
     mov   edi,noise_buff
     cld
+    inc   [counter]
+  ;  mov   edx,[counter]
+  ;  mov   edx,10001
+    mov   [rand_seed],10001
     mov   ecx,250 * 255
   @@:
     push  ecx
-    mov   ecx,1
-    mov   edx,600
+    mov   ecx,-300
+    mov   edx,300
     call  random
+    add   eax,[counter]
     stosw
     pop   ecx
     loop  @b
@@ -474,6 +479,32 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov    edx,16
     call   .wrtext
   @@:
+
+if 0
+    mov    eax,[edges_d_count] ; edges collided count
+    lea    esi,.str_ed
+    call   .itoa
+    mov    byte[edi+1],0
+
+    mov    eax,200 shl 16 + 17*6
+    mov    ebx,.font
+    mov    ecx,.infxy
+    lea    esi,.str_ed
+    mov    edi,.inf
+    mov    edx,16
+    call   .wrtext
+  @@:
+
+    mov    eax,200 shl 16 + 18 + 17*6
+    mov    ebx,.font
+    mov    ecx,.infxy
+    mov    esi,double_edges_info ;curr_edit_pr_info
+    mov    edi,.inf
+    mov    edx,16
+    call   .wrtext
+
+end if
+
 
     mov  esp,ebp
     pop  ebp

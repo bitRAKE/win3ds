@@ -168,6 +168,9 @@ glass_tex_line_sl:
         xorps    xmm5,xmm5
         movaps   xmm7,.n1  ;xmm0
         dpps     xmm7,xmm7,0xff
+      ;  mulps    xmm7,xmm7
+      ;  haddps   xmm7,xmm7
+      ;  haddps   xmm7,xmm7
         rsqrtps  xmm7,xmm7
         mulps    xmm7,.n1   ;xmm0
  ;       andps    xmm7,[abs_z_coof]
@@ -235,45 +238,12 @@ glass_tex_line_sl:
         add      eax,.tx_ptr
         mov      ebx,eax
         add      ebx,TEX_X*4
-        movd     xmm7,[eax]
-        movd     xmm6,[eax+4]
-        movd     xmm4,[ebx]
-        movd     xmm3,[ebx+4]
-        punpcklbw xmm7,xmm6 ;xmm7 r1 r2 g1 g2 b1 b2
-        punpcklbw xmm4,xmm3 ;xmm4 r3 r4 g3 g4 b3 b4
-        punpcklwd xmm7,xmm4 ;xmm7 r1 r2 r3 r4 g1 g2 g3 g4 ...
-        movdqa    xmm6,xmm7
-        movdqa    xmm4,xmm7
-        psrldq    xmm6,4
-        psrldq    xmm4,8
 
+        movq     xmm7,[eax]
+        movq     xmm6,[ebx]
+        movlps   xmm1,.xf
 
-        pmovzxbd  xmm7,xmm7
-        pmovzxbd  xmm6,xmm6
-        pmovzxbd  xmm4,xmm4
-
-
-     ; calc w .........
-        movlps   xmm3,[the_one]  ;  broadcasted dword 1.0
-        cvtdq2ps  xmm7,xmm7
-        subps    xmm3,.xf
-        cvtdq2ps  xmm6,xmm6
-        movhps   xmm3,.xf
-        cvtdq2ps  xmm4,xmm4
-        movaps   xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
-        shufps   xmm3,xmm3,10001000b
-        shufps   xmm1,xmm1,11110101b
-        mulps    xmm3,xmm1
-
-
-        dpps     xmm7,xmm3,0xff
-        dpps     xmm6,xmm3,0xff
-        dpps     xmm4,xmm3,0xff
-
-
-        movlhps  xmm7,xmm6
-        shufps   xmm7,xmm7,11101000b
-        movlhps  xmm7,xmm4
+        call     bi_filter     ; proc in '2bi_fil.inc' file
 
         mulps     xmm5,xmm7
       @@:

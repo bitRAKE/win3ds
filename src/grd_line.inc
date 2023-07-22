@@ -2,8 +2,8 @@
 ; Gouraud/Texture extension by Maciej Guba.
 ;****************************************************
 line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
-		 ; xmm0 - color1 argb as 4 dword float
-		 ; xmm1 - color2 argb as 4 dword float
+		 ; xmm0 - color1 argb as 4 dword  / 2 dword tex1 x y floats
+		 ; xmm1 - color2 argb as 4 dword  / 2 dword tex2 x y floats
 		 ; xmm2 - z1 as dword  float
 		 ; xmm3 - z2 as dword  float
 		 ; xmm7 - max x, max y
@@ -56,12 +56,12 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 
 	movaps	 xmm6,xmm7
 	shufps	 xmm6,xmm6,01010101b
-	maxss	 xmm7,xmm6   ; xmm7 - delta
+	maxps	 xmm7,xmm6   ; xmm7 - delta
 	shufps	 xmm7,xmm7,0
 	movaps	 xmm6,xmm3
 	rcpps	 xmm7,xmm7
-	subss	 xmm6,xmm2
-	mulss	 xmm6,xmm7   ; xmm6 - delta z
+	subps	 xmm6,xmm2
+	mulps	 xmm6,xmm7   ; xmm6 - delta z
 	movaps	 xmm5,xmm1
 	subps	 xmm5,xmm0
 	mulps	 xmm5,xmm7   ; xmm5 - delta col argb
@@ -73,7 +73,6 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 	pshufd	 xmm3,xmm3,00000101b  ; xm3 - lo hi -> max x  max x maxy maxy
 
 
-
 	shl  eax,16
 	shl  ecx,16
 	sub  eax,ecx
@@ -81,8 +80,27 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 	push edx
 	sub  ebx,edx
 	inc  ebx
-	cdq
-	idiv ebx
+	push ebx
+	push eax
+
+	cvtpi2ps xmm7,[esp]
+	movaps	 xmm6,xmm7
+	shufps	 xmm6,xmm6,11111101b
+	rcpps	 xmm6,xmm6
+	mulps	 xmm7,xmm6
+	cvtss2si eax,xmm7
+	add	 esp,8
+;	 cmp  ebx,1
+;	 je   .n1_l
+;	 cmp  ebx,2
+;	 je   .n2_l
+
+  ;	 cdq
+  ;	 idiv ebx
+  ;	 jmp  .n1_l
+  ;	.n2_l:
+  ;	 shr  eax,1
+  ;	.n1_l:
 	mov  esi,eax
 	neg  cx
      ;	 add  ecx,$7fff
@@ -96,7 +114,7 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 	push edx
 	shr  ecx,16
 	shr  eax,16
-	call .h_line  ;.horizontal_grd
+	call .h_line  ;.horizontal_grd/ tex/ plain
 	pop  edx
 	pop  ecx
 	pop  ebx
@@ -135,12 +153,15 @@ horizontal_grd:  ; eax=x1 ebx=y1 ecx=x2
 .nn:
 	imul	 ebx,.width
 	add	 eax,ebx
+	shl	 eax,2
 	mov	 edi,.scr
-	lea	 edi,[edi+eax*4]
+	add	 edi,eax
+     ;	 lea	  edi,[edi+eax*4]
 	push	 eax
 	push	 ebx
 	mov	 ebx,.zbuff
-	lea	 ebx,[ebx+eax*4]
+	add	 edx,eax
+     ;	 lea	  ebx,[ebx+eax*4]
 .l:
 	movaps	 xmm7,xmm2     ; xmm2 - cur z
 	cmpnltss xmm7,[ebx]
@@ -159,7 +180,7 @@ horizontal_grd:  ; eax=x1 ebx=y1 ecx=x2
 	loop	 .l
 	pop	 ebx
 	pop	 eax
-      .en:
+.en:
 	ret
 
 horizontal_tx:	; eax=x1 ebx=y1 ecx=x2
@@ -183,22 +204,25 @@ horizontal_tx:	; eax=x1 ebx=y1 ecx=x2
 	cmp	 ecx,eax
 	jg	 .m
 	xchg	 ecx,eax
-.m:
+    .m:
 
 	sub	 ecx,eax
 	jnz	 .nn
 	inc	  ecx
-.nn:
+    .nn:
 
 	imul	 ebx,.width
 	add	 eax,ebx
+	shl	 eax,2
 	mov	 edi,.scr
-	lea	 edi,[edi+eax*4]
+	add	 edi,eax
+    ;	 lea	  edi,[edi+eax*4]
 	push	 eax
 	push	 ebx
 	mov	 ebx,.zbuff
-	lea	 ebx,[ebx+eax*4]
-.l:
+	add	 ebx,eax
+    ;	 lea	  ebx,[ebx+eax*4]
+    .l:
 	movaps	 xmm7,xmm2     ; xmm2 - cur z
 	cmpnltss xmm7,[ebx]
 	movd	 eax,xmm7
@@ -216,11 +240,10 @@ horizontal_tx:	; eax=x1 ebx=y1 ecx=x2
 	add	 eax,edx
 	shl	 eax,2
 	and	 eax,TEXTURE_SIZE
-
-	mov	 edx,.tex_ptr
-	mov	 eax,[eax+edx]
+	add	 eax,.tex_ptr
+	mov	 eax,[eax]
 	mov	 [edi],eax
-      @@:
+     @@:
 	add	 edi,4
 	add	 ebx,4
 	addps	 xmm0,xmm5
@@ -228,7 +251,7 @@ horizontal_tx:	; eax=x1 ebx=y1 ecx=x2
 	loop	 .l
 	pop	 ebx
 	pop	 eax
-       .en1:
+    .en1:
 	ret
 
 
@@ -244,20 +267,24 @@ plain_horizontal:  ; eax=x1 ebx=y1 ecx=x2
 	movdqu	 xmm7,[esp]
 	movdqa	 xmm1,xmm7
 	add	 esp,16
+
 	pcmpgtd  xmm1,xmm4
 	pcmpgtd  xmm7,xmm3
 	pxor	 xmm7,xmm1
 	pmovmskb edi,xmm7    ; clipping
 	cmp	 di,0xffff
 	jnz	 .l
+
 	cmp	 ecx,eax
 	jg	 .m
 	xchg	 ecx,eax
-.m: 
+.m:
+
 	sub	 ecx,eax
 	jnz	 .nn
 	inc	 ecx
 .nn:
+
 	imul	 ebx,.width
 	add	 eax,ebx
 	mov	 edi,.scr

@@ -423,7 +423,7 @@ open_texture:
    invoke  GetOpenFileName,ofntex
    or      eax,eax
    jz      .cancel
-   invoke  VirtualFree,[File_tex_ptr] , 0,  MEM_RELEASE
+   mfree   [File_tex_ptr]
    mov     [File_tex_ptr],0
    invoke  CreateFile,fnametex,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0
    mov     [hfiletex],eax
@@ -443,7 +443,6 @@ open_texture:
   mov      ebx,eax
   add      ebx,4000
   malloc   ebx
-;  invoke   VirtualAlloc,NULL,ebx,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
  .read_file:      ; read texture
    mov     [File_tex_ptr],eax
    mov     ebx,eax
@@ -477,7 +476,7 @@ open_texture:
 
 
  .read_error:
-   invoke  VirtualFree,[File_tex_ptr] , 0,  MEM_RELEASE
+   mfree   [File_tex_ptr]
    mov     [File_tex_ptr],0
  .failed:
    cmp     [hfiletex],0
@@ -490,7 +489,7 @@ open_texture:
 ret
 
 
-
+;===============================================================================
 
 save_chunks_file:
     push   ebp
@@ -507,12 +506,11 @@ save_chunks_file:
     add       ecx,ecx
     invoke    WriteFile,eax,[chunks_ptr],ecx,byteswritten, 0
     invoke    CloseHandle,.file_handle
- ;   invoke    VirtualFree,[chunks_ptr],0 , MEM_RELEASE
    @@:
     mov    esp,ebp
     pop    ebp
 ret
-
+;===================================================================================
 
 save3ds:
    pushad
@@ -529,11 +527,7 @@ save3ds:
    add     eax,[triangles_count_var] ; to big mem, I know
    add     eax,100
    imul    eax,12
-   invoke  VirtualAlloc,NULL,eax,MEM_COMMIT+MEM_RESERVE,PAGE_EXECUTE_READWRITE
-   or      eax,eax
-   jnz     @f
-   invoke  MessageBox,NULL,_error_mem,NULL,MB_ICONERROR+MB_OK
-  @@:
+   malloc  eax
    mov    .3dbuffer_ptr,eax
 
     mov   edx,[triangles_count_var]
@@ -675,12 +669,12 @@ save3ds:
     mov       .file_handle,eax
     invoke    WriteFile,eax,.3dbuffer_ptr,.file_size,byteswritten, 0
     invoke    CloseHandle,.file_handle
-    invoke    VirtualFree,.3dbuffer_ptr,0 , MEM_RELEASE
+    mfree     .3dbuffer_ptr
 
     mov       esp,ebp
     popad
 ret
-
+;==============================================================================
 
 open_file:
 
@@ -733,7 +727,8 @@ open_file:
 ret
 
 
-
+;=========================================================================
+;=========================================================================
 
 open_next_mesh:
   ; in - eax = 0  ->  join to existing mesh, otherwise load new mesh
@@ -901,7 +896,7 @@ open_next_mesh:
    add     [triangles_count_var],ebx
 
    xor     eax,eax
-   call    free_mem_for_tp1 ; release all buffers mem
+   call    free_mem_for_tp ; release all buffers mem
    xor     eax,eax
    call    alloc_mem_for_tp1 ; alloc all but triangles_ptr, points_r_ptr
                              ; and shadows vertices ptr

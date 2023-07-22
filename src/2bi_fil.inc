@@ -4,11 +4,12 @@
 ; http://macgub.co.pl
 
 ROUND2 equ 10
-
-;----Procedure render Phongs shaded triangle with z coord
-;----interpolation ( Catmull alghoritm ), each pixel is -
-;----covered by texture using bilinear filtering.--------
-; first stage - look at 'glass_tex_tri' proc
+;----Procedure render Phongs shaded horizontal line with
+;----z coord interpolation (Catmull alghoritm), each ---
+;----pixel is covered by texture using bilinear --------
+;----filtering. ----------------------------------------
+;----first stage of tri proc - look at '3glass_tex' file
+;----
 
 r_phg_bf_line_z:
 ; in:
@@ -32,11 +33,11 @@ r_phg_bf_line_z:
    and	 ebp,0xfffffff0
    sub	 ebp,128
 
- .n1	  equ [ebp-16]
- .n2	  equ [ebp-32]
- .tex_m2  equ [ebp-48]
- .lx1	  equ [ebp-52]
- .lx2	  equ [ebp-56]
+ .n1	 equ [ebp-16]
+ .n2	 equ [ebp-32]
+ .tex_m2 equ [ebp-48]
+ .lx1	 equ [ebp-52]
+ .lx2	 equ [ebp-56]
  .x_res  equ [ebp-60]
  .y	 equ [ebp-64]
  .screen equ [ebp-68]
@@ -66,7 +67,7 @@ r_phg_bf_line_z:
  .dty	 equ [ebp+68]
  .dtx	 equ [ebp+64]
  .tx_ptr equ [ebp+80]
- .the_one equ [ebp+84]
+ .the_one   equ [ebp+84]
  .mask_255f equ [ebp+96]
 
 
@@ -90,26 +91,25 @@ r_phg_bf_line_z:
 	movaps	xmm3,xmm5
 	movaps	xmm5,xmm7
    @@:
-
-	cmp	ax,.x_max
-	jge	.end_line
-	cmp	bx,.x_min
-	jle	.end_line
-	movaps	xmm4,[tex_m2]
-	movaps	xmm7,[mask_255f]
-	movaps	.tex_m2,xmm4
-	movaps	.mask_255f,xmm7
-	movaps	xmm7,[the_one]
-	movlps	.the_one,xmm7
-	movaps	.n1,xmm0
-	movaps	.n2,xmm1
-	mov	.lx1,eax
-	mov	.lx2,ebx
-	movaps	.tx1,xmm3
-	movaps	.tx2,xmm5
-	movd	.x_res,xmm6
-	mov	.tx_ptr,edx
-	sub	ebx,eax
+	cmp	 ax,.x_max
+	jge	 .end_line
+	cmp	 bx,.x_min
+	jle	 .end_line
+	movaps	 xmm4,[tex_m2]
+	movaps	 xmm7,[mask_255f]
+	movaps	 .tex_m2,xmm4
+	movaps	 .mask_255f,xmm7
+	movaps	 xmm7,[the_one]
+	movlps	 .the_one,xmm7
+	movaps	 .n1,xmm0
+	movaps	 .n2,xmm1
+	mov	 .lx1,eax
+	mov	 .lx2,ebx
+	movaps	 .tx1,xmm3
+	movaps	 .tx2,xmm5
+	movd	 .x_res,xmm6
+	mov	 .tx_ptr,edx
+	sub	 ebx,eax
 	cvtsi2ss xmm7,ebx
 	rcpss	 xmm7,xmm7
 	shufps	 xmm7,xmm7,0
@@ -139,21 +139,21 @@ r_phg_bf_line_z:
 	mov	 dword .lx1,eax
 
       @@:
-	movzx	eax,word .x_max
-	cmp	.lx2,eax
-	jl	@f
-	mov	.lx2,eax
+	movzx	 eax,word .x_max
+	cmp	 .lx2,eax
+	jl	 @f
+	mov	 .lx2,eax
       @@:
-	mov	eax,.x_res
-	mul	dword .y
-	add	eax,.lx1
-	shl	eax,2
-	add	edi,eax
-	add	esi,eax
+	mov	 eax,.x_res
+	mul	 dword .y
+	add	 eax,.lx1
+	shl	 eax,2
+	add	 edi,eax
+	add	 esi,eax
 
-	mov	ecx,.lx2
-	sub	ecx,.lx1
-	movaps	xmm2,.tx1
+	mov	 ecx,.lx2
+	sub	 ecx,.lx1
+	movaps	 xmm2,.tx1
 	cld
    .ddraw:
 	movhlps  xmm7,xmm2
@@ -213,61 +213,17 @@ r_phg_bf_line_z:
 	sub	 esp,8
 	movq	 [esp],xmm7
 	pop	 eax ebx
-    ;	 movd	  eax,xmm7
-    ;	 psrldq   xmm7,4
-    ;	 movd	  ebx,xmm7
 	shl	 ebx,TEX_SHIFT
 	add	 eax,ebx
 	shl	 eax,2
 	add	 eax,.tx_ptr
 	mov	 ebx,eax
 	add	 ebx,TEX_X*4
-	movd	 xmm7,[eax]
-	movd	 xmm6,[eax+4]
-	movd	 xmm4,[ebx]
-	movd	 xmm3,[ebx+4]
-	punpcklbw xmm7,xmm6 ;xmm7 r1 r2 g1 g2 b1 b2
-	punpcklbw xmm4,xmm3 ;xmm4 r3 r4 g3 g4 b3 b4
-	punpcklwd xmm7,xmm4 ;xmm7 r1 r2 r3 r4 g1 g2 g3 g4 ...
-	movdqa	  xmm6,xmm7
-	movdqa	  xmm4,xmm7
-	psrldq	  xmm6,4
-	psrldq	  xmm4,8
 
-	pxor	  xmm3,xmm3
-	punpcklbw xmm7,xmm3
-	punpcklbw xmm6,xmm3
-	punpcklbw xmm4,xmm3
-	punpcklwd xmm7,xmm3
-	punpcklwd xmm6,xmm3
-	punpcklwd xmm4,xmm3
-
-
-     ; calc w .........
-	movlps	 xmm3,.the_one	;  broadcasted dword 1.0
-	cvtdq2ps  xmm7,xmm7
-	subps	 xmm3,.xf
-	cvtdq2ps  xmm6,xmm6
-	movhps	 xmm3,.xf
-	cvtdq2ps  xmm4,xmm4
-	movaps	 xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
-	shufps	 xmm3,xmm3,10001000b
-	shufps	 xmm1,xmm1,11110101b
-	mulps	 xmm3,xmm1
-
-	mulps	 xmm7,xmm3
-	mulps	 xmm6,xmm3
-	mulps	 xmm4,xmm3
-	haddps	 xmm7,xmm7  ; r
-	haddps	 xmm6,xmm6  ; g
-	haddps	 xmm4,xmm4  ; b
-	haddps	 xmm7,xmm7  ; r
-	haddps	 xmm6,xmm6  ; g
-	haddps	 xmm4,xmm4  ; b
-	movlhps  xmm7,xmm6
-	shufps	 xmm7,xmm7,11101000b
-	movlhps  xmm7,xmm4
-
+	movq	 xmm7,[eax]
+	movq	 xmm6,[ebx]
+	movlps	 xmm1,.xf
+	call	 bi_filter
 	mulps	 xmm5,xmm7
 	cvtps2dq xmm5,xmm5
 	psrld	 xmm5,8
@@ -289,4 +245,56 @@ r_phg_bf_line_z:
 	add	 esp,256+15
 	pop	 ebp
 
+ret
+bi_filter:
+ ;     in: xm7 - first pack r1g1b1XXr2g2b2XX as bytex
+ ;	   xm6 - sec	    r3g3b3XXr4b4g4XX as bytes
+ ;	   xm1 - xf, yf
+ ;	   edx - .xf adress
+ ;     out: xm7: r, g, b, as 32 bit floats
+ ;
+ ; uses:  xm7,6,3,4,1
+;
+	punpcklbw xmm7,xmm6
+       ; xm7: r1, r3, g1, g3, b1, b3, 00, 00 :: r2, r4, g2, g4, b2, b4, 00, 00	as bytes
+	movhlps   xmm6,xmm7
+	punpcklbw xmm7,xmm6
+       ; xm7: r1, r2, r3, r4, g1, g2, g3, g4, b1, b2, b3, b4 00, 00, 00, 00 as bytes
+	movdqa	  xmm6,xmm7
+	movhlps   xmm4,xmm7
+	psrldq	  xmm6,4
+
+	pxor	  xmm3,xmm3
+	punpcklbw xmm7,xmm3
+	punpcklbw xmm6,xmm3
+	punpcklbw xmm4,xmm3
+	punpcklwd xmm7,xmm3
+	punpcklwd xmm6,xmm3
+	punpcklwd xmm4,xmm3
+
+     ; calc w .........
+	movlps	 xmm3,[the_one]  ;  broadcasted dword 1.0
+	cvtdq2ps  xmm7,xmm7
+     ;	 movaps   xmm1,.xf
+	subps	 xmm3,xmm1 ;[xf]
+	cvtdq2ps xmm6,xmm6
+	movlhps  xmm3,xmm1 ;[xf]
+	cvtdq2ps xmm4,xmm4
+	movaps	 xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
+	shufps	 xmm3,xmm3,10001000b
+	shufps	 xmm1,xmm1,11110101b
+	mulps	 xmm3,xmm1
+
+	mulps	 xmm7,xmm3
+	mulps	 xmm6,xmm3
+	mulps	 xmm4,xmm3
+	haddps	 xmm7,xmm7  ; r
+	haddps	 xmm6,xmm6  ; g
+	haddps	 xmm4,xmm4  ; b
+	haddps	 xmm7,xmm7  ; r
+	haddps	 xmm6,xmm6  ; g
+	haddps	 xmm4,xmm4  ; b
+	movlhps  xmm7,xmm6
+	shufps	 xmm7,xmm7,11101000b
+	movlhps  xmm7,xmm4
 ret

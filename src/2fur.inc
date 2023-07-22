@@ -41,11 +41,11 @@ fur_real_phong_line_z:
 
  .n1	  equ [ebp-16]
  .n2	  equ [ebp-32]
- .dfy	  equ [ebp-36]
- .dfx	  equ [ebp-40] ; delta x, y coords of  fur shells
- .yf	  equ [ebp-44]
- .xf	  equ [ebp-48]
- .lx1	  equ [ebp-52]
+ .yf	  equ [ebp-36]
+ .xf	  equ [ebp-40]
+ .dfy	  equ [ebp-44]
+ .dfx	  equ [ebp-48] ; delta x, y coords of  fur shells
+ .xres	  equ dword[ebp-52]
  .lx2	  equ [ebp-56]
  .z2	  equ [ebp-60]
  .z1	  equ [ebp-64]
@@ -57,11 +57,11 @@ fur_real_phong_line_z:
  .y_min   equ [ebp-80]
  .dn	  equ [ebp-96]
  .dz	  equ [ebp-100]
- .y	  equ [ebp-104]
+ .fshl_ptr equ dword[ebp-104]
+ .y	   equ [ebp-108]
+ .lx1	   equ [ebp-112]
 
- .fshl_ptr equ dword[ebp-108]
- .xres	   equ dword[ebp-112]
- .l_align  equ dword[ebp-116]
+; .l_align  equ dword[ebp-116]
 
  .cnv	   equ [ebp-16]
 
@@ -113,7 +113,6 @@ fur_real_phong_line_z:
 	psrld	 xmm2,24	  ;
 	cvtdq2ps xmm2,xmm2	  ;
 	movaps	 .msk_255f,xmm2   ;
-
 	andps	 xmm0,.zer_h ;[zero_hgst_dd]
 	andps	 xmm1,.zer_h ;[zero_hgst_dd]
 	movaps	 .n1,xmm0
@@ -140,8 +139,9 @@ fur_real_phong_line_z:
 	mulss	 xmm5,xmm7
 	movss	 .dz,xmm5
 
-	movlps	 xmm6,.fx2   ;calc fur deltas
+	movlps	 xmm6,.fx2     ; calc fur deltas
 	movlps	 xmm5,.fx1
+
 	subps	 xmm6,xmm5
 	mulps	 xmm6,xmm7
 	movlps	 .dfx,xmm6
@@ -173,7 +173,7 @@ fur_real_phong_line_z:
 	jl	 @f
 	mov	 .lx2,eax
       @@:
-	mov	 eax,.xres  ;word[xres_var]
+	mov	 eax,.xres
 	mul	 dword .y
 	add	 eax,.lx1
 	mov	 .zbuff,esi
@@ -185,7 +185,7 @@ fur_real_phong_line_z:
 	sub	 ecx,.lx1
 
 	movaps	 xmm0,.n1
-	movss	 xmm2,.z1
+	movaps	 xmm2,.z1
    .ddraw:
 	movss	 xmm7,xmm2
 	cmpnltss xmm7,dword[esi]
@@ -227,7 +227,6 @@ fur_real_phong_line_z:
 	punpcklbw xmm1,xmm3
 
       ;fur work
-
 	push	  ecx
 	push	  esi
 	movlps	  xmm4,.fx1
@@ -244,35 +243,26 @@ fur_real_phong_line_z:
       .fr:
 	cmp	  byte[esi],0
 	jz	  @f
-
 	mov	  eax,ecx
 	shl	  eax,2
 	cvtsi2ss  xmm3,eax
 	shufps	  xmm3,xmm3,11000000b
 	mulps	  xmm3,.cnv
-
 	movhlps   xmm4,xmm3
 	cvtps2dq  xmm3,xmm3
-	movd	  eax,xmm3
-	psrldq	  xmm3,4
-	movd	  ebx,xmm3
-	add	  eax,.lx1
-	add	  ebx,.y
-	mov	  .xf,eax
-	mov	  .yf,ebx
-	movq	  mm7,.xf
-	movq	  mm3,.xf
-	movdqa	  xmm3,.x_mx
-     ;	 int3
-	pcmpgtd   mm7,.x_mx
-	pcmpgtd   mm3,.x_mn
-	pxor	  mm3,mm7
-	pmovmskb  eax,mm3
+	paddd	  xmm3,.lx1
+	movlps	  .xf,xmm3
+	movlhps   xmm3,xmm3
+	pcmpgtd   xmm3,.x_mx
+	movhlps   xmm6,xmm3
+	xorps	  xmm6,xmm3
+	pmovmskb  eax,xmm6
 	and	  eax,0xff
 	cmp	  eax,0xff
 	jne	  @f
-      ;  int3
-	movzx	  edx,[xres_var]
+
+	mov	  ebx,.yf
+	mov	  edx,.xres
 	imul	  ebx,edx
 	add	  ebx,.xf
 	shl	  ebx,2
@@ -300,11 +290,10 @@ fur_real_phong_line_z:
 
      .skip:
 	movlps	 xmm6,.fx1
-	movlps	 xmm7,.dfx
 	add	 edi,4
 	add	 esi,4
-	add	 dword .lx1,1
-	addps	 xmm6,xmm7
+	inc	 dword .lx1
+	addps	 xmm6,.dfx
 	addps	 xmm0,.dn
 	addss	 xmm2,.dz
 	movlps	 .fx1,xmm6

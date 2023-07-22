@@ -24,7 +24,7 @@
    chunks_info         db  'Separate chunks number:',0
    in_vert_info        db  'Inside vertices number:',0
    curr_edit_pr_info   db  'Current edition particle:',0
-
+ ;  double_edges_info   db  'Double edges count:',0
    sh_model:
         .shd   TCHAR     'Spot light',0
         .fl    TCHAR     'Flat Shading',0
@@ -49,8 +49,8 @@
         .dp    TCHAR     'Depth peeling transparency',0
         .fr    TCHAR     'Fur rendering',0
         .rc    TCHAR     'Ray casted shadows',0
-    shd_model_addr:
 
+    shd_model_addr:
   dw  sh_model.shd   -  sh_model
   dw  sh_model.fl    -  sh_model
   dw  sh_model.gr    -  sh_model
@@ -81,12 +81,14 @@
     chunks_ptr           dd 0
     edges_intersect_ptr  dd 0
     curr_chunk           dd -1
-    edges_d_count        dd 0    ; edge double/single
+    edges_d_count        dd 0     ; edge double/single
     ccounter             dd 0
-    isAVX                db 0          ; CPU features
+    isAVX                db 0     ; CPU features
     isSSE42              db 0
 
- ;   do_submit     db 0 ; whole transform object fro rotated to base poits_r
+  ;  bezier_mark          db 0     ; mark if Bezier patches switched
+
+  ;  do_submit     db 0 ; whole transform object fro rotated to base poits_r
                         ; kind of capture ...
     chunks_count         dd 0
 
@@ -94,7 +96,7 @@
     dd 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000
     XYZpartices:
     db 'X','Y','Z'
-
+    counter dd 0
     peeling_particle dd 0.1
     tex_x_div2f: dd  0.5
     tex_y_div2f  dd  0.5
@@ -103,11 +105,9 @@
 
     i9          dd  9
     i10         dw  10
-    f255d       dd  255.0
     i1000       dd  1000
     irecipr3    dd  0x55555555
 
-    recipr6     dd  0.1666666666666667
     env_const   dd  1.05
     two_pi      dd  6.2831853
     dot_max:    dd  1.0
@@ -119,6 +119,10 @@
     .en:           db  '.asc',0
     Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
     .en:           db  '.bin',0
+    off_file_name  db 'object '
+    .en:           db '.off',0
+    stl_file_name  db 'object '
+    .en:           db '.stl',0
 
     object_cnt     dd 'A'
 
@@ -139,26 +143,15 @@
     next_varw:
     next_var       dd INFOY + MYRES ; - FONT_FIX
 
-
-    NextMxadd:    dw BXRES/2  ; next mesh variables
-    NextMyadd     dw BYRES/2  ; dont change order !!
-    NextMzadd     dw BYRES/2
-                  dw 0
-    NextScale     dw BYRES/2
-    NextRotat:    dw BYRES - 10 ,   20
-    NextScaleXY:  dw BYRES/2 + 12, BYRES/2
-
-
-    NextBend1:    dw 12   , BYRES/2
-    NextBend2:    dw BYRES/2  - 12 , BYRES/2
-    NextBend3:    dw BYRES/2  + 24 , BYRES/2
-    NextBend4:    dw BYRES    - 24 , BYRES/2
+;---------not change order below
 
     NextMsub:      dw BXRES/2
                    dw BXRES/2
                    dw BXRES/2
                    dw 0
+
 ; dq (BYRES/2) shl 32+ (BYRES/2) shl 16 + BXRES/2
+
     NextScaleZero    dw BYRES/2
     NextRotatZero:   dw BYRES - 10 ,   20
     NextScaleXYZero: dw BYRES/2 + 12, BYRES/2
@@ -167,6 +160,8 @@
                      dw BYRES/2  - 12 , BYRES/2
                      dw BYRES/2  + 24 , BYRES/2
                      dw BYRES    - 24 , BYRES/2
+
+;---------not change order above
 
     minWinX          dd BXRES + 40      ;  \
     minWinY          dd BYRES + 40      ;  /  dont change order
@@ -179,8 +174,7 @@
 
     tex_button_pres    db 0  ; various marks
     do_submit          db 0
-
-
+    greatest_chunk     dd 0
     piD128:
     one_deg     dd   0.024543692
 
@@ -198,9 +192,9 @@
     yyadd       dd   ?  ;YRES/2
     zzadd       dd 0
                 dd 0
-    tri_area_x1:    dd 7.0  ; triangulize area
-    tri_area_y1     dd 7.0
-    tri_area_x2:    dd 2000.0     ; \ dont change order
+    tri_area_x1:    dd 7.0        ; \       ; triangulize area
+    tri_area_y1     dd 7.0        ; |>
+    tri_area_x2:    dd 2000.0     ; |>  dont change order
     tri_area_y2     dd 2000.0     ; /
 
 
@@ -250,8 +244,8 @@
      slices_factor7: dd 0.1, 0.1, 0.1, 0.1
 
 
-    ffd_scale:  dd 4 dup 1.0
-    ffd_center: dd 4 dup 0
+    ffd_scale:  dd 4 dup 1.0     ;  \   dont change
+    ffd_center: dd 4 dup 0       ;  /   order
 
     blur_sub:
     sli_cnt_const:
@@ -285,8 +279,9 @@ one_hgst_dd:
 f2x4:
            dd 2.0, 2.0, 2.0, 2.0
 
-zero_lowest:
-           dd 0x0, 0xffffffff, 0xffffffff, 0xffffffff
+;zero_lowest:
+;           dd 0x0, 0xffffffff, 0xffffffff, 0xffffffff
+
 sign_mask:                       ;  \
            dd 4 dup 0x80000000   ;  |
 zero_hgst_dd:                    ;  |
@@ -308,6 +303,7 @@ z_minus_mask:
 
 tex_m2:
               dd 4 dup 510.0
+f255d:
 
 mask_255f:
 correct_tex_x4f:
@@ -326,9 +322,8 @@ minxy:
 const4:
               dd  4.0, 4.0, 4.0, 4.0
 margin3fur:
-              dd -2,-2,2,2 ; 3fur.inc  ...
-
-
+              dd -5,-5,5,5 ; 3fur.inc  ...
+recipr6:
 constrecipr6:
               dd  4 dup 0.1666666666666667
 constrecip3:  dd  4 dup 0.333333
@@ -357,6 +352,7 @@ eps:
 epsilon:    dd 4 dup 0.000001
 eps2:       dd 4 dup 0.000002
 epsilon1:   dd 4 dup 0.002
+
 norm_dev:   dd 2 dup 0.0043
 norm_dev2:  dd 2 dup 0.0043
 
@@ -406,13 +402,13 @@ lp_lenght             dd 0
                     dw   5           ; +36
     LIGHT_SIZE = ($-lights)
 
-        dd   -0.5,-0.5,-1.0         ;   +12
+        dd   -0.3,0.3,-1.0         ;   +12
         dw   1,255,1,0              ;   +20
         dw   1,1,1,0                ;   +28
         dw   255,255,255,0
         dw   5                      ;   +36
 
-        dd   0.5,0.5,-1.0
+        dd   0.3,-0.3,-1.0
         dw   13,1,1,0
         dw   70,30,70,0
         dw   25,255,255,0
@@ -513,13 +509,8 @@ file 'font8X9.bmp'
    ; horizontal line info for first stage
    ; triangles render routines
 
-
 hgrdt   dd  horizontal_tex_grd_line
-hgrd    dd  gouraud_line_z
-tlz     dd  textured_line_z
-blz     dd  bump_line_z
 blt     dd  bump_tex_line_z; 8
-t2lz    dd  two_tex_line_z
 sshl    dd  stencil_slices_line
 shll    dd  stencil_line
 cssl    dd  counter_slices_line
@@ -535,17 +526,16 @@ glas    dd  glass_line                  ;    |
 bilf    dd  r_phg_bf_line_z             ;    /
 rplc    dd  real_phg_line_col           ;   /
 
-
 render_optss:      ; renedring options each render mode - 2 bytes
                    ; sec byte - threads count
 
-   db 0        , 2   ; point light wit shd
+   db 01000000b, 2   ; point light wit shd
    db 01000001b, 2   ; flat float  ;  0 bit - col      xmm0/xmm2
-   db 00001001b, 2   ; grd   ;  1 bit - env
+   db 01101001b, 2   ; grd   ;  1 bit - env
    db 00000110b, 2   ; env   ;  2 bit - tex/bump  - xmm6
    db 00000110b, 2   ; bump  ;  7 bit - normals -  xmm1,2,3
    db 00000110b, 2   ; tex   ;  6 bit - float z  - xmm4
-   db 00001101b, 2   ; grd tex  5 bit - x max/ min -  xmm5
+   db 01101101b, 2   ; grd tex  5 bit - x max/ min - xmm5
    db 00000110b, 2   ; two tex  3 bit - grd col withz value
    db 00000110b, 2   ; bump tex         in xmm0, xmm2
    db 00000000b, 1   ;          4 bit - stencil
@@ -578,7 +568,7 @@ menu_jmp_table_ptr:
    dw 0 ;buttons.nx18         - buttons
    dw buttons.nx19            - buttons
    dw buttons.nx20            - buttons
-   dw 0  ; disabled- should be - buttons.nx21            - buttons
+   dw buttons.nx21            - buttons
    dw 0  ;buttons.nx22        - buttons
    dw 0  ;buttons.nx23        - buttons
    dw 0  ;buttons.nx24        - buttons
@@ -594,7 +584,7 @@ menu_jmp_table_ptr:
    dw 0  ;buttons.nx34        - buttons
    dw buttons.nx35            - buttons
    dw buttons.nx36            - buttons
-   dw buttons.nx37            - buttons
+   dw 0  ;buttons.nx37            - buttons
    dw buttons.nx38            - buttons
    dw buttons.nx39            - buttons
    dw 0  ;buttons.nx40        - buttons
@@ -615,13 +605,13 @@ menu_jmp_table_ptr:
    dw buttons.nx55            - buttons
    dw buttons.nx56            - buttons
    dw buttons.nx57            - buttons
-   dw 0                        ;  - buttons
+   dw buttons.nx58            - buttons
    dw 0 ;buttons.nx59  ; shado- buttonsw
    dw buttons.nx57            - buttons
    dw buttons.nx61            - buttons
    dw buttons.nx62            - buttons
-   dw 0                       ;   - buttons
-
+   dw 0                      ;   - buttons
+   dw buttons.nx64            - buttons
 
 menu_button_number  dw 0
 
@@ -714,7 +704,7 @@ menu_data:
                dw 140
                db 'dr. model ',0
      max_draw  db 22 ; max val changed if non sse4
-     draw_flag db 15  ; - only nodes (vertices) dbg
+     draw_flag db 0 ;15  ; - only nodes (vertices) dbg
                dd -1
                dw 7
                dw VK_SPACE
@@ -887,9 +877,9 @@ menu_data:
                dw 212              ; x2
                dw 160              ; y2
                db 'dsp factor',0   ; label
-               db 4                ; max flag  + 1 , if = 255, no flag
-  disp_fac_flag  db 0              ; flag
-               dd d_factor_f       ; offset to flags description
+               db 12               ; max flag  + 1 , if = 255, no flag
+ disp_fac_flag db 0                ; flag
+               dd approx_toler_f   ; offset to flags description
                dw 20               ; button number
                dw 0x46             ; key 1    'F'
                dw 0                ; key 2 if '0' - none
@@ -901,7 +891,7 @@ menu_data:
                dw 212              ; x2
                dw 180              ; y2
                db 'bezier sr.',0   ; label
-               db 1 ;- disabled ; should be 5                ; max flag  + 1 , if = 255, no flag
+               db 5 ;- disabled ; should be 5                ; max flag  + 1 , if = 255, no flag
   bezier_flag  db 0                ; flag
                dd bezier_f         ; offset to flags description
                dw 21               ; button number
@@ -1125,9 +1115,9 @@ speed_flag     db 0                ; flag
                     dw 242              ; y1
                     dw 85               ; x2
                     dw 260              ; y2
-                    db 'Srch Chunk',0   ; label
+                    db '          ',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
-  srch_chunk_flag   db 0                ; flag
+   rd_ed_flag       db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 37               ; button number
                     dw 0x1e
@@ -1164,10 +1154,10 @@ speed_flag     db 0                ; flag
                     dw 302              ; y1
                     dw 85               ; x2
                     dw 320              ; y2
-                    db 'Invert chn',0   ; label
-                    db 2                ; max flag  + 1 , if = 255, no flag
-    invert_n_flag   db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    db 'Chun opers',0   ; label
+                    db 5                ; max flag  + 1 , if = 255, no flag
+    chunks_o_flag   db 0                ; flag
+                    dd chu_oper_f       ; offset to flags description
                     dw 40               ; button number
                     dw 0x1e
                     dw 0
@@ -1418,10 +1408,10 @@ speed_flag     db 0                ; flag
                     dw 262              ; y1
                     dw 340              ; x2
                     dw 280              ; y2
-                    db 'Mirror ch.',0   ; label
-                    db 2                ; max flag  + 1 , if = 255, no flag
-       mirr_flag    db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    db 'save stl  ',0   ; label
+                    db 255                ; max flag  + 1 , if = 255, no flag
+       off_flag     db 0                ; flag
+                    dd -1         ; offset to flags description
                     dw 58               ; button number
                     dw 0 ;0x4e
                     dw 0
@@ -1492,8 +1482,29 @@ speed_flag     db 0                ; flag
                     dw 0 ;0x4e
                     dw 0
 
+                    dw 0                ; mark if button chosen
+                    dw 340 - 82         ; x1
+                    dw 382              ; y1
+                    dw 340              ; x2
+                    dw 400              ; y2
+                    db '          ',0   ; label
+                    db 1                ; max flag  + 1 , if = 255, no flag
+     from_tex_flag  db 0                ; flag
+                    dd -1  ;of_on_f          ; offset to flags description
+                    dw 64               ; button number
+                    dw 0 ;0x4e
+                    dw 0
+
+
 
                dw -1  ; <- end flag
+chu_oper_f:
+   db  'off ',0
+   db  'invr',0
+   db  'tess',0
+   db  'mirr',0
+   db  'merV',0
+
 ffd_f:
      db 'off ',0
      db 'patc',0
@@ -1618,10 +1629,9 @@ run_st_f:
     ed_bpatch_derives_y_start  dw 0
     ed_bpatch_derives_x_end:   dw 0
     ed_bpatch_derives_y_end    dw 0
-    ed_bpatch_derive_no        dw 2  ; number
-    ed_bpatch_derive_on        dw 0  ; 0 - off, 1 - on
-    ed_bpatch_mv_process       dd 0  ; mouse move process
-
+    ed_bpatch_derive_no        dw 2   ; number
+    ed_bpatch_derive_on        db 0   ; 0 - off, 1 - on
+;    ed_bpatch_mv_process       dd 0  ; mouse move process
 
 
     tex_mov_begin_x:
@@ -1640,6 +1650,7 @@ run_st_f:
     ofnnext  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fnamenext,260 ;MAXSIZE
     wc       WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
 ;    ps       PAINTSTRUCT
+
     long_pipe_derv_init:
        dd 1.0,0.0,0.0
     long_pipe_derv:
@@ -1648,35 +1659,45 @@ run_st_f:
     long_pipe_derv_rotated rd 65536
     NextBendDerv           rb 65536
 
+
+;------not change oder below
+
+    NextMxadd:    dw ? ;BXRES/2  ; next mesh variables
+    NextMyadd     dw ? ;BYRES/2  ; dont change order (all 'Next' vars)!!
+    NextMzadd     dw ? ;/BYRES/2
+                  dw ? ;0
+    NextScale     dw ? ;BYRES/2
+    NextRotat:    dw ? , ? ;BYRES - 10 ,   20
+    NextScaleXY:  dw ? , ? ;BYRES/2 + 12, BYRES/2
+
+
+    NextBend1:    dw ?, ? ;12   , BYRES/2
+    NextBend2:    dw ?, ? ;BYRES/2  - 12 , BYRES/2
+    NextBend3:    dw ?, ? ;BYRES/2  + 24 , BYRES/2
+    NextBend4:    dw ?, ? ;BYRES    - 24 , BYRES/2
+
+ ;---------not change order above
+
     initXsize       dd ?     ; sizes at start
     initYsize       dd ?
 
     ffd_nodes_intial     rd 100000
     ffd_nodes_rot        rd 200000
     ffd_nodes_intial_rot rd 100000
-    ffd_verts_intial     rd 64 * 64 * 6 * 12 * 2 + 10000
-    ffd_verts_rot        rd 64 * 64 * 6 * 12 * 2 + 10000  ;100000 ; 30 * 30 * 6 * 12 + 5000
     ffd_nodes_unpck      rb 12 * 1000 + 500 ;(max ~ 1000 unpacked  nodes)
-  align  16
-    ffd_nodes_unpck_alig rb 12 * 1000 + 500
   align 16
     ffd_nodes_unpck_inti rb 12 * 1000 + 500 ;(
   align 16
-    nodes_aligned      rb 12 * 16 * 4 + 500
+    nodes_aligned        rb 12 * 16 * 4 + 500
   align 16
-    nodes_aligned_inti rb 12 * 16 * 4 + 500
-    ffd_faces          rd 64 * 64 * 6 * 12 * 2 + 5000
-    ffd_tri_cnt        dd ?
-    ffd_vert_cnt       dd ?
-    bez_patch_count            dw ?
-    bez_nodes_count            dw ?
+    nodes_aligned_inti   rb 12 * 16 * 4 + 500
+    bez_patch_count      dw ?
+    bez_nodes_count      dw ?
 
 
    align 16
     thread_params:   rd 160
-
     ; params to threaded procs mem area
-
     align 16
 
     ThreadMaskArray rd 64  ; dup 0
@@ -1760,9 +1781,9 @@ run_st_f:
 
     shd_buffer_ptr                dd ?
     edit_buf_ptr                  dd ?
-    edit_tri_area_ptr             dd ?   ; 2 bits for each pixel
+    edit_tri_area_ptr             dd ? ; 2 bits for each pixel
     chunks_desc_ptr               dd ?
-    chunk_descEx_ptr              dd ? ; every chunk 64 bytes
+    chunk_desc_Ex_ptr             dd ? ; every chunk 64 bytes
                                        ; first 12 - max vertex
                                        ; + 12  - min vertex
                                        ; + 24  - middle vert
