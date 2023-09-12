@@ -1,192 +1,328 @@
 
 
-if 0
 from_tex:
-     ; converts bitmap to 3d object - not finished
-     ; not work
+     ; converts texture bitmap to 3d object
+     ; bit otherwise than pixel<=>voxel
+     ; I tried decrease elements number
+
      push        ebp
      mov         ebp,esp
-     sub         esp,36
+     sub         esp,40
 
-     .verts_ptr  equ [ebp-4]
-     .tris_ptr   equ [ebp-8]
+     .verts_ptr  equ dword[ebp-4]
+     .tris_ptr   equ dword[ebp-8]
      .tris_cnt   equ dword[ebp-12]
      .verts_cnt  equ dword[ebp-16]
-     .curr_in    equ dword[ebp-20]
+     .curr_v_ptr equ dword[ebp-20]
+     .curr_t_ptr equ dword[ebp-24]
+     .x          equ word[ebp-26]
+     .y          equ word[ebp-28]
+     .x2         equ word[ebp-30]
+     .y2         equ word[ebp-32]
+     .texx4      equ dword[ebp-36]
+     .zzz        equ dword[ebp-40]
 
-     pxor       xmm1,xmm1  ; black as reference
-     mov        edi,[triangles_ptr]
-     mov        .tris_ptr,edi
-     mov        edi,[points_r_ptr]
+     movzx    eax,[tolerancy_flag]
+     add      eax,eax
+     mov      .zzz,eax
+
+
+   ;  [disp_col_flag]   - you may make setting transparent col
+   ;                      according this flag
+     mov        eax,TEX_X    ; max voxels size 512*512*12 * 4
+
+     shl        eax,2
+     mov        .texx4,eax
+     imul       eax,eax
+     add        eax,.texx4
+     add        eax,100
+     push       eax   ;8 :: box
+     malloc     eax
+     mov        .verts_ptr,eax
+     mov        .curr_v_ptr,eax
+     pop        eax
+     shl        eax,1
+     malloc     eax
+     mov        .tris_ptr,eax
+     mov        .curr_t_ptr,eax
+
+
+     mov        esi,texmap            ; search for any transparent pix
+     mov        ecx,TEXTURE_SIZE
+     cld
+    .b1:
+     lodsd
+     or         eax,eax
+     jz         .f6
+     loop       .b1
+     jmp        .end1
+   .f6:
+
+;renew it
+if 0
+     ; calc distinc alone pixels != 0
+     ; check if image is not to complex - to do
+      mov       ebx,texmap + 512 * 4
+      mov       ecx,(TEXTURE_SIZE - 512 * 2)
+      mov       edx,TEX_X shl 2
+      xor       esi,esi
+      xor       eax,eax
+    .cnt:
+      push      ebx
+ ;     mov       eax,[ebx]
+      cmp       eax,[ebx+4]
+      je        @f
+      cmp       eax,[ebx-4]
+      je        @f
+      cmp       eax,[ebx+edx]
+      je        @f
+      sub       ebx,edx
+      cmp       eax,[ebx]
+      je        @f
+      inc       esi
+    @@:
+      pop       ebx
+      add       ebx,4
+  ;    inc       ebx
+      loop      .cnt
+      cmp       esi,15000
+      jnl       .end1
+ end if
+
+
+     ;write_frame:
+    ; xmm1  -  buffer ptr
+    ; xmm2  -  width
+    ; xmm3  -  color
+    ; eax  -  x2 shl 16 + x1
+    ; ebx  -  y2 shl 16 + y1
+    ; xmm6 -  min x, min y
+    ; xmm7 -  max x, max y
+
+     mov        edi,texmap   ;some textures need it
+     mov        ecx,TEX_X
+     movd       xmm1,edi
+     movd       xmm2,ecx
+     xorps      xmm3,xmm3
+     call       write_frame
+
+
+;     mov        edi,texmap
+;     xor        eax,eax
+;     mov        ecx,TEX_X
+;     stosd
+;    @@:
+;     add        edi,(TEX_X-2)*4
+;     stosd
+;     stosd
+;     loop       @b
+
+
+
      xor        eax,eax
      mov        .tris_cnt,eax
      mov        .verts_cnt,eax
-     mov        .curr_in,eax
-   ;  int3
-     mov        esi,texmap
-                            ; x
-   .loopx:
-     xor        ebx,ebx     ; y
+     xorps      xmm1,xmm1  ; black as reference
+     mov        .y,ax
+     mov        esi,.verts_ptr
+
+  ;;;LOOPS
    .loopy:
- ;    movzx      ecx,[xres_var]
- ;    imul       ecx,ebx
-     mov        ecx,ebx
-     shl        ecx,TEX_SHIFT
-     add        ecx,eax
-     shl        ecx,2
-     movd       xmm0,[esi+ecx]
-     pcmpeqd    xmm0,xmm1
-     pmovmskb   ecx,xmm0
-     and        ecx,111b
-     cmp        ecx,111b
-     jne        .skip
+     xor        eax,eax
+     mov        .x,ax
+   .loopx:
+     movzx      eax,.x
+     movzx      edx,.y
+     mov        .x2,1
+     shl        edx,TEX_SHIFT
+     add        edx,eax
+     shl        edx,2
+     xor        ebx,ebx
+     lea        edi,[texmap+edx]
+     cmp        ebx,[edi]
+     je         .skip
+   .fi_x2:
+     xor        ebx,ebx
+
+     ;=== find x2 to simplify obj
+     mov        ecx,TEX_X
+     sub        cx,.x
+     push       esi
+  ;   push       ecx
+     xor        ebx,ebx
+     mov        esi,edi
+   @@:
+     lodsd
+     inc        ebx
+     or         eax,eax
+     jz         .f4
+     loop       @b
+  .f4:
+ ;    pop        ecx
+     pop        esi
+     mov        .x2,bx
+     shl        ebx,2
+     xor        eax,eax
+     cmp        .x,ax
+     je         .no_y_chck
+     mov        .y2,ax
+     ;=== find y2 to simplify obj
+     sub        edi,.texx4
+     bts        ecx,0
+   .cmp_y:
+     movlps     xmm0,[edi-4]
+   ;  add        edi,ebx
+;     vmovups    ymm5,[edi]
+  ;   movhps     xmm0,[edi-4]
+     add        edi,.texx4
+  ;   movhps     xmm1,[edi-4]
+;     vmovups    ymm6,[edi]
+  ;   sub        edi,ebx
+     movlps     xmm1,[edi-4]
+     inc        .y2
+     cmpeqps    xmm0,xmm1
+     movmskps   eax,xmm0
+     and        al,11b
+     btr        ecx,0
+     jnc        .f1
+
+     cmp        al,11b
+     je         .skip  ;.no_y_chck
+  ;   movzx      ebx,.x2
+  ;   add        .x,bx
+  ;   cmp        .x,512
+  ;   jnb        .loopy
+  ;   bts        ecx,1
+  ;   jb         .fi_x2
+  ;   jmp        .skip
+
+
+     jmp        .cmp_y
+   .f1:
+     cmp        al,11b
+     je         .cmp_y
+
+   .no_y_chck:
+
+     dec        .y2
+     xorps      xmm7,xmm7
+
+     movzx      ebx,.x2
+     cvtsi2ss   xmm7,ebx
+
      xorps      xmm2,xmm2
      xorps      xmm3,xmm3
-     xorps      xmm4,xmm4
-     cvtsi2ss   xmm2,eax  ; x
-     cvtsi2ss   xmm3,ebx  ; y
-     mov        edx,1
-     cvtsi2ss   xmm4,edx
-     shufps     xmm3,xmm3,11110011b
-     shufps     xmm4,xmm4,11001111b
-     orps       xmm2,xmm3
-     orps       xmm2,xmm4
-     movups     [edi],xmm2
-     movaps     xmm5,xmm2
-     psrldq     xmm4,8
-     addps      xmm2,xmm4
-     movups     [edi+12],xmm2
-     pslldq     xmm4,4
-     addps      xmm2,xmm4
-     movups     [edi+24],xmm2
-     addps      xmm5,xmm4
-     movups     [edi+36],xmm5
-     ; fine -   new vertices
-     ; now just change 'z' cooef for new 4 verts
+     xorps      xmm5,xmm5
 
-     push       esi eax
+     movzx      ebx,.y2
+     cvtsi2ss   xmm5,ebx
 
-     mov        esi,edi
-     cld
-     add        edi,48
-     xor        eax,eax
+     movzx      edx,.y
+     movzx      eax,.x
+     cvtsi2ss   xmm2,eax   ; x
+     cvtsi2ss   xmm3,edx   ; y
+     pslldq     xmm3,4
+     por        xmm2,xmm3
+     movups     [esi],xmm2     ; first vertex         1-----2
+     addps      xmm2,xmm7      ; x+x2                 |    /|
+                               ;                      |   / |
+     movups     [esi+12],xmm2  ;                      |  /  |
+     pslldq     xmm5,4         ;                      | /   |
+     addps      xmm2,xmm5      ; y+y2                 4-----3
+     movups     [esi+24],xmm2  ; x+x2  y+y2
+     subps      xmm2,xmm7      ; x-x2
+     movups     [esi+36],xmm2  ; x-x2  y+y2
+     ; increase z
+     xorps      xmm5,xmm5
+ ;    mov        eax,1          ; z coord ->  aprox flag dependent
+     cvtsi2ss   xmm5,.zzz  ;eax
+     pslldq     xmm5,8
      mov        ecx,4
-   @@:
-     movsd      ; x                                  ; tri     0-----1
-     movsd      ; y                                  ;         |     |
-     stosd      ; z                                  ;         |     |
-     add        esi,4                                ;         3 ----2
-     loop       @b
+   .ll:
+     movups     xmm4,[esi]
+     addps      xmm4,xmm5      ; z+1
+     movups     [esi+48],xmm4
+     add        esi,12
+     loop       .ll
 
-     add       .verts_cnt,8
+;     btr        ecx,1
+;     jnc        @f
+;     movzx      ebx,.x2
+;     sub        .x,bx
+;  @@:
 
-     push       edi   ; verts
+     add        .tris_cnt,4
+     add        .verts_cnt,8
+     add        esi,48
+   .skip:
+     mov        ax,.x2
+     add        .x,ax
+   ;  sub        .x,dx
+ ;    inc        .x
+     mov        dx,512
+     cmp        .x,dx
+     jle        .loopx
+     inc        .y
+     cmp        .y,dx
+     jne        .loopy
 
-     mov        edx,.tris_ptr
-     mov        eax,.curr_in
-     mov        [edx],eax
-     mov        esi,eax
-     add        esi,3
+     ; do tri job        - I calculate only 4 tris
+     ;                     in fact cube is 12 tris !!
+     mov        edi,.tris_ptr
+     xor        eax,eax
+     mov        ecx,.tris_cnt
+     shr        ecx,1
+     cld
+  .tril:
+     push       ecx
+     mov        edx,edi   ; curr ptr
+     stosd                ; 1
      inc        eax
-     mov        [edx+4],eax
-     mov        [edx+8],esi
-     mov        [edx+12],eax
-     mov        [edx+16],esi
+     stosd                ; 2
+     mov        ebx,eax
+     add        ebx,2
+     xchg       eax,ebx
+     stosd                ; 4
+     ; 1st tri ready
+     xchg       eax,ebx
+     stosd                ; 2
      inc        eax
-     mov        [edx+20],eax
-     mov        esi,edx
-     add        edx,24
-     mov        edi,edx
-
-
-     mov        ecx,1
-   .fia:
- ;    push       ecx
-     mov        ecx,2
-   @@:                            ; this loop X3 times
-     lodsd                        ; 6 cube walls div 2
-     add        eax,4
-     stosd
-     loop       @b
-
-if 0
-
-     mov        edx,edi
-     mov        eax,.curr_in
-     mov        esi,eax
-     add        esi,5
-     mov        [edx],eax
-     mov        [edx+4],esi
-     dec        esi
-     mov        [edx+8],esi
-     mov        [edx+12],esi
-     inc        esi
-     mov        [edx+16],esi
-     add        esi,3
-     mov        [edx+20],esi
-     mov        esi,edx
-     add        edx,24
-     mov        edi,edx
-
-end if
-     add        .curr_in,4
-;     pop        ecx
-;     loop       .fia
-
-     add        .tris_cnt,4 ;12
-
-     mov        .tris_ptr,edi
-
-     pop        edi       ; vert ptr
-     pop        eax esi   ; eax - x;  esi -  texmap
-    .skip:
-     inc        ebx
-     mov        ecx,TEX_X ;[yres_var]
-     cmp        ebx,ecx
-     jnz        .loopy
-     xor        ebx,ebx
+     stosd                ; 3
      inc        eax
-;     movzx      ecx,[xres_var]
-     cmp        eax,ecx
-     jnz        .loopx
+     stosd                ; 4
+     ; sec tri ready
+     inc        eax
+     ; 2 next tris
+     pop        ecx
+     loop       .tril
+     xor        eax,eax
+     cmp       .verts_cnt,eax
+     je        .end1
 
+     mfree     [triangles_ptr]
+     mfree     [points_r_ptr]
+     push      .verts_ptr
+     push      .tris_ptr
+     pop       [triangles_ptr]
+     pop       [points_r_ptr]
 
-     mov        eax,.verts_cnt
-     mov        ebx,.tris_cnt
-     or         eax,eax
-     jz         @f
-     or         ebx,ebx
-     jz         @f
-     mov        [points_count_var],eax
-     mov        [triangles_count_var],ebx
+     push      .verts_cnt
+     pop       [points_count_var]
+     push      .tris_cnt
+     pop       [triangles_count_var]
+     jmp       .end
+   .end1:
+     mfree     .verts_ptr
+     mfree     .tris_ptr
 
+   .end:
 
-    call    clip_triangles  ;  clipping faces in teslate area
-if 0
-    mov     eax,[triangles_ptr]
-    mov     ebx,[points_r_ptr]
-    mov     ecx,[triangles_count_var]
-    mov     edx,[points_count_var]
-    call    remove_unused_verticesB
-    mov     [points_count_var],ecx
-
-    call    calc_combo
-    mov     eax,[triangles_ptr]
-    mov     ebx,[points_r_ptr]
-    mov     ecx,[triangles_count_var]
-    mov     edx,[points_count_var]
-    call    remove_unused_verticesB
-    mov     [points_count_var],ecx
-end if
-
-   @@:
      mov        esp,ebp
      pop        ebp
 
-
 ret
 
-end if
+
 
 ;=======================================================================
 
@@ -219,7 +355,6 @@ do_deformation_normals_depend:
     .triangles_ptr       equ dword[ebp+12]
     .points_rotated_ptr           equ dword[ebp+16]
     .points_normals_rotated_ptr   equ dword[ebp+20]
-
 
 
 
@@ -273,9 +408,7 @@ do_deformation_normals_depend:
     rcpps     xmm0,xmm0
     cvtdq2ps  xmm1,[xxadd]
     mov       eax,.points_rot
-
   @@:
-
     movups    xmm2,[esi]
     subps     xmm2,xmm1
     mulps     xmm2,xmm0
@@ -548,9 +681,8 @@ end if
 
     mov        eax,rm_inner_faces_th
     xor        edx,edx
-    mov        ecx,-1
-    call       call_thread1
-
+    mov        ecx,4  ;-1
+    call       call_thread
 
 
    mov    ebx,16      ; merge visable triangles list
@@ -588,7 +720,6 @@ end if
    mov    .trii_count,ebx
    imul   ebx,12
    add    ebx,1024
-
 
    malloc  ebx
    mov     .trii,eax
@@ -653,8 +784,8 @@ rm_inner_faces_th:
    sub   ebp,128   ; to increase shorter adresses amount
    sub   esp,260
 
-   .z_buff     equ dword[ebp+4]
-   .prj_buff   equ dword[ebp+8]
+;   .z_buff     equ dword[ebp+4]
+;   .prj_buff   equ dword[ebp+8]
    .tri_buff   equ dword[ebp+12]
    .side0      equ dword[ebp+16]
    .tri_count  equ dword[ebp+20]
@@ -680,41 +811,41 @@ rm_inner_faces_th:
    .end2       equ dword[ebp-8]
    .step       equ dword[ebp-12]
  ;  .i12        equ dword[ebp-16]
-   .f500x3      equ [ebp-32]
-   .f490x3      equ [ebp-48]
-   .mln         equ [ebp-52]
-    .points_count_var             equ dword[ebp-76]
-    .triangles_count_var          equ dword[ebp-72]
-    .points_r_ptr                 equ dword[ebp-68]
-    .triangles_ptr                equ dword[ebp-64]
-    .points_rotated_ptr           equ dword[ebp-60]
-    .points_normals_rotated_ptr   equ dword[ebp-56]
-    .x_max                        equ dword[ebp-80]
-    .x_min                        equ dword[ebp-84]
-    .y_max                        equ dword[ebp-88]
-    .y_min                        equ [ebp-92]
+  ; .f500x3      equ [ebp-32]
+   .z_buff     equ dword[ebp-36]    ; \
+   .prj_buff   equ dword[ebp-40]    ;  >  dont change
+   .flat_line2 equ dword[ebp-44]    ;  >  order
+   .shl1000    equ [ebp-48]         ; /
+   .mln        equ [ebp-52]
+   .points_count_var             equ dword[ebp-76]
+   .triangles_count_var          equ dword[ebp-72]
+   .points_r_ptr                 equ dword[ebp-68]
+   .triangles_ptr                equ dword[ebp-64]
+   .points_rotated_ptr           equ dword[ebp-60]
+   .points_normals_rotated_ptr   equ dword[ebp-56]
+   .x_max                        equ dword[ebp-80]
+   .x_min                        equ dword[ebp-84]
+   .y_max                        equ dword[ebp-88]
+   .y_min                        equ [ebp-92]
 
    cld
-   lea   esi,[points_count_var]
-   lea   edi,.points_count_var
-   mov   ecx,6
-   rep   movsd
+   lea       esi,[points_count_var]
+   lea       edi,.points_count_var
+   mov       ecx,6
+   rep       movsd
 
-   mov   eax,1000
-   xor   edx,edx
-   mov   .y_min,edx
-   mov   .x_min,edx
-   mov   .y_max,eax
-   mov   .x_max,eax
-
+   mov       eax,1000
+   xor       edx,edx
+   mov       .y_min,edx
+   mov       .x_min,edx
+   mov       .y_max,eax
+   mov       .x_max,eax
+   imul      eax,eax
+   mov       .mln,eax
    mov       .only_front,ebx      ; th_no
    mov       .vert_to_prj,edi
-   movaps    xmm0,[f500x3]
-   movaps    xmm1,[f490x3]
-   movaps    .f500x3,xmm0
-   movaps    .f490x3,xmm1
-   mov       eax,1000 * 1000
-   mov       .mln,eax
+   mov       .shl1000,dword (1000 shl 16 + 1000)
+   mov       .flat_line2,flat_line2
 
    prompt  prompt_inside_fac
 
@@ -729,6 +860,7 @@ rm_inner_faces_th:
    mov     .end1,ebx
    mov     .end2,ebx
    mov     .step,16
+
 ; Alloc 1000x1000  buffs
    mov     ebx,1050*1050*4+65536
    malloc  ebx
@@ -809,14 +941,11 @@ rm_inner_faces_th:
    lea     edi,.matrix
    call    make_matrixx
 
-
-   push   ebp
-   mov    esi,.vert_to_prj   ; vertices to project
-   mov    edi,.points_rot
-   mov    ecx,.points_count_var
-   lea    ebx,.matrix
-   call   rotary
-   pop    ebp
+   mov     esi,.vert_to_prj   ; vertices to project
+   mov     edi,.points_rot
+   mov     ecx,.points_count_var
+   lea     ebx,.matrix
+   call    rotary
 
    cld
    mov     ecx,.mln ;1000*1000
@@ -829,79 +958,13 @@ rm_inner_faces_th:
    mov     eax,60000.1
    rep     stosd
 
-   mov    esi,.triangles_ptr
-   xor    edx,edx
-  .rd:  ; render
-
-   push   edx
-   push   ebp
-   lodsd
-   xchg   eax,ecx
-   lodsd
-   xchg   ebx,eax
-   lodsd
-   xchg   eax,ecx
-   push   esi
-   imul   eax,12
-   imul   ebx,12
-   imul   ecx,12
-   add    eax,.points_rot
-   add    ebx,.points_rot
-   add    ecx,.points_rot
-
-;   push   dword 1000     ; x res
-   movups xmm0,[eax]
-   movups xmm1,[ebx]
-   movups xmm2,[ecx]
-
-   mulps  xmm0,.f490x3
-   mulps  xmm1,.f490x3
-   mulps  xmm2,.f490x3
-   addps  xmm0,.f500x3
-   addps  xmm1,.f500x3
-   addps  xmm2,.f500x3
-   movhlps xmm3,xmm0
-   movhlps xmm4,xmm1
-   movhlps xmm5,xmm2
-   movd   ecx,xmm3
-   movd   ebx,xmm4
-   movd   eax,xmm5
-   push   eax
-   push   ebx
-   push   ecx
-
-   pxor xmm6,xmm6
-   cvtps2dq xmm0,xmm0
-   cvtps2dq xmm1,xmm1
-   cvtps2dq xmm2,xmm2
-   packssdw xmm0,xmm6
-   packssdw xmm1,xmm6
-   packssdw xmm2,xmm6
-
-   movd     eax,xmm0
-   movd     ebx,xmm1
-   movd     ecx,xmm2
-   ror      eax,16
-   ror      ebx,16
-   ror      ecx,16
-   movups   xmm0,[esp]
-   add      esp,12
-   mov      esi,1000      ; max y
-   movd     xmm5,esi
-   movd     xmm7,edx
-   mov      esi,flat_line2
-   movd     xmm5,esi
-   mov      esi,.z_buff
-   mov      edi,.prj_buff
-   mov      edx,1000 shl 16 + 1000
-   movdqu   xmm1,.y_min
-   call     stencil_tri  ;flat_triangle_z_float
-   pop      esi
-   pop      ebp
-   pop      edx
-   inc      edx
-   cmp      edx,.triangles_count_var
-   jne      .rd
+    movups   xmm5,.y_min
+    mov      edx,.points_rot
+    lea      ebx,[f490x3]
+    lea      ecx,[f500x3]
+    movdqu   xmm1,.shl1000
+    mov      eax,'innf'      ;  - inner faces remove cause
+    call     do_stencil
 
 ; check if tri index in buff
    mov    esi,.prj_buff
@@ -936,7 +999,6 @@ rm_inner_faces_th:
 
    cmp    .only_front,-1   ; only front faces ?
    jne    .end             ; end if no front
-
  ;  count triangles outside
    mov    esi,.tri_buff
    mov    ecx,.triangles_count_var
@@ -974,7 +1036,6 @@ rm_inner_faces_th:
   @@:
    add    esi,12
    inc    ebx
-
    loop   .move
 
   .fr:
@@ -1070,14 +1131,11 @@ rem_cracks:
 
 
 
-
-
     mov     ebx,.edges_count
     shl     ebx,2
     add     ebx,1024
     malloc  ebx
     mov    .t_ptr,eax
-
 
 
     shl     ebx,2
@@ -1116,14 +1174,14 @@ rem_cracks:
 ;      sorted first table
      mfree     .piv
 
-     mov        ecx,.triangles_count_var
+     mov        eax,.triangles_count_var
 ;     mov        ebx,[edges_d_count]
 ;     sub        ebx,.edges_count  ; ebx - single edes numb
 ;     add        ecx,ebx
-     add        ecx,.edges_count
-     imul       ecx,12
-     add        ecx,1024
-     malloc     ecx
+     add        eax,.edges_count
+     imul       eax,12
+     add        eax,1024
+     malloc     eax
      ; new triangles
      mov    .piv,eax
      mov     edi,eax
@@ -1540,12 +1598,15 @@ rem_cracks:
      pop      ebp
 ret
 
-;========================================================================================
 
-call_thread1:
+
+;===================================================================
+call_thread:
 ; in eax  - proc-th adress
 ;    edx -  param bitewise 'and' with param passed to proc_th
 ;    ecx -  max thread count, if -1 no in use
+;
+;    if ecx = 'max' use maximum thread in [CoresCount]
 
      push   ebp
      mov    ebp,esp
@@ -1553,61 +1614,99 @@ call_thread1:
      push   edx
      push   eax
      push   ecx
- ;    sub    ebp,30
 
-     .par1   equ dword[ebp-4]
-     .procTh equ dword[ebp-8]
-     .maxTh  equ dword[ebp-12]
+     .par1       equ dword[ebp-4]
+     .procTh     equ dword[ebp-8]
+     .maxTh      equ dword[ebp-12]
+     .ptr        equ dword[ebp-16]
+     .hthread_base  equ dword[ebp-20]
+     .ThreadID_base equ dword[ebp-24]
 
+
+     mov    eax,3000
+     malloc eax
+     push   eax  ; ptr
+
+     push   eax  ; base1
+     add    eax,1600
+     push   eax  ; base2
+
+
+
+;     lea    eax,.hthread1
+;     lea    edx,.ThreadID1
+;     cmp    ecx,1
+;     jne    .ff
+;     mov    .hthread_base,eax
+;     sub    eax,4
+;     mov    .ThreadID_base,edx
+;     mov    .maxTh,ecx
+;     jmp    .fff
+;   .ff:
+;     mov    .hthread_base,hthread0
+;     mov    .ThreadID_base,ThreadID0
+     mov    ecx,.maxTh
+     cmp    ecx,'max'
+     jne    @f
+     push   [CoresCount]
+     pop    .maxTh
+     jmp    .fff
+   @@:
      mov    ebx,4
      cmp    ecx,-1
      cmove  ecx,ebx
      mov    .maxTh,ecx
+  .fff:
+
 
      xor    ebx,ebx
    .th_l:
      push   ebx
      mov    eax,ebx
      or     eax,.par1
-
+     mov    edx,.ThreadID_base
      invoke CreateThread,NULL,NULL,.procTh,\
             eax,NORMAL_PRIORITY_CLASS,\
-            [ThreadID0+ebx*4]
+            [edx+ebx*4]
      shl    ebx,2
-     add    ebx,hthread0
+     add    ebx,.hthread_base
      mov    [ebx],eax
      invoke SetThreadPriority,ebx,NORMAL_PRIORITY_CLASS
      pop    ebx
      inc    ebx
-     cmp    ebx,4
+     cmp    ebx,.maxTh
      jne    .th_l
 
      xor    ebx,ebx
    @@:
-     invoke SetThreadAffinityMask,[hthread0+ebx*4],0 ;1
+     mov    eax,.hthread_base
+     invoke SetThreadAffinityMask,[eax+ebx*4],0 ;1
      inc    ebx
-     cmp    ebx,4
+     cmp    ebx,.maxTh
      jne    @b
 
      xor    ebx,ebx
    @@:
-     invoke ResumeThread,[hthread0+ebx*4]
+     mov    eax,.hthread_base
+     invoke ResumeThread,[eax+ebx*4]
      inc    ebx
-     cmp    ebx,4
+     cmp    ebx,.maxTh
      jne    @b
-
-     invoke WaitForMultipleObjectsEx,4,hthread0,1,-1,0
+     mov    eax,.hthread_base
+     invoke WaitForMultipleObjectsEx,.maxTh,eax,1,-1,0
 
      xor    ebx,ebx
    @@:
-     invoke CloseHandle,[hthread0+ebx*4]
+     mov    eax,.hthread_base
+     invoke CloseHandle,[eax+ebx*4]
      inc    ebx
-     cmp    ebx,4
+     cmp    ebx,.maxTh
      jne    @b
 
+     mfree   .ptr
 
-    mov     esp,ebp
-    pop     ebp
+     mov     esp,ebp
+     pop     ebp
 ret
 
 
@@ -1836,7 +1935,6 @@ clip_triangles:
    mfree   .tri_ptr
 
  .end:
-
    mov     esp,ebp
    pop     ebp
 ret
@@ -1858,10 +1956,25 @@ mark_inner_vert:
 
      prompt  prompt_mark_inn_vr
 
+
+
+
+
      mov    ebx,[CoresCount]
      and    ebx,0xf
 
+
      push   ebx
+
+
+     mov    eax,mark_inner_vert_th
+     xor    edx,edx
+     mov    ecx,ebx
+; in eax  - proc-th adress
+;    edx -  param bitewise 'and' with param passed to proc_th
+     call   call_thread
+
+if 0
 
      xor    ebx,ebx
    .th_l:
@@ -1901,7 +2014,7 @@ mark_inner_vert:
      inc    ebx
      cmp    ebx,.coresc
      jne    @b
-
+end if
 
    xor    ecx,ecx
    mov    ebx,.coresc
@@ -1943,7 +2056,6 @@ mark_inner_vert:
    cmp    ecx,[points_count_var]
    jnz    .cnt
 
-
    mov    ecx,.coresc
    mov    edx,ecx
    dec    ecx
@@ -1957,13 +2069,11 @@ mark_inner_vert:
    loop    .free
 
    cls
-
    mov    ecx,ebx  ;.in_vert_count
    mov    ebx,[thread_params]; ptr to list
 
-
-  mov     esp,ebp
-  pop     ebp
+   mov     esp,ebp
+   pop     ebp
 ret
 
 ;=======================================================================
@@ -1991,14 +2101,14 @@ fix_normals:
    .matrixx       equ [ebp-104]
    .fx_occ        equ dword[ebp-108]   ; at last one fix occured
 
-   push  dword[constrecip3]
-   pop   .crp3
-   push  [irecipr3]
-   pop   .irp3
-   push  [triangles_ptr]
-   pop   .t_ptr
-   push  [triangles_count_var]
-   pop   .triangles_count_var
+   push   dword[constrecip3]
+   pop    .crp3
+   push   [irecipr3]
+   pop    .irp3
+   push   [triangles_ptr]
+   pop    .t_ptr
+   push   [triangles_count_var]
+   pop    .triangles_count_var
 
 
 ; Alloc 1000x1000  buffs
@@ -2063,15 +2173,15 @@ fix_normals:
    lea     ebx,.matrixx
    call    rotary
 
-   lea    esi,.matrixx    ;esi - pointer to 3x3 matrix
-   mov    ebx,f490x3      ;ebx - ptr to scale
-   call   add_scale_to_matrix
+   lea     esi,.matrixx    ;esi - pointer to 3x3 matrix
+   mov     ebx,f490x3      ;ebx - ptr to scale
+   call    add_scale_to_matrix
 
-   mov    esi,[points_r_ptr]  ; vertices to project
-   mov    edi,.points_rot
-   mov    ecx,[points_count_var]
-   lea    ebx,.matrixx
-   call   rotary
+   mov     esi,[points_r_ptr]  ; vertices to project
+   mov     edi,.points_rot
+   mov     ecx,[points_count_var]
+   lea     ebx,.matrixx
+   call    rotary
 
    mov      esi,.points_rot
    mov      ecx,[points_count_var]
@@ -2090,8 +2200,7 @@ fix_normals:
    xor     eax,eax
    mov    .fx_occ,eax          ; at last one fix took place
    mov    .do_fix,eax
-
-  .sec:
+ .sec:
 
    mov     ecx,1020*1020
    mov     edi,.z_buff
@@ -2099,23 +2208,29 @@ fix_normals:
    cld
    rep     stosd
 
-   mov    esi,[triangles_ptr]
-   xor    ecx,ecx
-   mov    edx,12
+   mov     esi,[triangles_ptr]
+   xor     ecx,ecx
+   mov     edx,12
  .rd:  ; render  with writing only to z buff
-   xor    ebx,ebx
-   push   esi
-   push   ecx
+   xor     ebx,ebx
+   push    esi
+   push    ecx
 
-   cmp    .do_fix,ebx
-   je     @f
-
+   cmp     .do_fix,ebx
+   je      @f
    imul    ecx,12         ; cull face
    add     ecx,.norm_rot
    bt      dword[ecx+8],31
    jnc    .skip  ; no render
-
  @@:
+ ;  cld
+ ;  lodsd
+ ;  xchg   eax,edx
+ ;  lodsd
+ ;  xchg   eax,ebx
+ ;  lodsd
+ ;  xchg   eax,edx
+
    mov    eax,[esi]
    mov    ebx,[esi+4]
    mov    ecx,[esi+8]
@@ -2129,9 +2244,8 @@ fix_normals:
    movq   xmm1,[ebx]
    movq   xmm2,[ecx]
    xorps  xmm7,xmm7
-   movss  xmm3,[eax+8]
-   movss  xmm4,[ebx+8]
-   movss  xmm5,[ecx+8]
+   push   dword[ecx+8] dword[ebx+8] dword[eax+8]
+
 
    packssdw xmm0,xmm7
    packssdw xmm1,xmm7
@@ -2140,14 +2254,11 @@ fix_normals:
    movd     ebx,xmm1
    movd     ecx,xmm2
    mov      edx,1000 shl 16 + 1000
-   movss    xmm0,xmm3
-   shufps   xmm4,xmm4,11110011b
-   movlhps  xmm0,xmm5
-   orps     xmm0,xmm4
-
-   mov    esi,.z_buff
-   movd   xmm5,[shll]  ; stencil_line
-   call   stencil_tri
+   movups   xmm0,[esp]
+   add      esp,12
+   mov      esi,.z_buff
+   movd     xmm5,[shll]  ; stencil_line
+   call     stencil_tri
 
  .skip:
 
@@ -2163,7 +2274,7 @@ fix_normals:
    mov      esi,.t_ptr ;[triangles_ptr]    ; check witch are rendered /at front/
    xor      ecx,ecx
    mov      eax,1.3
-   movd     xmm7,eax  ;[eps3]  ;                epsilon1]
+   movd     xmm7,eax   ;[eps3]  ;                epsilon1]
    shufps   xmm7,xmm7,0
  .check_in:
 
@@ -2174,11 +2285,9 @@ fix_normals:
    imul   eax,12
    imul   ebx,12
    imul   edx,12
-
    add    eax,.points_rot
    add    ebx,.points_rot
    add    edx,.points_rot
-
    movss  xmm0,[eax+8]
    addss  xmm0,[ebx+8]
    addss  xmm0,[edx+8]
@@ -2188,9 +2297,12 @@ fix_normals:
    movq   xmm3,[edx]
    paddd  xmm1,xmm2
    paddd  xmm1,xmm3
-   movd   eax,xmm1
-   psrldq xmm1,4
-   movd   esi,xmm1
+   sub    esp,8
+   movq   [esp],xmm1
+   pop    eax esi
+;   movd   eax,xmm1
+;   psrldq xmm1,4
+;   movd   esi,xmm1
    mov    ebx,.irp3
    mul    ebx
    push   edx         ; edx - y
@@ -2206,8 +2318,8 @@ fix_normals:
    movss  xmm6,[eax]
 
    movss    xmm1,xmm0
-   addss    xmm1,xmm7
-   subss    xmm0,xmm7
+   addps    xmm1,xmm7
+   subps    xmm0,xmm7
    cmpltps  xmm1,xmm6
    cmpltps  xmm0,xmm6
    pxor     xmm0,xmm1
@@ -2219,7 +2331,6 @@ fix_normals:
    add      ebx,.tri_mark
    xor      esi,esi
    cmp      .do_fix,1
-
    je       @f
    or       eax,eax
    jz       @f
@@ -2294,7 +2405,7 @@ mark_inner_vert_th:
    sub   esp,260
    sub   ebp,128
 
-   .z_buff        equ dword[ebp-4]
+   .f500x3        equ dword[ebp-4]
    .inner_vert    equ dword[ebp-8]  ; ptr to desired list
    .in_vert_count equ dword[ebp-12]
    .side0         equ dword[ebp-16]
@@ -2321,17 +2432,24 @@ mark_inner_vert_th:
    .end0          equ dword[ebp-124]
 
    .matrix        equ [ebp]
-   .eps3          equ dword[ebp+40]
+   .eps3          equ [ebp+40]
    .i1000         equ dword[ebp+44]
    .i4000         equ dword[ebp+48]
    .f490x3        equ dword[ebp+52]
-   .f500x3        equ dword[ebp+56]
 
    .points_count_var    equ dword[ebp+60]
    .triangles_count_var equ dword[ebp+64]
    .points_r_ptr        equ dword[ebp+68]
    .triangles_ptr       equ dword[ebp+72]
-   .shl1000             equ dword[ebp+76]
+
+   .xmax                equ [ebp+88]
+   .xmin                equ [ebp+84]
+   .ymax                equ [ebp+80]
+   .ymin                equ [ebp+76]
+   .shl1000             equ [ebp+92]
+   .shll                equ [ebp+96]
+ ;  .blank
+   .z_buff              equ [ebp+104]
 
    mov   .th_no,ebx
 
@@ -2345,12 +2463,21 @@ mark_inner_vert_th:
 
    mov   .th_no,ebx
    push  [eps3]
-   pop   .eps3
-   mov   .i1000,1000
-   mov   .i4000,4000
+   pop   dword .eps3
+   mov   ebx,[shll]
+   mov   eax,1000
+   xor   edx,edx
+   mov   .shll,ebx
+   mov   .ymin,edx
+   mov   .xmin,edx
+   mov   .ymax,eax
+   mov   .xmax,eax
+   mov   .i1000,eax
+   shl   eax,2
+   mov   .i4000,eax
    mov   .f490x3,f490x3
    mov   .f500x3,f500x3
-   mov    .shl1000,1000 shl 16 + 1000
+   mov    .shl1000,dword (1000 shl 16 + 1000)
 
 ; Alloc 1000x1000  buffs
    mov     eax,1050*1050*4+65536
@@ -2427,12 +2554,10 @@ mark_inner_vert_th:
    movups   xmm0,[esi]
    addps    xmm0,[edi]
    movhlps  xmm1,xmm0
-   cvtps2dq xmm0,xmm0
-   pshufd   xmm0,xmm0,11100001b
-   movq     [esi],xmm0
-   movss    [esi+8],xmm1
-   add      esi,12
-   loop     @b
+   movlps  [esi],xmm0
+   movd    [esi+8],xmm1
+   add     esi,12
+   loop    @b
 
    mov     ecx,1020*1020
    mov     edi,.z_buff
@@ -2440,111 +2565,48 @@ mark_inner_vert_th:
    cld
    rep     stosd
 
-   mov    esi,.triangles_ptr
-   mov    ecx,.triangles_count_var
-   mov    edx,.shl1000
-  .rd:  ; render
-   push   edx
-   push   ecx
-   lodsd
-   xchg   eax,ecx
-   lodsd
-   xchg   eax,ebx
-   lodsd
-   xchg   eax,ecx
-   push   esi
-   imul   eax,12
-   imul   ebx,12
-   imul   ecx,12
-   add    eax,.points_rot
-   add    ebx,.points_rot
-   add    ecx,.points_rot
-   movq   xmm0,[eax]
-   movq   xmm1,[ebx]
-   movq   xmm2,[ecx]
 
-   movss  xmm4,[ebx+8]
-   movss  xmm5,[ecx+8]
-   movss  xmm3,[eax+8]
-
-   packssdw xmm0,xmm0
-   packssdw xmm1,xmm1
-   packssdw xmm2,xmm2
-   movd     eax,xmm0
-   movd     ebx,xmm1
-   movd     ecx,xmm2
-
-   movss    xmm0,xmm3
-   shufps   xmm4,xmm4,11110011b
-   movlhps  xmm0,xmm5
-   orps     xmm0,xmm4
-   movd     xmm5,[shll]  ; stencil_line
-   mov      esi,.z_buff
-   call     stencil_tri
-   pop      esi
-   pop      ecx
-   pop      edx
-   loop     .rd
-
-
-
+   movdqu xmm1,.shl1000
+   mov    edx,.points_rot
+   mov    ax,'iv'   ; inner vertices cause
+   movdqu xmm5,.ymin
+   call   do_stencil
 ; check if z coord of each vert is  in buff
 
    mov      esi,.points_rot
    xor      ecx,ecx
-   movss    xmm7,.eps3  ;          epsilon1]
+   movlps   xmm7,.eps3  ;          epsilon1]
    shufps   xmm7,xmm7,0
  .nxcnt:
    push     ecx
-   movss    xmm0,[esi+8]
+   movlps   xmm1,[esi]
+   cvtps2dq xmm1,xmm1
+   movq     [esi],xmm1
+   movlps   xmm0,[esi+8]
    shufps   xmm0,xmm0,0
-   mov      eax,[esi+4]  ; x coord
-   mov      ebx,[esi]    ; y
-   dec      eax
-   dec      ebx
-   imul     ebx,.i1000
+   mov      eax,[esi+4]  ; y coord
+   mov      ebx,[esi]    ; x
+   imul     eax,.i1000
    add      ebx,eax
    shl      ebx,2
    and      ebx,0x3FFFFF
    add      ebx,.z_buff
-   ; check adjacent 9 pixels
    movups   xmm1,[ebx]
    movups   xmm2,[ebx]
-   add      ebx,.i4000
-   movups   xmm3,[ebx]
-   movups   xmm4,[ebx]
-   add      ebx,.i4000
-   movups   xmm5,[ebx]
-   movups   xmm6,[ebx]
-
    addps    xmm1,xmm7
    subps    xmm2,xmm7
-   addps    xmm3,xmm7
-   subps    xmm4,xmm7
-   addps    xmm5,xmm7
-   subps    xmm6,xmm7
    cmpltps  xmm1,xmm0
    cmpltps  xmm2,xmm0
-   cmpltps  xmm3,xmm0
-   cmpltps  xmm4,xmm0
-   cmpltps  xmm5,xmm0
-   cmpltps  xmm6,xmm0
    xorps    xmm2,xmm1
-   xorps    xmm3,xmm4
-   xorps    xmm5,xmm6
-   orps     xmm2,xmm3
-   orps     xmm5,xmm2
-   movmskps eax,xmm5
+   movmskps eax,xmm2
    and      eax,111b
    or       eax,eax
    jz       @f
-   mov      eax,1
    mov      edx,ecx
    shr      edx,3
    and      ecx,111b
-   shl      eax,cl
    add      edx,.inner_vert
-   or       [edx],eax  ; if bit is set vertex is not inside
+   bts      [edx],ecx  ; if bit is set vertex is not inside
  @@:
    pop      ecx
    add      esi,12
@@ -2589,7 +2651,7 @@ ret
 do_edges_list_ch:
 ; in:
 ; in  - some global variables and
-
+;       eax = 'opt' - optimize chunks
 ; out:   values  / strucures
 ;             [chunk_desc_Ex_ptr]
 ;             [edges_ptr]
@@ -2604,7 +2666,7 @@ do_edges_list_ch:
 
     push    ebp
     mov     ebp,esp
-    sub     esp,72
+    sub     esp,80
 
     .ed_cnt         equ [ebp-4]
     .ed_ptr         equ [ebp-8]
@@ -2624,12 +2686,20 @@ do_edges_list_ch:
     .edges_acc           equ dword[ebp-64]
     .chunks_count        equ dword[ebp-68]
     .chunks_ptr          equ dword[ebp-72]
+    .chu_end             equ dword[ebp-76]
+    .do_opt              equ dword[ebp-80]
 
+    mov         .do_opt,eax
     xor         eax,eax
     call        detect_chunks
     mov         [chunks_ptr],ebx
     mov         [chunks_count],ecx
+    mov         .chunks_count,ecx
     call        sort_chunks
+    cmp         .do_opt,'opt'
+    jne         @f
+    call        opt_chunks
+   @@:
 
     mov         eax, [triangles_count_var]
     mov         .triangles_count_var,eax
@@ -2648,7 +2718,15 @@ do_edges_list_ch:
     mov     ecx,[triangles_count_var]
     mov     .chunks_ptr,esi
     mov     .triangles_count_var,ecx
+    add     ecx,ecx
+    add     ecx,esi
+    sub     ecx,1
+    mov     .chu_end,ecx
+    mov     ecx,.triangles_count_var
 
+    mov     ebx,ecx
+    cmp     .chunks_count,1
+    je      .en1
 
 ;  mov    esi,[chunks_ptr]
 ;  mov    ecx,[triangles_count_var]
@@ -2672,10 +2750,9 @@ do_edges_list_ch:
 
     mov     [greatest_chunk],ebx
 
- ;   mov     ebx,ebx  ;[greatest_chunk]
     add     ebx,100
 ;    shl     ebx,3
-    imul    ebx,24
+    imul    ebx,36
     malloc  ebx
     mov     .ed1_ptr,eax
 
@@ -2684,12 +2761,23 @@ do_edges_list_ch:
 
     mov     ebx,.triX3
     add     ebx,100
-    shl     ebx,3
+    imul    ebx,12
+;    shl     ebx,3
     malloc  ebx
     mov     .ed_ptr,eax         ;  ed_ptr - whole edges list
 ;   mov     [edges_ptr],eax     ;
     mov     .cur_ed_ptr,eax     ;
+    push    ebx
 
+    mov     eax,.chunks_count
+    add     eax,8
+    shl     eax,6
+    malloc  eax
+    mov     [chunk_desc_Ex_ptr],eax
+    mov     .chunks_Ex_ptr,eax
+
+
+    pop     ebx
     shr     ebx,5
     malloc  ebx
     mov     .ed_s_d,eax
@@ -2697,32 +2785,40 @@ do_edges_list_ch:
     mov     ecx,ebx
     mov     edi,eax
     shr     ecx,2
-
+    inc     ecx
     or      eax,-1
     cld
     rep     stosd
 
-    mov     eax,[chunks_count]
-    add     ebx,8
-    shl     ebx,6
-    malloc  ebx
-    mov     [chunk_desc_Ex_ptr],eax
-    mov     .chunks_Ex_ptr,eax
 
-
-
-
-;    mov     ebx,1
     xor     edx,edx
-    mov     .cur_chunk_no,edx
+    mov     .cur_chunk_no,1
     mov     .edges_acc,edx
     mov     eax,[triangles_ptr]
     mov     edx,.chunks_ptr
     mov     .cur_tri_ptr,eax
     mov     .cur_chunk_ptr,edx
-    mov     ecx,[chunks_count]
-    inc     ecx
+    mov     ecx,.chunks_count
 
+ ;   inc     ecx
+    mov     dword[edx],0x00010001
+;    movups  xmm0,[edx]
+;    movups  xmm1,[edx+16]
+;    movups  xmm2,[edx+32]
+;    mov     eax,.chu_end
+;    sub     eax,2
+;    movups  xmm3,[eax-32]
+;    movups  xmm4,[eax-16]
+;    movd    xmm5,[eax]
+
+
+;    pshufd  xmm4,xmm4,0
+
+;    movups  [eax],xmm4
+
+;    movups  xmm5,[eax]
+
+  ;  int3
 
   .chunk_loop:
     push    ecx
@@ -2732,12 +2828,21 @@ do_edges_list_ch:
     mov     ebx,.cur_chunk_no
     mov     esi,.cur_chunk_ptr
     mov     edi,.ed1_ptr
-    mov     edx,.cur_tri_ptr  ;[triangles_ptr]
+    mov     edx,.cur_tri_ptr
     cld
   .b:
+    cmp     esi,.chu_end
+    jae     .br2
+ ;   cmp     .chunks_count,1
+ ;   je      .skp
+
     lodsw
+    cmp     .chunks_count,1          ; one chunk cause
+    je      .skp                     ; maybye sort one chunk object also ??
+                                     ;  - to detect possible holes in chunks_ptr struct
     cmp     bx,ax
     jne     .f
+  .skp:
     inc     .cur_chunk_counter
     movdqu  xmm0,[edx]
     movq    [edi],xmm0
@@ -2751,6 +2856,7 @@ do_edges_list_ch:
   .f:
     cmp    .cur_chunk_counter,0
     jz     .b
+  .br2:
 
     sub     esi,2
  ;   mov     .cur_chunk_no,ebx
@@ -2759,18 +2865,17 @@ do_edges_list_ch:
 
     mov     ebx,.ed1_ptr
     mov     ecx,.cur_chunk_counter
- ;   or      ecx,ecx
- ;   jz      .br
+    or      ecx,ecx
+    jz      .br3
     lea     ecx,[ecx*3]
   .mxd:
     mov     eax,[ebx]
     mov     edx,[ebx+4]
     cmp     eax,edx ;[ebx+4]
-    jb      @f
-    xchg    eax,edx
-  @@:
-    mov     [ebx],eax
-    mov     [ebx+4],edx
+    jb      .nx_ed_a
+    mov     [ebx],edx
+    mov     [ebx+4],eax
+  .nx_ed_a:
     add     ebx,8
     loop    .mxd
 
@@ -2788,7 +2893,6 @@ do_edges_list_ch:
    mov      ebx,.ed1_ptr  ;[edges_ptr]
    mov      ecx,.cur_chunk_counter
    lea      ecx,[ecx*3]
-
 
    mov    esi,ecx
    shl    esi,3
@@ -2857,18 +2961,13 @@ do_edges_list_ch:
  .br: ;break
    add   esp,8
  .ff:
- ;  int3
- ;   count edges
-;   mov      ecx,.cur_chunk_counter
-;   mov      edx,[greatest_chunk]
-;   cmp      [chunks_count],1
-;   cmove    ecx,edx
 
+;   count edges
    mov      ecx,.cur_chunk_counter
 ;   or       ecx,ecx
 ;   jz       .nx_chunk
    lea      ecx,[ecx*3]
-   mov      esi,.ed1_ptr  ;[edges_ptr]
+   mov      esi,.ed1_ptr
    mov      edi,.ed2_ptr
    xor      edx,edx
    cld
@@ -2886,12 +2985,11 @@ do_edges_list_ch:
    movq     [edi],xmm0
    add      edi,8
    inc      edx
-;  .nx_loop_ce:
    loop     .nx
    jmp      .end_loop2
  .ff2:
  ; double
-if 1
+
    push     ecx
    push     edx
    inc      .ed_sd_cnt        ; count double edges
@@ -2903,25 +3001,22 @@ if 1
    btr      dword[edx],ecx    ; if edge is doubled -  bit is zeroed
    pop      edx
    pop      ecx
-end if
-  ; jmp      .nx_loop_c_e
    loop    .nx
+
  .end_loop2:
 
    mov     .ed_cnt,edx
    mov     eax,.cur_chunk_no
    shl     eax,6
    add     eax,.chunks_Ex_ptr  ;.chunk_desc_Ex_ptr
-   mov     [eax],edx   ; edges count in chunk
+   mov     [eax],edx           ; edges count in chunk
    mov     ebx,.edges_acc
-   mov     [eax+4],ebx       ; offset
-   add     .edges_acc,edx    ; increase accumulator
+   mov     [eax+4],ebx         ; offset
+   add     .edges_acc,edx      ; increase accumulator
 
    mov      edi,.cur_ed_ptr
    mov      esi,.ed2_ptr
    mov      ecx,edx
-;   lea      ecx,[ecx*3]
-;    shl      ecx,2
    add      ecx,ecx
    cld
    rep      movsd
@@ -2932,13 +3027,17 @@ end if
    pop      ecx
    dec      ecx
    jnz      .chunk_loop
-;   jmp      @f
-;  .break:
-;   pop  ecx
-;  @@:
+   jmp      .en3
+  .br3:
+    pop     eax
+  .en3:
+
 
    mfree    .ed1_ptr
    mfree    .ed2_ptr
+
+
+
 ;   mov      eax,[chunk_desc_Ex_ptr]
 ;   mov      ecx,[chunks_count]
 ;   shr      ecx,2
@@ -2954,10 +3053,32 @@ end if
  ;  int3
 ;   loop    @b
 
+;  realloc if nedeed
+   mov     eax,.ed_ptr
+   mov     ecx,.triX3
+   mov     ebx,.edges_acc
+   sub     ecx,ebx
+   cmp     ecx,40000      ; border value
+ ;  jmp     .no_realloc
+   jna     .no_realloc
 
+   add     ebx,100
+   shl     ebx,3
+   malloc  ebx
+   mov     .ed1_ptr,eax   ; ed1_ptr variable - reused
 
+   mov     edi,eax
+   mov     esi,.ed_ptr
+   mov     ecx,.edges_acc
+   add     ecx,ecx
+   cld
+   rep     movsd
 
-   mov      eax,.ed_ptr
+   mfree   .ed_ptr
+   mov      eax,.ed1_ptr
+
+ .no_realloc:
+
    mov      ecx,.edges_acc  ;.ed_cnt
    mov      edx,.ed_s_d
    mov      ebx,.ed_sd_cnt
@@ -2965,6 +3086,8 @@ end if
    mov      [edges_count],ecx
    mov      [edge_s_d_ptr],edx
    mov      [edges_d_count],ebx        ; double edges
+
+;   call     opt_chunks
 
    cls
 
@@ -3051,7 +3174,6 @@ remove_redundant_vert_ch:    ; remove redundand vertices
     jnc      .no_chunk1
 
 
-
  ;   call     remove_dead_tri
     mov      eax,[triangles_ptr]
     mov      ebx,[points_r_ptr]
@@ -3063,6 +3185,10 @@ remove_redundant_vert_ch:    ; remove redundand vertices
     call     detect_chunks
     mov      [chunks_ptr],ebx
     mov      [chunks_count],ecx
+    mov      eax,'opt'
+    call     do_edges_list_ch
+
+if 0
     call     sort_chunks
  ;   call     do_edges_list
     call     opt_chunks       ; calc chunks description struct
@@ -3073,6 +3199,7 @@ remove_redundant_vert_ch:    ; remove redundand vertices
   ;  mov   [edges_count],ecx
  ;   call     sort_chunks
 ;    call     opt_chunks       ; calc chunks description struct
+end if
     mov      eax,[tex_scale]
     call     calc_bumpmap_coords
 
@@ -3409,9 +3536,7 @@ ret
 
 
 ;===========================================================================
-
 ;===========================================================================
-
 ;===========================================================================
 draw_triangulize_rect:
     ;at 1st clear teslate area buff
@@ -4038,6 +4163,201 @@ generate_texture3:
        jne  .next
 ret
 ;=============================================================
+do_mandel_tex:
+    ; in:
+    ;  xmm0  - scale as float
+    push        ebp
+    mov         ebp,esp
+    sub         esp,58
+
+
+    mov      eax,mandel_th
+    xor      edx,edx
+    mov      ecx,'max'
+    call     call_thread
+
+
+
+
+    movzx         ebx,word[xres_var]       ; copy to standard tex buffer
+    mov           eax,ebx
+    shl           ebx,2
+    mov           esi,[new_tex_ptr]
+    mov           edi,texmap
+    mov           edx,TEX_Y
+    cmp           eax,edx
+    cmovb         edx,eax
+  @@:
+    mov           ecx,TEX_X
+    cmp           eax,ecx
+    cmovb         ecx,eax
+    push          esi
+    rep           movsd
+    pop           esi
+    add           esi,ebx
+    dec           edx
+    jnz           @b
+
+
+    mov           esp,ebp
+    pop           ebp
+ret
+;===============================
+mandel_th:
+; in ebx - th no
+
+    push        ebp
+    mov         ebp,esp
+    sub         esp,70
+
+    .cc         equ dword[ebp-4]
+    .unit       equ [ebp-8]
+    .thno       equ [ebp-12]
+    .ymin       equ [ebp-16]
+    .ymax       equ [ebp-20]
+
+    .x0sM   equ dword[ebp-24]
+    .y0sM   equ [ebp-28]
+    .yres   equ dword[ebp-32]      ; \
+    .xres   equ dword[ebp-36]      ; /
+    .x0M    equ [ebp-40]       ; \
+    .y0M    equ [ebp-44]       ; /
+    .pixxM  equ dword[ebp-48]  ; \
+    .pixyM  equ dword[ebp-52]  ; |  >  don t change order
+    .cons20 equ dword[ebp-56]  ; |  >
+    .cons12 equ [ebp-60]       ; /
+    .x      equ [ebp-64]       ; \
+    .y      equ [ebp-68]       ; /
+
+
+
+    movzx       eax,[yres_var]
+    cdq
+    idiv        [CoresCount]
+    mov         .unit,eax
+    mov         .thno,ebx
+    imul        eax,ebx
+    mov         .ymin,eax
+    add         eax,.unit
+    mov         .ymax,eax
+
+
+
+    mov           eax,[xres_vard]
+    movzx         ebx,ax
+    shr           eax,16
+    mov           .yres,eax
+    mov           .xres,ebx
+    movaps        xmm7,xmm0
+    mov           .y0sM,dword 4000.571  ; scale vars
+    mov           .x0sM,9000.287
+    shufps        xmm7,xmm7,0
+    movlps        xmm6,.y0sM
+    movaps        xmm5,[f500x3]
+    mulps         xmm5,xmm7
+    addps         xmm6,xmm7
+    rcpps         xmm6,xmm6
+    movlps        .y0sM,xmm6
+    movaps        xmm1,[margin]
+    mulps         xmm1,xmm7
+    mov           .cons20,0.48           ; x
+    mov           .cons12,dword 1.12    ; y
+    movaps        xmm0,[eps2]
+    movaps        xmm1,xmm0
+    addps         xmm0,xmm0
+    addps         xmm0,xmm0
+    mulps         xmm0,xmm7
+    movlps        xmm6,.cons12
+    subps         xmm6,xmm0
+    movlps        .cons12,xmm6
+    movaps        xmm4,[const4]
+
+    mov           eax,.ymin
+    mov           .pixyM,eax
+  .agyM:
+    xor           eax,eax
+    mov           .pixxM,eax
+  .agxM:
+    movups        xmm2,.cons12
+    movaps        xmm5,xmm2
+    movhlps       xmm2,xmm2
+    cvtdq2ps      xmm2,xmm2  ; .pixyM
+    movlps        xmm3,.y0sM
+    mulps         xmm2,xmm3
+    subps         xmm2,xmm5
+
+    xor           eax,eax    ; iter
+    mov           .x,eax
+    mov           .y,eax
+
+  .nxxM:
+    lea           ebx,.y
+    call          mandel
+    imul          eax,10001
+    mov           edi,.pixyM
+    mov           ebx,.xres
+    imul          edi,ebx
+    add           edi,.pixxM
+;    and          edi,TEXTURE_SIZE
+    shl           edi,2
+    add           edi,[new_tex_ptr]
+    cld
+    stosd
+    inc           .pixxM
+
+
+    mov           eax,.ymax
+    cmp           .pixxM,ebx
+    jl            .agxM
+    inc           .pixyM
+    cmp           .pixyM,eax
+    jl            .agyM
+
+
+
+
+    mov           esp,ebp
+    pop           ebp
+ret
+;===============================
+
+
+mandel:
+; in:
+;  ebx = ptr to x, y
+;  xm2 = .y0M ; .x0M
+; out:
+;  eax - col
+   .y  equ [ebx]
+   .x  equ [ebx+4]
+  .nxxM:
+    movlps        xmm7,.y
+    mulps         xmm7,xmm7
+    movaps        xmm6,xmm7
+    haddps        xmm7,xmm7  ; xm7 =  x*x + y*y
+    movaps        xmm0,xmm7
+    cmpltps       xmm0,xmm4
+    movd          edx,xmm0
+    or            edx,edx
+    jz            .set_pixM
+    hsubps        xmm6,xmm6  ; xm6 = x*x - y*y
+    movlps        xmm7,.x
+    movlps        xmm5,.y
+    mulps         xmm7,xmm5  ; xm7 = x*y
+    addps         xmm7,xmm7
+    punpckldq     xmm7,xmm6  ; xm7 = x*y*2 ; x*x - y*y
+    addps         xmm7,xmm2  ; xm2 = .y0M ; .x0M
+    movlps        .y,xmm7    ; xm5 = x*y*2  + y0  ; x*x - y*y   + x0
+    inc           eax
+    cmp           eax,1000
+    jl            .nxxM
+  .set_black:
+    xor           eax,eax
+  .set_pixM:
+
+ret
+
+;==========================
 generate_texture2:
 .const equ 32
         cld
@@ -4409,13 +4729,13 @@ init_point_lights:
         cvtsi2ss  xmm1,eax
         shufps    xmm1,xmm1,11000000b
         mov       esi,lights_aligned
-        mov       edi,ppoint_light_coords
+        mov       edi,point_light_coords
         mov       ecx,3
       @@:
         movaps    xmm0,[esi]
-        addps     xmm0,[f05x3]
+        mulps     xmm0,[f05x3]
         mulps     xmm0,xmm1
-        addps     xmm0,xmm1
+ ;       addps     xmm0,xmm1
         movaps    [edi],xmm0
         add       esi,64
         add       edi,16

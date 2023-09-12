@@ -61,9 +61,8 @@ triangulize_all_faces:	   ;; tesselate tris
 
 
    xor	    ebx,ebx
-   mov	    edx,1
+   mov	    ecx,1
    cmp	    eax,'tiv'
-   cmove    ecx,edx
    cmovne   ecx,ebx
    mov	    .tiv,ecx
    
@@ -83,6 +82,10 @@ triangulize_all_faces:	   ;; tesselate tris
    malloc   ebx
    mov	    .piv,eax
 
+
+
+
+
    mov	    eax,.points_count_var
    shl	    eax,2
    add	    eax,60
@@ -92,6 +95,25 @@ triangulize_all_faces:	   ;; tesselate tris
    malloc   ebx
    mov	    .piv2,eax
    mov	    .ptr,eax
+
+
+    mov     eax,.edges_count
+    add     eax,.points_count_var
+    mov     .new_vcnt,eax    ; all vertices count
+    add     eax,10
+    shl     eax,2
+    lea     eax,[eax*3]
+    malloc  eax
+    mov     .new_vert_ptr,eax		   ; new vertices and old vertices
+
+   mov	    eax,.triangles_count_var
+   lea	    eax,[eax*3]
+   shl	    eax,4
+   add	    eax,60
+   malloc   eax
+   mov	    .new_tri,eax
+
+
 
   ; make pivot table of edges
    mov	     edi,.piv
@@ -146,18 +168,11 @@ triangulize_all_faces:	   ;; tesselate tris
 
  .enn:
 
-    mov     eax,.edges_count
-    add     eax,.points_count_var
-    mov     .new_vcnt,eax    ; all vertices count
-    add     eax,10
-    shl     eax,2
-    lea     eax,[eax*3]
-    malloc  eax
-    mov     .new_vert_ptr,eax		   ; new vertices and old vertices
+
 
     mov      ecx,.points_count_var
     mov      esi,.points_r_ptr
-    mov      edi,eax
+    mov      edi,.new_vert_ptr ;eax
     mov      ebx,matrix_scaled
     cld
     call     rotary			; for extra accurate
@@ -204,16 +219,10 @@ triangulize_all_faces:	   ;; tesselate tris
    loop     .calc_mid_vert
 
 
-   mov	    eax,.triangles_count_var
-   lea	    eax,[eax*3]
-   shl	    eax,4
-   add	    eax,60
-   malloc   eax
 
-   mov	    .new_tri,eax
 
    mov	    esi,.triangles_ptr
-   mov	    edi,eax
+   mov	    edi,.new_tri ;eax
    mov	    ecx,.triangles_count_var
    lea	    ecx,[ecx*3]
    push     ecx
@@ -223,7 +232,7 @@ triangulize_all_faces:	   ;; tesselate tris
 
    pop	    ecx
    shl	    ecx,2
-   add	    ecx,eax
+   add	    ecx,.new_tri  ;eax
    mov	    .end_new_tri,ecx
    xor	    esi,esi
    
@@ -312,7 +321,7 @@ triangulize_all_faces:	   ;; tesselate tris
   .nxxx:
 
    
-   cmp	    [td_wp_flag],1  ; positive Z only  ?
+   cmp	    [td_wp_flag],1  ; positive Z only check ???
    jne	    .fwd
    mov	    eax,.tri_index
    imul     eax,12

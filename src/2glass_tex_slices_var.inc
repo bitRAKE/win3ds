@@ -216,8 +216,10 @@ glass_tex_line_sl_var:
 	cmpnltss  xmm3,[edx]
 	xorps	  xmm0,xmm3
 	movd	  ebx,xmm0
-	cmp	  ebx,-1
-	je	  @f
+	or	  ebx,ebx
+	jnz	  @f
+    ;	 cmp	   ebx,-1
+    ;	 je	   @f
 	add	  eax,1
 	cmp	  eax,10 ;visable max to 10 slices
 	je	  .skip
@@ -255,10 +257,12 @@ glass_tex_line_sl_var:
 	jne	  .no_reflective
 
 	movaps	  xmm4,xmm0 ; reflective particle of light equation
+	push	  ecx
+	mov	  ecx,6
+      .mml:
 	mulps	  xmm4,xmm4 ; only for first front slice.
-	mulps	  xmm4,xmm4
-	mulps	  xmm4,xmm4
-	mulps	  xmm4,xmm4
+	loop	  .mml
+	pop	  ecx
 	mulps	  xmm4,[eax+48]
 	jmp	  .on_ref
 
@@ -275,9 +279,9 @@ glass_tex_line_sl_var:
 	minps	 xmm5,.mask_255f
 
 	  ; texture coords work
-	movd	 eax,xmm7
-	psrldq	 xmm7,4
-	movd	 ebx,xmm7
+	sub	 esp,8
+	movlps	[esp],xmm7
+	pop	 eax ebx
 	shl	 ebx,TEX_SHIFT
 	add	 eax,ebx
 	shl	 eax,2
@@ -289,18 +293,18 @@ glass_tex_line_sl_var:
 	movq	 xmm6,[ebx]
 	movlps	 xmm1,.xf
 	call	 bi_filter     ; proc in '2bi_fil.inc' file
-	mulps	  xmm5,xmm7
+	mulps	 xmm5,xmm7
 
     ;	 sub	   .gtsvl_sl_c,10
     ;	 neg	   .gtsvl_sl_c
 
-	mov	  eax,.gtsvl_sl_c
-	mov	  ecx,6
-	cmp	  eax,ecx
-	cmova	  eax,ecx
-	shl	  eax,4
-	add	  eax,slices_factor1
-	mulps	  xmm5,[eax]  ;xmm0
+	mov	 eax,.gtsvl_sl_c
+	mov	 ecx,6
+	cmp	 eax,ecx
+	cmova	 eax,ecx
+	shl	 eax,4
+	add	 eax,slices_factor1
+	mulps	 xmm5,[eax]  ;xmm0
      .final:
 
 	minps	  xmm5,.word_max_f

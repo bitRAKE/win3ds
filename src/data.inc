@@ -49,6 +49,31 @@
         .dp    TCHAR     'Depth peeling transparency',0
         .fr    TCHAR     'Fur rendering',0
         .rc    TCHAR     'Ray casted shadows',0
+if 0
+  events:
+   dd    WM_KEYDOWN
+   dd    WM_PAINT
+   dd    WM_SIZE
+   dd    WM_LBUTTONDOWN
+   dd    WM_MOUSEMOVE
+   dd    WM_LBUTTONUP
+   dd    WM_RBUTTONDOWN
+   dd    WM_RBUTTONUP
+   dd    WM_DESTROY
+
+ events_labels:
+   dw      WindowProc.wmkeydown     - WindowProc
+   dw      WindowProc.wmpaint       - WindowProc
+   dw      WindowProc.wmsize        - WindowProc
+   dw      WindowProc.wmlbuttondown - WindowProc
+   dw      WindowProc.wmmousemove   - WindowProc
+   dw      WindowProc.wmlbuttonup   - WindowProc
+   dw      WindowProc.wmrbuttondown - WindowProc
+   dw      WindowProc.wmrbuttonup   - WindowProc
+   dw      WindowProc.wmdestroy     - WindowProc
+   dw      WindowProc.defwindow     - WindowProc
+end if
+
 
     shd_model_addr:
   dw  sh_model.shd   -  sh_model
@@ -115,16 +140,27 @@
     displac_div dd  5800 ;* 3 ; displacement divisior
     rand_seed   dw  0xf2a6
 
-    asc_file_name  db 'object '   ;  ,_,_,_,_,_,_
-    .en:           db  '.asc',0
-    Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
-    .en:           db  '.bin',0
-    off_file_name  db 'object '
-    .en:           db '.off',0
+    Bfile_name     db 'object .3ds',0
     stl_file_name  db 'object '
     .en:           db '.stl',0
+    ply_file_name  db 'object '
+    .en:           db '.ply',0
+    asc_file_name  db 'object '   ;  ,_,_,_,_,_,_
+    .en:           db '.asc',0
+    Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
+    .en:           db '.bin',0
+  ;  off_file_name  db 'object '
+  ;  .en:           db '.off',0
+
+  save_procs:
+    dd     save3ds                  ; situation
+    dd     write_stl
+    dd     write_ply
+    dd     write_asc
+    dd     save_chunks_file
 
     object_cnt     dd 'A'
+
 
 
     plane_equation:
@@ -134,9 +170,9 @@
      .D dd 0.0
 
     scale       dd 200.0
-    scale_plus  dd 1.2
-    scale_minus dd 0.8
-    tex_scale   dd 255.0
+    scale_plus  dd 1.2         ;
+    scale_minus dd 0.8         ;
+    tex_scale   dd 255.0       ;
 
     bbuffer_ptr    dd Bbufferv
     inf_screen_ptr dd Info_screen
@@ -198,7 +234,7 @@
     tri_area_y2     dd 2000.0     ; /
 
 
-    ppoint_light_coords:
+    point_light_coords:
               dd 50.0
               dd 50.0
               dd 215.0
@@ -235,7 +271,7 @@
   lights_aligned_end:
 
      aprox:          dd 1.1, 1.1, 1.1, 1.1
-     slices_factor1: dd 0.85, 0.85, 0.85, 0.85
+     slices_factor1: dd 1.1, 1.1, 1.1, 1.1
      slices_factor2: dd 0.5, 0.5, 0.5, 0.5
      slices_factor3: dd 0.35, 0.35, 0.35, 0.35
      slices_factor4: dd 0.3, 0.3, 0.3, 0.3
@@ -290,6 +326,12 @@ zero_hgst:                       ;  | > dont change order
 f05x3:     dd 3 dup 0.5          ;  |
            dd 0.0                ;  /
 
+
+z_abs_mask:
+           dd 2 dup 0xffffffff
+           dd 0x7fffffff
+           dd 0xffffffff
+
 abs_mask:
            dd 4 dup 0x7fffffff
 
@@ -300,6 +342,7 @@ f500x3:       dd 500.0, 500.0, 500.0, 0.0
 
 z_minus_mask:
               dd 0,0,0x80000000,0
+
 
 tex_m2:
               dd 4 dup 510.0
@@ -344,8 +387,10 @@ end if
  bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
  bump_trunc:     dd  4 dup  TEXTURE_SIZE
  b_shf1:         db 4, 5, 8, 9, 0, 1, 5, 6
- b_shf2:         db 6, 7, 10, 11, 9, 10, 2, 3
 
+ b_shf2:         db 6, 7, 10, 11, 9, 10, 2, 3
+ shuf_bifil:       db 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
+align 16
 margin:     dd 3 dup 0.03
             dd 0
 eps:
@@ -381,6 +426,9 @@ include 'tpot_rect.txt'
 include 'tcup_rect.txt'
     ffd_rect:
 include 'ffd2_rect.txt'
+
+ply_header:
+include  'ply.inc'
 
 long_pipe_segs_c      dd 4
 long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
@@ -420,8 +468,8 @@ filter     TCHAR   '3ds objects (*.3ds)',0,'*.3ds',0,\
                    'All files (*.*)',0,'*.*',0,0
 _not3ds    TCHAR   'Not an 3d object file or read error.',0
 _notraw    TCHAR   'Not an RAW 512X512 file or read error.',0
-filter_tex TCHAR   'raw file 512X512 (*.raw)',0,'*.raw',0,\
-                   'bmp file (*.bmp)',0,'*.bmp',0,\
+filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
+                   'raw file 512X512 (*.raw)',0,'*.raw',0,\
                    'All files (*.*)',0,'*.*',0,0
 
 ; Sanctssimi Cordis Christi section |+++++++++++++++++++++++++++++
@@ -447,36 +495,76 @@ dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
 ;dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
 
     hrt_points_count = ($-hrt_points)/6
-dd -1
+;dd -1
     hrt_triangles:
-dw 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
-dw 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
+db 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
+db 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
 ;crux
-dw 22,21,23, 24,23,21, 25,24,14, 14,24,15, 24,18,15, 18,24,21, 21,20,18, 19,18,20
-dw 16,15,18, 17,16,18
+db 22,21,23, 24,23,21, 25,24,14, 14,24,15, 24,18,15, 18,24,21, 21,20,18, 19,18,20
+db 16,15,18, 17,16,18
 ;cordis next layer
-dw 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
-dw 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
+db 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
+db 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
 ; crux next layer
-dw 47,48,49, 49,50,47, 50,51,40, 50,40,41, 50,41,44,  41,42,44
-dw 42,43,44, 44,47,50, 46,47,44, 44,45,46
+db 47,48,49, 49,50,47, 50,51,40, 50,40,41, 50,41,44,  41,42,44
+db 42,43,44, 44,47,50, 46,47,44, 44,45,46
 ;border cordis
-dw 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
-dw 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
-dw 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
+db 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
+db 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
+db 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
 ;border crux
-dw 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
-dw 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
-dw 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
-dw 14,40,51
+db 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
+db 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
+db 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
+db 14,40,51
 ;crown
 ;dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
 ;dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
 ;thorns
 ;dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
-    hrt_triangles_count = (($-hrt_triangles)/6)
-dd -1
+    hrt_triangles_count = (($-hrt_triangles)/3)
+;dd -1
 ;;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+fire:
+if 0
+dd 661.4678955, 798.5758056, -19.7527694
+dd 672.2435302, 796.2927246, -55.6422843
+dd 711.9502563, 794.4627685, -78.1630706
+dd 761.9935302, 793.9431152, -76.7578582
+dd 798.9449462, 794.9774169, -52.0706710
+dd 805.5247802, 797.0811157, -15.6680145
+dd 778.6690673, 799.2697753, 15.4011802
+dd 730.9407958, 800.5185546, 26.6058864
+dd 684.6557617, 800.2446289, 12.7218399
+dd 407.3766174, 226.9536132, 65.2030029
+dd 403.4552307, 220.9008483, -93.2537002
+dd 576.2279663, 218.2225036, -210.7883758
+dd 828.1914062, 219.4314880, -229.4467315
+dd 1028.7810058, 222.6597290, -130.3707122
+dd 1108.3892822, 226.6827392, 36.4119262
+dd 1022.7882080, 230.6943359, 180.8993682
+dd 801.8339233, 233.2581176,  240.0204620
+dd 563.2384643, 232.2766113,  194.7586669
+fireFacelist:
+db  0,  1 , 9
+db 10,  9 , 1
+db  1,  2 , 10
+db 11,  10, 2
+db  2,  3 , 11
+db 12,  11, 3
+db  3,  4 , 12
+db 13,  12, 4
+db  4,  5 , 13
+db 14,  13, 5
+db  5,  6 , 14
+db 15,  14, 6
+db  6,  7 , 15
+db 16,  15, 7
+db  7,  8 , 16
+db 17,  16, 8
+db  8,  9 , 17
+db  0,  9 , 8
+end if
 
 ;tetrahedron
     tetra_points_r:
@@ -485,12 +573,12 @@ dd  1.0, -1.0, 1.0
 dd  0.0,  1.0, 0.0
 dd  0.0, -1.0,-1.0
     tetra_points_count = 4
-dd -1 ;<- end marker
+;dd -1 ;<- end marker
 
     tetra_triangles:
 dw 0,1,2, 2,3,0, 2,1,3,  1,0,3
     tetra_triangles_count = 4
-dd -1 ;<- end marker
+;dd -1 ;<- end marker
 
     tetra_tex_points:
     dw 1,256, 511,511, 511,1
@@ -499,7 +587,7 @@ dd -1 ;<- end marker
     dw 1,256, 511,511, 511,1
     dd -1
 
- Bfile_name    db 'object .3ds',0
+
 
 font_table:
 file 'font8x16.bmp'
@@ -509,24 +597,25 @@ file 'font8X9.bmp'
    ; horizontal line info for first stage
    ; triangles render routines
 
-hgrdt   dd  horizontal_tex_grd_line
-blt     dd  bump_tex_line_z; 8
-sshl    dd  stencil_slices_line
-shll    dd  stencil_line
-cssl    dd  counter_slices_line
-shal    dd  shadow_line
+hgrdt    dd  horizontal_tex_grd_line
+blt      dd  bump_tex_line_z; 8
+sshl     dd  stencil_slices_line
+shll     dd  stencil_line
+cssl     dd  counter_slices_line
+shal     dd  shadow_line
 
-sli_var dd  st_sl_var_line              ;   \
-shdl    dd  ray_shd_l                   ;    \
-furl    dd  fur_real_phong_line_z       ;    |
-gtsv    dd  glass_tex_line_sl_var       ;    |
-gtsl    dd  glass_tex_line_sl           ;    |  dont change order
-gltl    dd  glass_tex_line              ;    |
-glas    dd  glass_line                  ;    |
-bilf    dd  r_phg_bf_line_z             ;    /
-rplc    dd  real_phg_line_col           ;   /
-
-render_optss:      ; renedring options each render mode - 2 bytes
+sli_var  dd  st_sl_var_line              ;   \
+shdl     dd  ray_shd_l                   ;    \
+furl     dd  fur_real_phong_line_z       ;    |
+gtsv     dd  glass_tex_line_sl_var       ;    |
+gtsl     dd  glass_tex_line_sl           ;    |  dont change order
+gltl     dd  glass_tex_line              ;    |
+glas     dd  glass_line                  ;    |
+bilf     dd  r_phg_bf_line_z             ;    /
+rplc     dd  real_phg_line_col           ;   /
+;bifi_avx dd r_phg_bf_line_z_avx
+render_optss:
+                   ; renedring options each render mode - 2 bytes
                    ; sec byte - threads count
 
    db 01000000b, 2   ; point light wit shd
@@ -557,8 +646,8 @@ menu_jmp_table_ptr:
    dw buttons.nx7             - buttons
    dw buttons.nx8             - buttons
    dw buttons.nx9             - buttons
-   dw buttons.nx10            - buttons
-   dw 0  ;buttons.nx11        - buttons
+   dw 0  ;buttons.nx10            - buttons
+   dw buttons.nx11            - buttons
    dw 0  ;buttons.nx12        - buttons
    dw buttons.nx13            - buttons
    dw buttons.nx14            - buttons
@@ -605,7 +694,7 @@ menu_jmp_table_ptr:
    dw buttons.nx55            - buttons
    dw buttons.nx56            - buttons
    dw buttons.nx57            - buttons
-   dw buttons.nx58            - buttons
+   dw 0 ;buttons.nx58            - buttons
    dw 0 ;buttons.nx59  ; shado- buttonsw
    dw buttons.nx57            - buttons
    dw buttons.nx61            - buttons
@@ -729,7 +818,7 @@ menu_data:
                dw 85               ; x2
                dw 180
                db 'texture   ',0
-               db 3
+               db 4
      tex_flag  db 0
                dd tex_f
                dw 9
@@ -742,9 +831,9 @@ menu_data:
                dw 85               ; x2
                dw 200
                db 'save obj. ',0
-               db 2
-     sav_flag  db 0
-               dd -1
+               db 5
+    save_flag  db 0
+               dd sav_f
                dw 10
                dw VK_F8
                dw 0
@@ -754,12 +843,12 @@ menu_data:
                dw 202              ; y1
                dw 85               ; x2
                dw 220
-               db 'run / stop',0
-               db 2
-  ccounter_inc db 1
-               dd run_st_f
-               dw 11
-               dw VK_F11
+               db 'process   ',0   ; label
+               db 255              ; max flag  + 1 , if = 255, no flag
+  process_flag db 0                ; flag
+               dd -1               ; offset to flags description
+               dw 11              ; button number
+               dw 0 ;0x4e
                dw 0
 
                dw 0
@@ -978,8 +1067,8 @@ speed_flag     db 0                ; flag
                dw 42               ; y1
                dw 340              ; x2
                dw 60               ; y2
-               db 'Long pipe ',0   ; label
-               db 3                ; max flag  + 1 , if = 255, no flag
+               db 'Lpipe/SplW',0   ; label
+               db 4                ; max flag  + 1 , if = 255, no flag
   lpipe_flag   db 0                ; flag
                dd lpipe_f          ; offset to flags description
                dw 27               ; button number
@@ -1007,7 +1096,7 @@ speed_flag     db 0                ; flag
                dw 340              ; x2
                dw 100              ; y2
                db 'Lp Bez/Bsp',0   ; label
-               db 2                ; max flag  + 1 , if = 255, no flag
+               db 3                ; max flag  + 1 , if = 255, no flag
   lpcurve_tp   db 0                ; flag
                dd lp_cv_type_f     ; offset to flags description
                dw 29               ; button number
@@ -1033,7 +1122,7 @@ speed_flag     db 0                ; flag
                dw 340              ; x2
                dw 140              ; y2
                db 'NextM edit',0   ; label   ; next mesh edit
-               db 4                ; max flag  + 1 , if = 255, no flag
+               db 5               ; max flag  + 1 , if = 255, no flag
  NextMed_flag  db 0                ; flag
                dd nx_ed_f          ; offset to flags description
                dw 31               ; button number
@@ -1115,9 +1204,9 @@ speed_flag     db 0                ; flag
                     dw 242              ; y1
                     dw 85               ; x2
                     dw 260              ; y2
-                    db '          ',0   ; label
+                    db 'March shd ',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
-   rd_ed_flag       db 0                ; flag
+   march_sh_flag    db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 37               ; button number
                     dw 0x1e
@@ -1408,13 +1497,16 @@ speed_flag     db 0                ; flag
                     dw 262              ; y1
                     dw 340              ; x2
                     dw 280              ; y2
-                    db 'save stl  ',0   ; label
-                    db 255                ; max flag  + 1 , if = 255, no flag
-       off_flag     db 0                ; flag
-                    dd -1         ; offset to flags description
-                    dw 58               ; button number
-                    dw 0 ;0x4e
+                    db 'run / stop',0
+                    db 2
+       ccounter_inc db 1
+                    dd run_st_f
+                    dw 58
+                    dw VK_F11
                     dw 0
+
+
+
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1487,9 +1579,9 @@ speed_flag     db 0                ; flag
                     dw 382              ; y1
                     dw 340              ; x2
                     dw 400              ; y2
-                    db '          ',0   ; label
+                    db 'From tex  ',0   ; label
                     db 1                ; max flag  + 1 , if = 255, no flag
-     from_tex_flag  db 0                ; flag
+     from_tex_fla   db 0                ; flag
                     dd -1  ;of_on_f          ; offset to flags description
                     dw 64               ; button number
                     dw 0 ;0x4e
@@ -1498,6 +1590,14 @@ speed_flag     db 0                ; flag
 
 
                dw -1  ; <- end flag
+
+sav_f:
+   db  '3ds ',0
+   db  'stl ',0
+   db  'ply ',0
+   db  'asc ',0
+   db  'chun',0
+
 chu_oper_f:
    db  'off ',0
    db  'invr',0
@@ -1518,6 +1618,7 @@ nx_ed_f:
      db 'Nx.o',0
      db 'chun',0
      db 'whol',0
+     db 'area',0
 tes_f:
      db 'tesA',0
      db 'Whol',0
@@ -1531,6 +1632,7 @@ normals_f:
 lp_cv_type_f:
      db 'Bezr',0
      db 'Bspl',0
+     db 'CatR',0
 
 lp_segs_f:
      db ' 2  ',0
@@ -1540,7 +1642,9 @@ lp_segs_f:
 lpipe_f:
      db 'off ',0
      db 'edit',0
-     db 'calc',0
+     db 'calP',0
+     db 'calW',0
+
 speed_f:
      db 'idle',0
      db 'full',0
@@ -1608,6 +1712,7 @@ bumps_f:
 tex_f:
      db 'str.',0
      db 'xor ',0
+     db 'mand',0
      db 'none',0
 run_st_f:
     db  'stop',0
@@ -1735,6 +1840,7 @@ run_st_f:
     hthread13       rd 1
     hthread14       rd 51
 
+    ABI_regs:        rd 4 ; ebx esi edi
 
 
     whole_xres      dw ?
@@ -1742,11 +1848,11 @@ run_st_f:
     xres_vard:
     xres_var        dw ?
     yres_var        dw ?
-    File_ptr       dd ?
-    File_tex_ptr   dd ?
+    File_ptr        dd ?
+    File_tex_ptr    dd ?
 
-    EndFile        dd ?
-
+    EndFile         dd ?
+ ;   file_buff       dd ?
     edges_coll_count     dd ?
     inner_vert_number    dd ?
 
@@ -1757,7 +1863,7 @@ run_st_f:
     edit_end_y      dw ?   ; /
 
     ; pointers...
-
+    new_tex_ptr                   dd ?
     furs_ptr:                     dd ?  ;,?,?,?
 
     triangles_normals_ptr         dd ?      ; \
@@ -1830,6 +1936,7 @@ run_st_f:
     noise_buff     rb 65536 * 2 + 1024
   ;  fog_seeds     rb (128 * 128 * 64)   + 128
   align 16
+    claud_tex     rb 256 * 256 * 4
     bump_map      rb TEX_X * TEX_Y
     envmap        rd TEX_X * TEX_Y
     color_map:    rd TEX_X * TEX_Y

@@ -112,7 +112,7 @@ ray_shd_l:
 	movaps	 .msk_255f,xmm7
 	mov	 .f1,1.0
 	mov	 .lae,lights_aligned_end	 ; label
-	mov	 .pplc,ppoint_light_coords	 ; label
+	mov	 .pplc,point_light_coords	; label
 	mov	 .intersect,intersect_tri	 ; label
 	push	 [points_rotated_ptr]
 	pop	 .prptr

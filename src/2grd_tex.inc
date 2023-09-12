@@ -2,24 +2,15 @@
 
 CATMULL_SHIFT  equ 8
 ROUND equ 8
-; procedure drawing textured triangle with Gouraud shading
-; Z-buffer alghoritm included, Z coord interpolation ----
-; I set the color by this way -- (col1 * col2)/256 ------
-;------------------in - eax - x1 shl 16 + y1 ------------
-;---------------------- ebx - x2 shl 16 + y2 ------------
-;---------------------- ecx - x3 shl 16 + y3 ------------
-;---------------------- esi - pointer to Z-buffer--------
-;---------------------- edx - pointer to texture---------
-;---------------------- Z-buffer filled with floats -----
-;---------------------- edi - pointer to screen buffer---
-;---------------------- xmm0 - lo-> i tex: x1, y2, x2,
-;----------------------               y2, x3, y3 as words
-;---------------------- xmm5 - horizontal line adress
-;---------------------- stack : colors,z ..--------------
+
 
 horizontal_tex_grd_line:
-; in:    - galss tex hor line call conv:
-
+; procedure drawing textured line with Gouraud shading
+; or Gouraud only horizontal line
+; in tex cause bilinear filtering implamented
+;
+; input:  - galss tex horizontal line calling convention
+;
 ;    xmm0 - normal vector 1 ; col1 - floats
 ;    xmm1 - normal vect 2   ; col2 - floats
 ;    xmm3 - lo -> hi tx1, ty1, z1 coords as dwords float
@@ -239,11 +230,12 @@ horizontal_tex_grd_line:
         mov     esp,ebp
 
 ret   ; horizontal line
-
+;=====================================================================================
 bi_fil2:
-       ; bilinear filtering transitional proc
-       ; ebx - tex ptr
-
+       ; bilinear filtering  proc
+       ; in:
+       ;        ebx - tex ptr
+       ;        xmm6 - tex cooefs
         movd      edx,xmm6
         psrldq    xmm6,4
         movd      eax,xmm6

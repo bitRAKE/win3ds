@@ -24,7 +24,6 @@ reverse_mx_3x3:
 ;  push  ebp
 ;  mov	 ebp,esp
 
-
   movups  xmm0,[esi]
   movups  xmm1,[esi+12]
   movaps  xmm5,xmm1
@@ -139,6 +138,7 @@ cross_product:
 
 
 ret
+
 cross_aligned:
       movaps  xmm0,[esi]
       movaps  xmm2,[edi]
@@ -153,6 +153,7 @@ cross_aligned:
       subps   xmm0,xmm1
       movaps  [ebx],xmm0
 ret
+
 cross_reg:
 ; src1 - xmm0
 ; src2 - xmm1
@@ -203,7 +204,8 @@ ret
 
 
 make_matrixx:
-; in:  eax, ebx, edx  - rot params;  edi - ptr to  desired matrix
+; in:	  eax, ebx, edx  - rot params;
+; out:	  edi - ptr to	desired matrix
 
     mov 	ecx,sin_cos_tab256
     movzx	edx,dl ;0xff
@@ -222,12 +224,10 @@ make_matrixx:
     shufps	xmm0,xmm0,10110001b
     shufps	xmm1,xmm1,10110001b
 
-;    movups	 .sinzx,xmm0
     ; xm1 - l->h  sinx, cosx
     ; xm0 - l->h  sinz, cosz siny cosy
-
-    call	make_rotation_matriX
-   ; edi -  desired matrix
+   call        make_rotation_matriX
+  ; edi -  desired matrix
 
 
 ret
@@ -325,7 +325,6 @@ rotary:
 
 
 ret
-
 
 
 

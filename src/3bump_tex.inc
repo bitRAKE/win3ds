@@ -1,28 +1,31 @@
 CATMULL_SHIFT = 8
 ROUND equ 8
-;------- Big thanks to Mikolaj Feliks for absolutely great--------------
-;------- DOS 13h mode demos --------------------------------------------
-;------- Procedure draws bump triangle with texture, I use -------------
-;--------Catmull Z-buffer algorithm- (Z coordinate interpolation)-------
-;--------I calc texture pixel by this way: col1*col2/256 ---------------
+;-------  Procedure draws bump triangle with texture --------------------
+;-------- calc texture pixel by :: col1*col2/256 ------------------------
+;-------- proc also used as trampoline code to other rendering models ---
+;
+; to do:
+;   avoid convert float-integer ::: integer-float
+;   wider cooficientes for parameters passing:: 16bit integer to 32 float
+;
 bump_tex_triangle_z:
-;------------------in - eax - x1 shl 16 + y1 -----------
-;---------------------- ebx - x2 shl 16 + y2 -----------
-;---------------------- ecx - x3 shl 16 + y3 -----------
-;---------------------- edx - pointer to bump map-------
-;---------------------- esi - pointer to env map--------
-;---------------------- edi - pointer to screen buffer--
-;---------------------- xmm7 - dword horizontal line ---
-;----------------------         proc adress + marker as
-;----------------------         dwords  ----------------
-;---------------------- stack : bump coordinates--------
-;----------------------         environment coordinates-
-;----------------------         Z position coordinates--
-;----------------------         pointer to Z buffer-----
-;----------------------         pointer to texture------
-;----------------------         texture coordinates-----
-;-- Z-buffer - filled with coordinates as dword --------
-;-- (Z coor. as word) shl ROUND ------------------------
+;--------in - eax - x1 shl 16 + y1 -------------------------------
+;------------ ebx - x2 shl 16 + y2 -------------------------------
+;------------ ecx - x3 shl 16 + y3 -------------------------------
+;------------ edx - pointer to bump map---------------------------
+;------------ esi - pointer to env map----------------------------
+;------------ edi - pointer to screen buffer----------------------
+;------------ xmm7 - dword horizontal line -----------------------
+;------------         proc adress + marker as --------------------
+;------------         dwords  ------------------------------------
+;------------ stack : bump coordinates----------------------------
+;------------         environment coordinates---------------------
+;------------         Z position coordinates----------------------
+;------------         pointer to Z buffer-------------------------
+;------------         pointer to texture--------------------------
+;------------         texture coordinates-------------------------
+;-- Z-buffer - filled with coordinates as dword ------------------
+;-- (Z coor. as word) shl ROUND ----------------------------------
 
 .b_x1   equ ebp+8   ; procedure don't save registers !!!
 .b_y1   equ ebp+10  ; each coordinate as word
@@ -507,6 +510,8 @@ ret   54
 
 ret
 
+;================================================================
+
 bump_tex_line_z:
 ;        xmm0 - .ty1, .tx1, .ey1, ex1
 ;        xmm1 - .ty2, .tx2, .ey2, ex2
@@ -552,8 +557,8 @@ bump_tex_line_z:
 .temp_esi  equ dword[ebp-84]
 .xres      equ dword[ebp-88]
 .draw_flag equ byte[ebp-89]
-        mov     ebp,esp
 
+        mov     ebp,esp
         cmp     cx,.y_min
         jl      .bl_end
         cmp     cx,.y_max
@@ -585,8 +590,6 @@ bump_tex_line_z:
         mov     ebx,.x2
         sub     ebx,.x1
 
-
-     ;   sub       esp,86
 
        mov       .tsiz,dword TEXTURE_SIZE
        mov       .tex_x,TEX_X
@@ -771,15 +774,11 @@ bump_tex_line_z:
 
 
         lodsd
-   ;     cmp     [draw_flag],3
-   ;     je      .tex_only
         cmp     .draw_flag,4
         je      .only_bump
 
         mov     esi,.temp_esi
-     ;  bump = tex coords
-    ;    shl     esi,2
-    ;    add     esi,.tex_map
+    ;   bump = tex coords
 
 
         movd       xmm0,eax
@@ -796,7 +795,8 @@ bump_tex_line_z:
         stosd
         jmp        .skip
       .tex_only:
- if 0
+if 0
+        ; attempt for bilinera filtering.....
         movdqu    xmm7,.cey
      ;   pshufd  xmm7,xmm7,01001110b
         cvtdq2ps  xmm7,xmm7
@@ -821,21 +821,16 @@ bump_tex_line_z:
         mov       ebx,.tex_map
         cmp       .draw_flag,3
         cmove     ebx,.emap
-    ;     mov        ecx,.tsiz
-        call       bi_fil2
+        call      bi_fil2
 end if
         mov        edi,.c_scr
         mov        esi,.temp_esi
-     ;   packuswb   xmm7,xmm7
-     ;   movd       [edi],xmm7
-
         movsd
       .skip:
         add        dword .czbuff,4
         add        dword .c_scr,4
         movdqu     xmm7,.cey
         movdqu     xmm6,.dey
-
         paddd      xmm7,xmm6
         mov        eax,.dz
         movdqu     .cey,xmm7

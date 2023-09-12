@@ -12,9 +12,32 @@ macro mfree arg1
  ;   mov     eax,arg1
  ;   call    mfree_proc
  ;   pop     eax
-    invoke  VirtualFree ,arg1 ,0 , MEM_RELEASE
+ ;   push     eax
+    mov      eax,arg1
+    call     mfree_proc
+ ;   pop      eax
+  ;  pop_abi_regs
+  ;  invoke  VirtualFree ,arg1 ,0 , MEM_RELEASE
+  ;  push_abi_regs
 }
 
+macro pop_abi_regs
+{
+
+; push	  esi esi edi ebx
+;  movups  xmm0,[esp]
+;  movups  [ABI_regs],xmm0
+;  add	   esp,16
+}
+
+macro push_abi_regs
+{
+;  movups  xmm0,[ABI_regs]
+;  sub	   esp,16
+;  movups  [esp],xmm0
+;  pop	   ebx edi esi esi
+
+}
 
 macro dbg_ptr arg1
 {
