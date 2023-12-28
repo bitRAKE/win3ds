@@ -284,6 +284,7 @@ glass_tex_line_sl_var:
 	pop	 eax ebx
 	shl	 ebx,TEX_SHIFT
 	add	 eax,ebx
+	and	 eax,TEXTURE_SIZE
 	shl	 eax,2
 	add	 eax,.gtsvl_tx_ptr
 	mov	 ebx,eax

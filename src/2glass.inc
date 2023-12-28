@@ -2,12 +2,10 @@
 ; http://macgub.co.pl, macgub@macgub.co.pl
 
 ROUND2 equ 10
-
-;----procedure render glass like triangle with z coord --
-;----interpolation ( Catmull alghoritm )-----------------
-;----I normalize normal vector in every pixel -----------
-
-; first stage - look at 'glass_tex_tri' proc
+;-- procedure render glass like triangle with z coord --
+;-- interpolation ( Catmull alghoritm )-----------------
+;-- I normalize normal vector in every pixel -----------
+;-- first stage - look at 'glass_tex_tri' proc
 
 glass_line:
 
@@ -19,12 +17,12 @@ glass_line:
 ;    xmm3 - lo -> hi z1, z2 coords as dwords floats
 ;    xmm2 - lo -> hi y_min, y_max, x_min, x_max
 ;	    as dword integers
-;    eax - x1
-;    ebx - x2
-;    ecx - y
-;    edx - stencil buff ptr
-;    edi - screen buffer
-;    esi - z buffer ===> not needed in glass rendering
+;    eax  - x1
+;    ebx  - x2
+;    ecx  - y
+;    edx  - stencil buff ptr
+;    edi  - screen buffer
+;    esi  - z buffer ===> not needed in glass rendering
 
    push  ebp
    mov	 ebp,esp
@@ -40,14 +38,14 @@ glass_line:
  .z1	  equ [ebp-64]
 ; .screen equ [ebp-68]
 ; .zbuff  equ [ebp-72]
- .x_max  equ [ebp-74]
- .x_min  equ [ebp-76]
- .y_max  equ [ebp-78]
- .y_min  equ [ebp-80]
- .dn	 equ [ebp-96]
- .y	 equ [ebp-100]
- .lae	 equ [ebp-104]
- .la	 equ [ebp-108]
+ .x_max   equ [ebp-74]
+ .x_min   equ [ebp-76]
+ .y_max   equ [ebp-78]
+ .y_min   equ [ebp-80]
+ .dn	  equ [ebp-96]
+ .y	  equ [ebp-100]
+ .lae	  equ [ebp-104]
+ .la	  equ [ebp-108]
 
 	mov	 .y,ecx
 	packssdw xmm2,xmm2

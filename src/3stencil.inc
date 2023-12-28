@@ -76,8 +76,8 @@ stencil_tri:
 	pslldq	  xmm4,2
 	pslldq	  xmm2,2
 
-	por	  xmm0,xmm4
-	por	  xmm3,xmm2
+	orps	  xmm0,xmm4
+	orps	  xmm3,xmm2
 
 	movaps	  xmm2,xmm0
 	movaps	  xmm4,xmm3

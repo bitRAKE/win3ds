@@ -1,5 +1,5 @@
 
-   prompt_edges        db  'Calculating edges ..',0
+   prompt_edges:       db  'Calculating edges ..',0
    prompt_norm         db  'Calculating normals ..',0
    prompt_displ        db  'Making displacement ..',0
    prompt_tri          db  'Do triangulation ..',0
@@ -75,7 +75,7 @@ if 0
 end if
 
 
-    shd_model_addr:
+shd_model_addr:
   dw  sh_model.shd   -  sh_model
   dw  sh_model.fl    -  sh_model
   dw  sh_model.gr    -  sh_model
@@ -100,8 +100,6 @@ end if
   dw  sh_model.fr    -  sh_model
   dw  sh_model.rc    -  sh_model
 
-
-
     inner_vert_ptr       dd 0
     chunks_ptr           dd 0
     edges_intersect_ptr  dd 0
@@ -111,36 +109,31 @@ end if
     isAVX                db 0     ; CPU features
     isSSE42              db 0
 
-  ;  bezier_mark          db 0     ; mark if Bezier patches switched
-
-  ;  do_submit     db 0 ; whole transform object fro rotated to base poits_r
-                        ; kind of capture ...
     chunks_count         dd 0
-
     convert_muler:
     dd 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000
     XYZpartices:
     db 'X','Y','Z'
     counter dd 0
     peeling_particle dd 0.1
-    tex_x_div2f: dd  0.5
-    tex_y_div2f  dd  0.5
-    tex_x_div2:  dd  TEX_X / 2
-    tex_y_div2   dd  TEX_Y / 2
+    tex_x_div2f:     dd  0.5
+    tex_y_div2f      dd  0.5
+    tex_x_div2:      dd  TEX_X / 2
+    tex_y_div2       dd  TEX_Y / 2
+    i9               dd  9
+    i10              dw  10
+    i1000            dd  1000
+    irecipr3         dd  0x55555555
+    env_const        dd  1.05
+    two_pi           dd  6.2831853
+    pi               dd  3.14
+    dot_max:         dd  1.0
+    dot_min:         dd  0.0
+    displac_div      dd  5800 ;* 3 ; displacement divisior
+    rand_seed        dd  0x128ef7a  ;f2a6daf2
 
-    i9          dd  9
-    i10         dw  10
-    i1000       dd  1000
-    irecipr3    dd  0x55555555
-
-    env_const   dd  1.05
-    two_pi      dd  6.2831853
-    dot_max:    dd  1.0
-    dot_min:    dd  0.0
-    displac_div dd  5800 ;* 3 ; displacement divisior
-    rand_seed   dw  0xf2a6
-
-    Bfile_name     db 'object .3ds',0
+    Bfile_name     db 'object '
+    .en            db '.3ds',0
     stl_file_name  db 'object '
     .en:           db '.stl',0
     ply_file_name  db 'object '
@@ -149,31 +142,23 @@ end if
     .en:           db '.asc',0
     Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
     .en:           db '.bin',0
-  ;  off_file_name  db 'object '
-  ;  .en:           db '.off',0
 
   save_procs:
-    dd     save3ds                  ; situation
+    dd     save3ds
     dd     write_stl
     dd     write_ply
     dd     write_asc
     dd     save_chunks_file
-
-    object_cnt     dd 'A'
-
-
-
+    object_cnt     db 'A'
     plane_equation:
      .A dd 0.5
      .B dd 0.5
      .C dd 1.0
      .D dd 0.0
-
-    scale       dd 200.0
-    scale_plus  dd 1.2         ;
-    scale_minus dd 0.8         ;
-    tex_scale   dd 255.0       ;
-
+    scale          dd 200.0
+    scale_plus     dd 1.2         ;
+    scale_minus    dd 0.8         ;
+    tex_scale      dd 255.0       ;
     bbuffer_ptr    dd Bbufferv
     inf_screen_ptr dd Info_screen
     next_varw:
@@ -191,49 +176,37 @@ end if
     NextScaleZero    dw BYRES/2
     NextRotatZero:   dw BYRES - 10 ,   20
     NextScaleXYZero: dw BYRES/2 + 12, BYRES/2
-
     NextBendZero:    dw 12   , BYRES/2
                      dw BYRES/2  - 12 , BYRES/2
                      dw BYRES/2  + 24 , BYRES/2
                      dw BYRES    - 24 , BYRES/2
 
 ;---------not change order above
-
     minWinX          dd BXRES + 40      ;  \
     minWinY          dd BYRES + 40      ;  /  dont change order
-
     NextCurvConst:   dd NEXT_CURV_NUMB/2 ,  NEXT_CURV_NUMB/2
-
     NextMotion         dw 0
     NextPointsCount    dd 0
     NextTrianglesCount dd 0
-
     tex_button_pres    db 0  ; various marks
     do_submit          db 0
     greatest_chunk     dd 0
     piD128:
-    one_deg     dd   0.024543692
-
-    main_rotary:
-                dd 0
-                dd 0
-                dd 0
-
-    all_lights_size dw lightsend-lights
-
-    align 16
-
-    xxadd:
-                dd   ?  ;XRES/2
+    one_deg            dd   0.024543692
+    main_rotary:       dd 0, 0, 0
+    all_lights_size    dw lightsend-lights
+  align 16
+    xxaddi:
+    xxadd:      dd   ?  ;XRES/2
+    yyaddi:
     yyadd       dd   ?  ;YRES/2
+    zaddi:
     zzadd       dd 0
                 dd 0
     tri_area_x1:    dd 7.0        ; \       ; triangulize area
     tri_area_y1     dd 7.0        ; |>
     tri_area_x2:    dd 2000.0     ; |>  dont change order
     tri_area_y2     dd 2000.0     ; /
-
-
     point_light_coords:
               dd 50.0
               dd 50.0
@@ -251,7 +224,7 @@ end if
               dd 0.0
 
   lights_aligned:
-    .light_vect  dd   0.0, 0.0, -1.0, 0.0
+    .light_vect  dd   0.1, 0.1, -1.0, 0.0
     .light_c_o:                     ;   +16
                  dd   50.0, 49.0, 44.0, 0.0
     .light_c_min:                   ;   +32
@@ -279,21 +252,18 @@ end if
      slices_factor6: dd 0.2, 0.2, 0.2, 0.2
      slices_factor7: dd 0.1, 0.1, 0.1, 0.1
 
-
-    ffd_scale:  dd 4 dup 1.0     ;  \   dont change
-    ffd_center: dd 4 dup 0       ;  /   order
+    ffd_scale:       dd 4 dup 1.0     ;  \   dont change
+    ffd_center:      dd 4 dup 0       ;  /   order
 
     blur_sub:
     sli_cnt_const:
        dd 0x01010101, 0x01010101, 0x01010101, 0x01010101
-
     muler1234:
     const1234:
        dd 1.0
        dd 2.0
        dd 3.0
        dd 4.0
-
     muler0_7:
     muler0123:
        dd 0.0
@@ -304,12 +274,12 @@ end if
        dd 5.0
        dd 6.0
        dd 7.0
+align 16
 i4x4:
        dd 4, 4, 4, 4
 word_max_f:
 mask_65535f:
        times 4 dd 65535.0
-
 one_hgst_dd:
            dd 0.0, 0.0, 0.0, 1.0
 f2x4:
@@ -325,42 +295,29 @@ zero_hgst:                       ;  | > dont change order
            dd -1,-1,-1,0         ;  |
 f05x3:     dd 3 dup 0.5          ;  |
            dd 0.0                ;  /
-
-
 z_abs_mask:
            dd 2 dup 0xffffffff
            dd 0x7fffffff
            dd 0xffffffff
-
 abs_mask:
            dd 4 dup 0x7fffffff
-
-
-
-f490x3:       dd 490.0, 490.0, 490.0, 0.0
-f500x3:       dd 500.0, 500.0, 500.0, 0.0
+f490x3:    dd 490.0, 490.0, 490.0, 0.0
+f500x3:    dd 500.0, 500.0, 500.0, 0.0
 
 z_minus_mask:
               dd 0,0,0x80000000,0
-
-
 tex_m2:
               dd 4 dup 510.0
 f255d:
-
 mask_255f:
 correct_tex_x4f:
 correct_texf:
-
               dd 4 dup 255.0
 f3:
 const3:
               dd 4 dup 3.0
-
-f1:
 the_one:
 const1:
-minxy:
               dd 4 dup 1.0
 const4:
               dd  4.0, 4.0, 4.0, 4.0
@@ -370,7 +327,6 @@ recipr6:
 constrecipr6:
               dd  4 dup 0.1666666666666667
 constrecip3:  dd  4 dup 0.333333
-
 if 0
 aabb:     ; axis aligned bounding box vars
   .cn1:     dd 1.0,1.0,1.0,0  ; corner1 of box
@@ -381,15 +337,13 @@ aabb:     ; axis aligned bounding box vars
   .cn6:     dd -1.0,1.0,-1.0,0
   .cn7:     dd 1.0,-1.0,-1.0,0
   .cn8:     dd -1.0,-1.0,-1.0,0
-
 end if
 
- bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
- bump_trunc:     dd  4 dup  TEXTURE_SIZE
- b_shf1:         db 4, 5, 8, 9, 0, 1, 5, 6
-
- b_shf2:         db 6, 7, 10, 11, 9, 10, 2, 3
- shuf_bifil:       db 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
+            bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
+            bump_trunc:     dd  4 dup  TEXTURE_SIZE
+            b_shf1:         db  4, 5, 8, 9, 0, 1, 5, 6
+            b_shf2:         db  6, 7, 10, 11, 9, 10, 2, 3
+            shuf_bifil:     db  0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
 align 16
 margin:     dd 3 dup 0.03
             dd 0
@@ -397,18 +351,15 @@ eps:
 epsilon:    dd 4 dup 0.000001
 eps2:       dd 4 dup 0.000002
 epsilon1:   dd 4 dup 0.002
-
 norm_dev:   dd 2 dup 0.0043
 norm_dev2:  dd 2 dup 0.0043
-
 epsilon2    dd 10.0
 
 eps_inter:              ;  \
             dd 0.000001 ;  |  dont change order
-epsminus    dd -0.0001  ;  |
+epsminus:   dd -0.0001  ;  |
 epsone      dd 1.0001   ;  /
 eps3        dd 0.0001
-
     tspoon_nodes:
 include 'tspoon_nodes.txt'
     tpot_nodes:
@@ -418,7 +369,6 @@ include 'tcup_nodes.txt'
     ffd_nodes:
 include 'ffd2_nodes.txt'
     tspoon_rect:
-
 include 'tspoon_rect.txt'
     tpot_rect:
 include 'tpot_rect.txt'
@@ -426,16 +376,13 @@ include 'tpot_rect.txt'
 include 'tcup_rect.txt'
     ffd_rect:
 include 'ffd2_rect.txt'
-
 ply_header:
 include  'ply.inc'
-
 long_pipe_segs_c      dd 4
 long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
 lp_lenght             dd 0
 
   lights:
-
     light_vect      dd   0.0,0.0,-1.0
     light_c_o:                       ; +12
     p_light_o:
@@ -451,10 +398,10 @@ lp_lenght             dd 0
     LIGHT_SIZE = ($-lights)
 
         dd   -0.3,0.3,-1.0         ;   +12
-        dw   1,255,1,0              ;   +20
-        dw   1,1,1,0                ;   +28
+        dw   1,255,1,0             ;   +20
+        dw   1,1,1,0               ;   +28
         dw   255,255,255,0
-        dw   5                      ;   +36
+        dw   5                     ;   +36
 
         dd   0.3,-0.3,-1.0
         dw   13,1,1,0
@@ -474,164 +421,154 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
 
 ; Sanctssimi Cordis Christi section |+++++++++++++++++++++++++++++
     hrt_points:
-;cordis
-dw 125,175,0, 175,175,0, 212,212,0, 250,175,0, 300,175,0, 325,200,0, 325,250,0
-dw 300,300,0, 212,350,0, 125,300,0, 100,250,0, 100,200,0,175,250,-20,250,250,-20
-;crux
-dw 175,125,0, 200,125,0, 200,100,0, 225,100,0, 225,125,0, 250,125,0, 250,150,0
-dw 225,150,0, 225,200,0, 200,200,0, 200,150,0, 175,150,0
-;cordis next layer
-dw 125,175,20, 175,175,20, 212,212,20, 250,175,20, 300,175,20, 325,200,20
-dw 325,250,20, 300,300,20, 212,350,20, 125,300,20, 100,250,20, 100,200,20
-dw 175,250,40, 250,250,40
-;crux
-dw 175,125,20, 200,125,20, 200,100,20, 225,100,20, 225,125,20, 250,125,20
-dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
-;crown
-;dw 50,250,-25, 50,250,25, 100,250,75, 175,250,100,  275,250,100, 350,250,75
-;dw 380,250,25, 380,250,-25,350,250,-75,275,250,-100,175,250,-100, 100,250,-75
-;dw 50,265,-25, 100,265,75, 275,265,100,380,265,25,  350,265,-75, 175,265,-100
-;thorns
-;dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
+      ;cordis
+      dw 125,175,0, 175,175,0, 212,212,0, 250,175,0, 300,175,0, 325,200,0, 325,250,0
+      dw 300,300,0, 212,350,0, 125,300,0, 100,250,0, 100,200,0,175,250,-20,250,250,-20
+      ;crux
+      dw 175,125,0, 200,125,0, 200,100,0, 225,100,0, 225,125,0, 250,125,0, 250,150,0
+      dw 225,150,0, 225,200,0, 200,200,0, 200,150,0, 175,150,0
+      ;cordis next layer
+      dw 125,175,20, 175,175,20, 212,212,20, 250,175,20, 300,175,20, 325,200,20
+      dw 325,250,20, 300,300,20, 212,350,20, 125,300,20, 100,250,20, 100,200,20
+      dw 175,250,40, 250,250,40
+      ;crux
+      dw 175,125,20, 200,125,20, 200,100,20, 225,100,20, 225,125,20, 250,125,20
+      dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
+      ;crown
+      ;dw 50,250,-25, 50,250,25, 100,250,75, 175,250,100,  275,250,100, 350,250,75
+      ;dw 380,250,25, 380,250,-25,350,250,-75,275,250,-100,175,250,-100, 100,250,-75
+      ;dw 50,265,-25, 100,265,75, 275,265,100,380,265,25,  350,265,-75, 175,265,-100
+      ;thorns
+      ;dw 50,250,-50, 75,260,103, 275,240,150, 365,250,25, 350,260,-41, 150,240,-125
 
-    hrt_points_count = ($-hrt_points)/6
-;dd -1
-    hrt_triangles:
-db 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
-db 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
-;crux
-db 22,21,23, 24,23,21, 25,24,14, 14,24,15, 24,18,15, 18,24,21, 21,20,18, 19,18,20
-db 16,15,18, 17,16,18
-;cordis next layer
-db 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
-db 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
-; crux next layer
-db 47,48,49, 49,50,47, 50,51,40, 50,40,41, 50,41,44,  41,42,44
-db 42,43,44, 44,47,50, 46,47,44, 44,45,46
-;border cordis
-db 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
-db 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
-db 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
-;border crux
-db 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
-db 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
-db 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
-db 14,40,51
-;crown
-;dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
-;dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
-;thorns
-;dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
-    hrt_triangles_count = (($-hrt_triangles)/3)
-;dd -1
-;;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-fire:
-if 0
-dd 661.4678955, 798.5758056, -19.7527694
-dd 672.2435302, 796.2927246, -55.6422843
-dd 711.9502563, 794.4627685, -78.1630706
-dd 761.9935302, 793.9431152, -76.7578582
-dd 798.9449462, 794.9774169, -52.0706710
-dd 805.5247802, 797.0811157, -15.6680145
-dd 778.6690673, 799.2697753, 15.4011802
-dd 730.9407958, 800.5185546, 26.6058864
-dd 684.6557617, 800.2446289, 12.7218399
-dd 407.3766174, 226.9536132, 65.2030029
-dd 403.4552307, 220.9008483, -93.2537002
-dd 576.2279663, 218.2225036, -210.7883758
-dd 828.1914062, 219.4314880, -229.4467315
-dd 1028.7810058, 222.6597290, -130.3707122
-dd 1108.3892822, 226.6827392, 36.4119262
-dd 1022.7882080, 230.6943359, 180.8993682
-dd 801.8339233, 233.2581176,  240.0204620
-dd 563.2384643, 232.2766113,  194.7586669
-fireFacelist:
-db  0,  1 , 9
-db 10,  9 , 1
-db  1,  2 , 10
-db 11,  10, 2
-db  2,  3 , 11
-db 12,  11, 3
-db  3,  4 , 12
-db 13,  12, 4
-db  4,  5 , 13
-db 14,  13, 5
-db  5,  6 , 14
-db 15,  14, 6
-db  6,  7 , 15
-db 16,  15, 7
-db  7,  8 , 16
-db 17,  16, 8
-db  8,  9 , 17
-db  0,  9 , 8
-end if
+          hrt_points_count = ($-hrt_points)/6
+      ;dd -1
+   hrt_triangles:
+      db 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
+      db 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
+      ;crux
+      db 22,21,23, 24,23,21, 25,24,14, 14,24,15, 24,18,15, 18,24,21, 21,20,18, 19,18,20
+      db 16,15,18, 17,16,18
+      ;cordis next layer
+      db 26,27,38, 27,28,38, 34,35,38, 35,36,38, 36,37,38, 37,26,38, 38,39,34, 28,29,39
+      db 29,30,39, 30,31,39, 31,32,39, 32,33,39, 33,34,39, 39,38,28
+      ; crux next layer
+      db 47,48,49, 49,50,47, 50,51,40, 50,40,41, 50,41,44,  41,42,44
+      db 42,43,44, 44,47,50, 46,47,44, 44,45,46
+      ;border cordis
+      db 0,1,26, 1,27,26, 1,2,27, 28,27,2, 2,3,28, 29,28,3, 3,4,29, 30,29,4, 4,5,30
+      db 31,30,5, 5,6,31, 32,31,6, 6,7,32, 33,32,7, 7,8,33, 34,33,8, 8,9,34, 35,34,9
+      db 9,10,35, 36,35,10, 10,11,36, 37,36,11, 11,0,37, 26,37,0
+      ;border crux
+      db 14,15,40, 41,40,15, 15,16,41, 42,41,16, 16,17,42, 43,42,17, 17,18,43
+      db 44,43,18, 18,19,44, 45,44,19, 19,20,45, 46,45,20, 20,21,46, 47,46,21
+      db 21,22,47, 48,47,22, 23,24,49, 50,49,24, 24,25,50, 51,50,25, 25,14,51
+      db 14,40,51
+      ;crown
+      ;dw 52,53,64, 53,54,65, 54,55,65, 55,56,66, 56,57,66, 57,58,67, 58,59,67
+      ;dw 59,60,68, 60,61,68, 61,62,69, 62,63,69, 63,64,52
+      ;thorns
+      ;dw 52,64,70, 54,65,71, 56,66,72, 58,67,73, 68,60,74, 69,62,75
+          hrt_triangles_count = (($-hrt_triangles)/3)
+      ;dd -1
+      ;;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+   fire:
+   if 0
+      dd 661.4678955, 798.5758056, -19.7527694
+      dd 672.2435302, 796.2927246, -55.6422843
+      dd 711.9502563, 794.4627685, -78.1630706
+      dd 761.9935302, 793.9431152, -76.7578582
+      dd 798.9449462, 794.9774169, -52.0706710
+      dd 805.5247802, 797.0811157, -15.6680145
+      dd 778.6690673, 799.2697753, 15.4011802
+      dd 730.9407958, 800.5185546, 26.6058864
+      dd 684.6557617, 800.2446289, 12.7218399
+      dd 407.3766174, 226.9536132, 65.2030029
+      dd 403.4552307, 220.9008483, -93.2537002
+      dd 576.2279663, 218.2225036, -210.7883758
+      dd 828.1914062, 219.4314880, -229.4467315
+      dd 1028.7810058, 222.6597290, -130.3707122
+      dd 1108.3892822, 226.6827392, 36.4119262
+      dd 1022.7882080, 230.6943359, 180.8993682
+      dd 801.8339233, 233.2581176,  240.0204620
+      dd 563.2384643, 232.2766113,  194.7586669
+   fireFacelist:
+      db  0,  1 , 9
+      db 10,  9 , 1
+      db  1,  2 , 10
+      db 11,  10, 2
+      db  2,  3 , 11
+      db 12,  11, 3
+      db  3,  4 , 12
+      db 13,  12, 4
+      db  4,  5 , 13
+      db 14,  13, 5
+      db  5,  6 , 14
+      db 15,  14, 6
+      db  6,  7 , 15
+      db 16,  15, 7
+      db  7,  8 , 16
+      db 17,  16, 8
+      db  8,  9 , 17
+      db  0,  9 , 8
+   end if
 
-;tetrahedron
-    tetra_points_r:
-dd -1.0, -1.0, 1.0
-dd  1.0, -1.0, 1.0
-dd  0.0,  1.0, 0.0
-dd  0.0, -1.0,-1.0
+      ;tetrahedron
+          tetra_points_r:
+      dd -1.0, -1.0, 1.0
+      dd  1.0, -1.0, 1.0
+      dd  0.0,  1.0, 0.0
+      dd  0.0, -1.0,-1.0
     tetra_points_count = 4
-;dd -1 ;<- end marker
-
     tetra_triangles:
-dw 0,1,2, 2,3,0, 2,1,3,  1,0,3
+    db 0,1,2, 2,3,0, 2,1,3,  1,0,3
     tetra_triangles_count = 4
-;dd -1 ;<- end marker
-
     tetra_tex_points:
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
-    dd -1
 
+    font_table:
+    file 'font8x16.bmp'
+    font_tab2:
+    file 'font8X9.bmp'
+       ; horizontal line info for first stage
+       ; triangles render routines
 
-
-font_table:
-file 'font8x16.bmp'
-font_tab2:
-file 'font8X9.bmp'
-
-   ; horizontal line info for first stage
-   ; triangles render routines
-
-hgrdt    dd  horizontal_tex_grd_line
-blt      dd  bump_tex_line_z; 8
-sshl     dd  stencil_slices_line
-shll     dd  stencil_line
-cssl     dd  counter_slices_line
-shal     dd  shadow_line
-
-sli_var  dd  st_sl_var_line              ;   \
-shdl     dd  ray_shd_l                   ;    \
-furl     dd  fur_real_phong_line_z       ;    |
-gtsv     dd  glass_tex_line_sl_var       ;    |
-gtsl     dd  glass_tex_line_sl           ;    |  dont change order
-gltl     dd  glass_tex_line              ;    |
-glas     dd  glass_line                  ;    |
-bilf     dd  r_phg_bf_line_z             ;    /
-rplc     dd  real_phg_line_col           ;   /
-;bifi_avx dd r_phg_bf_line_z_avx
-render_optss:
+    hgrdt    dd  horizontal_tex_grd_line
+    blt      dd  bump_tex_line_z; 8
+    sshl     dd  stencil_slices_line
+    shll     dd  stencil_line
+    cssl     dd  stencil_slices_line ;counter_slices_line
+    shal     dd  shadow_line
+    sli_var  dd  st_sl_var_line              ;   \
+    shdl     dd  ray_shd_l                   ;    \
+    furl     dd  fur_real_phong_line_z       ;    |
+    gtsv     dd  glass_tex_line_sl_var       ;    |
+    gtsl     dd  glass_tex_line_sl           ;    |  dont change order
+    gltl     dd  glass_tex_line              ;    |
+    glas     dd  glass_line                  ;    |
+    bilf     dd  r_phg_bf_line_z             ;    /
+    rplc     dd  real_phg_line_col           ;   /
+    ;bifi_avx dd r_phg_bf_line_z_avx
+    render_optss:
                    ; renedring options each render mode - 2 bytes
                    ; sec byte - threads count
-
    db 01000000b, 2   ; point light wit shd
    db 01000001b, 2   ; flat float  ;  0 bit - col      xmm0/xmm2
-   db 01101001b, 2   ; grd   ;  1 bit - env
-   db 00000110b, 2   ; env   ;  2 bit - tex/bump  - xmm6
-   db 00000110b, 2   ; bump  ;  7 bit - normals -  xmm1,2,3
-   db 00000110b, 2   ; tex   ;  6 bit - float z  - xmm4
-   db 01101101b, 2   ; grd tex  5 bit - x max/ min - xmm5
-   db 00000110b, 2   ; two tex  3 bit - grd col withz value
+   db 01101001b, 2   ; grd         ;  1 bit - env
+   db 00000110b, 2   ; env         ;  2 bit - tex/bump  - xmm6
+   db 00000110b, 2   ; bump        ;  7 bit - normals -  xmm1,2,3
+   db 00000100b, 2   ; tex         ;  6 bit - float z  - xmm4
+   db 01101101b, 2   ; grd tex     ;  5 bit - x max/ min - xmm5
+   db 00000110b, 2   ; two tex     ;  3 bit - grd col withz value
    db 00000110b, 2   ; bump tex         in xmm0, xmm2
-   db 00000000b, 1   ;          4 bit - stencil
+   db 00000000b, 1   ; grd line    ;  4 bit - stencil
    db 01000001b, 2   ; flat f   10
-   db 00000000b, 1   ;
-   db 00000001b, 1   ;
-   db 00000001b, 1   ;
+   db 00000000b, 1   ; tex lin env
+   db 00000001b, 1   ; tex l tex
+   db 00000001b, 1   ; plain line
    db 10000001b, 1   ; nodes
 
    ; all R Phong - see peel proc in win3ds.asm file
@@ -678,7 +615,7 @@ menu_jmp_table_ptr:
    dw buttons.nx39            - buttons
    dw 0  ;buttons.nx40        - buttons
    dw buttons.nx41            - buttons
-   dw 0  ;buttons.nx42        - buttons
+   dw buttons.nx42            - buttons
    dw buttons.nx43            - buttons
    dw buttons.nx44            - buttons
    dw buttons.nx45            - buttons
@@ -701,7 +638,7 @@ menu_jmp_table_ptr:
    dw buttons.nx62            - buttons
    dw 0                      ;   - buttons
    dw buttons.nx64            - buttons
-
+   dw buttons.nx65            - buttons
 menu_button_number  dw 0
 
 menu_data:
@@ -716,8 +653,8 @@ menu_data:
   rotary_flag  db 0                ; flag
                dd axl_f            ; offset to flags description
                dw 1                ; button number
-               dw VK_F12           ; key 1
-               dw 0                ; key 2 if '0' - none
+               db VK_F12           ; key 1
+               db 0                ; key 2 if '0' - none
 
  .op   =  ($ - menu_data)
 
@@ -731,8 +668,8 @@ menu_data:
    blur_flag   db 1
                dd on_of_f
                dw 2
-               dw VK_F1
-               dw 0
+               db VK_F1
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -744,8 +681,8 @@ menu_data:
                db 0
                dd -1              ; if 0xffffffff - no flag desc
                dw 3
-               dw VK_F3
-               dw VK_ADD
+               db VK_F3
+               db VK_ADD
 
                dw 0
                dw 2                ; x1
@@ -757,8 +694,9 @@ menu_data:
                db 0
                dd -1
                dw 4
-               dw VK_F4
-               dw VK_SUBTRACT
+               db VK_F4
+               db VK_SUBTRACT
+
 
                dw 0
                dw 2                ; x1
@@ -770,8 +708,8 @@ menu_data:
     map_flag   db 0
                dd tex_map_f
                dw 5
-               dw VK_F5
-               dw 0
+               db VK_F5
+               db 0
 
                dw 0
                dw 2
@@ -783,8 +721,8 @@ menu_data:
        rd_flag db 0
                dd -1
                dw 6
-               dw VK_TAB
-               dw 0
+               db VK_TAB
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -796,8 +734,8 @@ menu_data:
      draw_flag db 0 ;15  ; - only nodes (vertices) dbg
                dd -1
                dw 7
-               dw VK_SPACE
-               dw 0
+               db VK_SPACE
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -809,8 +747,8 @@ menu_data:
      bump_flag db 0
                dd bumps_f
                dw 8
-               dw VK_F6
-               dw 0
+               db VK_F6
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -822,8 +760,9 @@ menu_data:
      tex_flag  db 0
                dd tex_f
                dw 9
-               dw VK_F7
-               dw 0
+               db VK_F7
+               db 0
+
 
                dw 0
                dw 2                ; x1
@@ -835,8 +774,8 @@ menu_data:
     save_flag  db 0
                dd sav_f
                dw 10
-               dw VK_F8
-               dw 0
+               db VK_F8
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -848,8 +787,8 @@ menu_data:
   process_flag db 0                ; flag
                dd -1               ; offset to flags description
                dw 11              ; button number
-               dw 0 ;0x4e
-               dw 0
+               db 0 ;0x4e
+               db 0
 
                dw 0
                dw 2                ; x1
@@ -861,8 +800,8 @@ menu_data:
   culling_flag db 1
                dd on_of_f
                dw 12
-               dw VK_F9
-               dw 0
+               db VK_F9
+               db 0
 
 
                dw 0
@@ -875,8 +814,8 @@ menu_data:
                db 0
                dd -1
                dw 13
-               dw 0x44             ; D
-               dw 0
+               db 0x44             ; D
+               db 0
 
                dw 0
                dw 130              ; x1
@@ -888,8 +827,8 @@ menu_data:
                db 0
                dd -1
                dw 14
-               dw 0x54             ; T
-               dw 0
+               db 0x54             ; T
+               db 0
 
                dw 0
                dw 130               ; x1
@@ -901,8 +840,8 @@ menu_data:
       hrt_flag db 0
                dd cur_obj_f
                dw 15
-               dw VK_F2
-               dw 0
+               db VK_F2
+               db 0
 
 
                dw 0                ; mark if button chosen
@@ -915,8 +854,8 @@ menu_data:
     xchg_flag  db 0                ; flag
                dd -1               ; offset to flags description
                dw 16               ; button number
-               dw 0x55             ; key 1
-               dw 0                ; key 2 if '0' - none
+               db 0x55             ; key 1
+               db 0                ; key 2 if '0' - none
 
 
 
@@ -930,8 +869,8 @@ menu_data:
     edit_flag  db 0                ; flag
                dd edit_f           ; offset to flags description
                dw 17               ; button number
-               dw 0x56             ; key 1    'V'
-               dw 0                ; key 2 if '0' - none
+               db 0x56             ; key 1    'V'
+               db 0                ; key 2 if '0' - none
 
 
                dw 0
@@ -944,8 +883,8 @@ menu_data:
  set_tri_area  db 1
                dd on_of_f          ; if 0xffffffff - no flag desc
                dw 18
-               dw 0x57             ; W
-               dw 0
+               db 0x57             ; W
+               db 0
 
                dw 0           ; set displacement transparent color
                dw 130         ; x1
@@ -957,8 +896,8 @@ menu_data:
  disp_col_flag  db 0
                dd displac_f   ; if 0xffffffff - no flag desc
                dw 19
-               dw 0x43
-               dw 0
+               db 0x43
+               db 0
 
                dw 0                ; mark if button chosen
                dw 130              ; x1
@@ -970,8 +909,8 @@ menu_data:
  disp_fac_flag db 0                ; flag
                dd approx_toler_f   ; offset to flags description
                dw 20               ; button number
-               dw 0x46             ; key 1    'F'
-               dw 0                ; key 2 if '0' - none
+               db 0x46             ; key 1    'F'
+               db 0                ; key 2 if '0' - none
 
 
                dw 0                ; mark if button chosen
@@ -984,8 +923,8 @@ menu_data:
   bezier_flag  db 0                ; flag
                dd bezier_f         ; offset to flags description
                dw 21               ; button number
-               dw 0x42             ; 'B'
-               dw 0
+               db 0x42             ; 'B'
+               db 0
 
                dw 0                ; mark if button chosen
                dw 130              ; x1
@@ -997,8 +936,8 @@ menu_data:
 tolerancy_flag db 1                ; flag
                dd approx_toler_f   ; offset to flags description
                dw 22               ; button number
-               dw 0x41             ;   'A'
-               dw 0
+               db 0x41             ;   'A'
+               db 0
 
                dw 0                ; mark if button chosen
                dw 130              ; x1
@@ -1010,8 +949,8 @@ tolerancy_flag db 1                ; flag
 derive_flag    db 0                ; flag
                dd of_on_f          ; offset to flags description
                dw 23               ; button number
-               dw 0x45             ;   'e'
-               dw 0
+               db 0x45             ;   'e'
+               db 0
 
 
 
@@ -1032,8 +971,8 @@ td_wp_flag     db 0                ; triangulation & displacement flag
                                    ; process affected
                dd t_and_d_f        ; offset to flags description
                dw 24               ; button number
-               dw 0                ;
-               dw 0
+               db 0                ;
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1045,8 +984,8 @@ td_wp_flag     db 0                ; triangulation & displacement flag
 speed_flag     db 0                ; flag
                dd speed_f          ; offset to flags description
                dw 25               ; button number
-               dw 0x53             ;   'S'
-               dw 0
+               db 0x53             ;   'S'
+               db 0
 
 
                dw 0                ; mark if button chosen
@@ -1059,8 +998,10 @@ speed_flag     db 0                ; flag
                db 0                ; flag
                dd -1               ; offset to flags description
                dw 26               ; button number
-               dw 19  ;0x48             ;   ''
-               dw 0
+               db 19  ;0x48             ;   ''
+               db 0
+
+
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1072,21 +1013,21 @@ speed_flag     db 0                ; flag
   lpipe_flag   db 0                ; flag
                dd lpipe_f          ; offset to flags description
                dw 27               ; button number
-               dw 0x50             ;   'P'
-               dw 0
+               db 0x50             ;   'P'
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
                dw 62               ; y1
                dw 340              ; x2
                dw 80               ; y2
-               db 'Lp segs cn',0   ; label
+               db 'Crv seg Cn',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lpsegs_flag  db 2                ; flag
                dd lp_segs_f        ; offset to flags description
                dw 28               ; button number
-               dw 0x49             ;   ''
-               dw 0
+               db 0x49             ;   ''
+               db 0
 
 
 
@@ -1095,26 +1036,26 @@ speed_flag     db 0                ; flag
                dw 82               ; y1
                dw 340              ; x2
                dw 100              ; y2
-               db 'Lp Bez/Bsp',0   ; label
-               db 3                ; max flag  + 1 , if = 255, no flag
+               db 'Curve type',0   ; label
+               db 4                ; max flag  + 1 , if = 255, no flag
   lpcurve_tp   db 0                ; flag
                dd lp_cv_type_f     ; offset to flags description
                dw 29               ; button number
-               dw 0x49             ;   ''
-               dw 0
+               db 0x49             ;   ''
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
                dw 102              ; y1
                dw 340              ; x2
                dw 120              ; y2
-               db 'Lp quality',0   ; label
+               db 'Crv qualit',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lp_quality   db 0                ; flag
                dd lp_qual          ; offset to flags description
                dw 30               ; button number
-               dw 0x49             ;   ''
-               dw 0
+               db 0x49             ;   ''
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1126,8 +1067,8 @@ speed_flag     db 0                ; flag
  NextMed_flag  db 0                ; flag
                dd nx_ed_f          ; offset to flags description
                dw 31               ; button number
-               dw 0x16             ;   ''
-               dw 72
+               db 0x16             ;   ''
+               db 72
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1139,8 +1080,8 @@ speed_flag     db 0                ; flag
                db 0                ; flag
                dd -1               ; offset to flags description
                dw 32               ; button number
-               dw 0x51             ;   ''
-               dw 0
+               db 0x51             ;   ''
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1152,8 +1093,8 @@ speed_flag     db 0                ; flag
   normals_flag db 0                ; flag
                dd normals_f        ; offset to flags description
                dw 33               ; button number
-               dw 0x4f             ; 'o'
-               dw 0
+               db 0x4f             ; 'o'
+               db 0
 
                dw 0                ; mark if button chosen
                dw 258              ; x1
@@ -1165,8 +1106,8 @@ speed_flag     db 0                ; flag
    Z_care_flag db 1                ; flag
                dd of_on_f          ; offset to flags description
                dw 34               ; button number
-               dw 0x52             ;  'r'
-               dw 0
+               db 0x52             ;  'r'
+               db 0
 
 
 
@@ -1181,8 +1122,8 @@ speed_flag     db 0                ; flag
                db 0                ; flag
                dd -1               ; offset to flags description
                dw 35               ; button number
-               dw 0x54
-               dw 0
+               db 0x54
+               db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1195,8 +1136,8 @@ speed_flag     db 0                ; flag
   mark_coll_ed_flag db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 36               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1204,13 +1145,13 @@ speed_flag     db 0                ; flag
                     dw 242              ; y1
                     dw 85               ; x2
                     dw 260              ; y2
-                    db 'March shd ',0   ; label
+                    db '          ',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
-   march_sh_flag    db 0                ; flag
+   wrinkle_flag     db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 37               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
@@ -1222,8 +1163,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 38               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
@@ -1235,8 +1176,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 39               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
@@ -1244,12 +1185,12 @@ speed_flag     db 0                ; flag
                     dw 85               ; x2
                     dw 320              ; y2
                     db 'Chun opers',0   ; label
-                    db 5                ; max flag  + 1 , if = 255, no flag
+                    db 6                ; max flag  + 1 , if = 255, no flag
     chunks_o_flag   db 0                ; flag
                     dd chu_oper_f       ; offset to flags description
                     dw 40               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
@@ -1261,21 +1202,21 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 41               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 342              ; y1
                     dw 85               ; x2
                     dw 360              ; y2
-                    db 'Del. chunk',0   ; label
-                    db 2               ; max flag  + 1 , if = 255, no flag
-    del_chn_flag    db 0                ; flag
-                    dd del_ch_f         ; offset to flags description
+                    db 'St Shadows',0   ; label
+                    db 2                ; max flag  + 1 , if = 255, no flag
+    stencil_s_flag  db 0                ; flag
+                    dd of_on_f         ; offset to flags description
                     dw 42               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
 
@@ -1290,8 +1231,8 @@ speed_flag     db 0                ; flag
     ray_shd_flag    db 0                ; flag
                     dd of_on_f         ; offset to flags description
                     dw 43               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
 
@@ -1306,8 +1247,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 44               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 2                ; x1
@@ -1319,8 +1260,8 @@ speed_flag     db 0                ; flag
     inner_vert_flag db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 45               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1333,8 +1274,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 46               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
 
@@ -1344,13 +1285,13 @@ speed_flag     db 0                ; flag
                     dw 242               ; y1
                     dw 212              ; x2
                     dw 260              ; y2
-                    db 'Rm dead tr',0   ; label
+                    db 'Rm non tri',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 47               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1363,8 +1304,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 48               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1377,8 +1318,8 @@ speed_flag     db 0                ; flag
       tes_mod_flag  db 1                ; flag
                     dd tes_f            ; offset to flags description
                     dw 49               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1391,8 +1332,8 @@ speed_flag     db 0                ; flag
      show_ch_flag   db 0                ; flag
                     dd of_on_f         ; offset to flags description
                     dw 50               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 130              ; x1
@@ -1404,8 +1345,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1 ;of_on_f          ; offset to flags description
                     dw 51               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
 
@@ -1419,8 +1360,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1 ;of_on_f          ; offset to flags description
                     dw 52               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
 
@@ -1434,8 +1375,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 53               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1448,8 +1389,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 54               ; button number
-                    dw 0x1e
-                    dw 0
+                    db 0x1e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 130              ; x1
@@ -1461,8 +1402,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 55               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1475,8 +1416,8 @@ speed_flag     db 0                ; flag
        submit_flag  db 0                ; flag
                     dd blank_f          ; offset to flags description
                     dw 56               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
 
                     dw 0                ; mark if button chosen
@@ -1489,8 +1430,8 @@ speed_flag     db 0                ; flag
        zero_Nx_flag db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 57               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1502,8 +1443,8 @@ speed_flag     db 0                ; flag
        ccounter_inc db 1
                     dd run_st_f
                     dw 58
-                    dw VK_F11
-                    dw 0
+                    db VK_F11
+                    db 0
 
 
 
@@ -1518,8 +1459,8 @@ speed_flag     db 0                ; flag
      shadow_flag    db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 59               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1531,8 +1472,9 @@ speed_flag     db 0                ; flag
      ffd_flag       db 0                ; flag
                     dd ffd_f            ; offset to flags description
                     dw 60               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
+
 
 
                     dw 0                ; mark if button chosen
@@ -1545,8 +1487,8 @@ speed_flag     db 0                ; flag
      rph_bump_flag  db 0                ; flag
                     dd rphb_f           ; offset to flags description
                     dw 61               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1558,8 +1500,8 @@ speed_flag     db 0                ; flag
                     db 0                ; flag
                     dd -1               ; offset to flags description
                     dw 62               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1571,8 +1513,8 @@ speed_flag     db 0                ; flag
     valencEd_flag   db 0                ; flag
                     dd of_on_f          ; offset to flags description
                     dw 63               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
 
                     dw 0                ; mark if button chosen
                     dw 340 - 82         ; x1
@@ -1584,8 +1526,23 @@ speed_flag     db 0                ; flag
      from_tex_fla   db 0                ; flag
                     dd -1  ;of_on_f          ; offset to flags description
                     dw 64               ; button number
-                    dw 0 ;0x4e
-                    dw 0
+                    db 0 ;0x4e
+                    db 0
+
+
+
+                    dw 0                ; mark if button chosen
+                    dw 340 - 82         ; x1
+                    dw 402              ; y1
+                    dw 340              ; x2
+                    dw 420              ; y2
+                    db 'Opt object',0   ; label
+                    db 1                ; max flag  + 1 , if = 255, no flag
+                    db 0                ; flag
+                    dd -1  ;of_on_f     ; offset to flags description
+                    dw 65               ; button number
+                    db 0 ;0x4e
+                    db 0
 
 
 
@@ -1604,6 +1561,7 @@ chu_oper_f:
    db  'tess',0
    db  'mirr',0
    db  'merV',0
+   db  'del ',0
 
 ffd_f:
      db 'off ',0
@@ -1622,9 +1580,6 @@ nx_ed_f:
 tes_f:
      db 'tesA',0
      db 'Whol',0
-del_ch_f:
-     db 'off ',0
-     db 'del.',0
 normals_f:
      db 'off ',0
      db 'tri.',0
@@ -1633,6 +1588,7 @@ lp_cv_type_f:
      db 'Bezr',0
      db 'Bspl',0
      db 'CatR',0
+     db 'Herm',0
 
 lp_segs_f:
      db ' 2  ',0
@@ -1687,9 +1643,9 @@ cur_obj_f:
      db 'file',0
      db 'hrt ',0
      db 'tetr',0
-     db 'r.s.',0
-     db 'pipe',0
-     db 'r.sp',0
+;     db 'r.s.',0
+;     db 'pipe',0
+;     db 'r.sp',0
 tex_map_f:
      db 'p.xy',0
      db 'p.xz',0
@@ -1730,12 +1686,16 @@ run_st_f:
     max_work_x:     dw 2000      ; |
     max_work_y      dw 2000      ; /
 
-    ed_bpatch_derives_x_start: dw 0   ; bezier patch edition
-    ed_bpatch_derives_y_start  dw 0
-    ed_bpatch_derives_x_end:   dw 0
-    ed_bpatch_derives_y_end    dw 0
-    ed_bpatch_derive_no        dw 2   ; number
-    ed_bpatch_derive_on        db 0   ; 0 - off, 1 - on
+
+
+
+  ed_bpatch:
+    .derives_x_start: dw 0   ; bezier patch edition
+    .derives_y_start  dw 0
+    .derives_x_end:   dw 0
+    .derives_y_end    dw 0
+    .derive_no        dw 2   ; number
+    .derive_on        db 0   ; 0 - off, 1 - on
 ;    ed_bpatch_mv_process       dd 0  ; mouse move process
 
 
@@ -1801,7 +1761,9 @@ run_st_f:
 
 
    align 16
-    thread_params:   rd 160
+    xxaddf:           rd 4
+    thread_params:    rd 150
+    thread_params_ch: rd 10
     ; params to threaded procs mem area
     align 16
 
@@ -1840,8 +1802,9 @@ run_st_f:
     hthread13       rd 1
     hthread14       rd 51
 
-    ABI_regs:        rd 4 ; ebx esi edi
-
+    ABI_regs:       rd 4   ; ebx esi edi
+ ;  align16
+ ;   Power           rd 20  ; 1! - 20!
 
     whole_xres      dw ?
     whole_yres      dw ?
@@ -1862,6 +1825,25 @@ run_st_f:
     edit_end_x      dw ?   ; |
     edit_end_y      dw ?   ; /
 
+;    struct shadow_stencil
+;     verts_ptr     dd ?
+;     light_ptr     dd ?
+;     mx_st         db 36 dup (?)
+;    ends
+
+    shd_stencil_verts_A_ptr dd ?       ; \
+    stencil_shd_A_light_ptr dd ?       ;  |
+    shd_stencil_mx_A        rb 36      ;  | dont change
+    shd_stencil_verts_B_ptr dd ?       ;  |
+    stencil_shd_B_light_ptr dd ?       ;  | order !!
+    shd_stencil_mx_B        rb 36      ;  |
+    shd_stencil_verts_C_ptr dd ?       ;  |
+    stencil_shd_C_light_ptr dd ?       ;  |
+    shd_stencil_mx_C        rb 36      ; /
+
+
+
+    front_tris_ptr                dd ?
     ; pointers...
     new_tex_ptr                   dd ?
     furs_ptr:                     dd ?  ;,?,?,?
@@ -1927,10 +1909,7 @@ run_st_f:
 
     bmi              BITMAPINFOHEADER
     Mbmi             BITMAPINFOHEADER  ; menu scroll pipe
-  ;  MPbmi            BITMAPINFOHEADER ; menu
     Pbmi             BITMAPINFOHEADER  ; prompt
-  ;  Ibmi             BITMAPINFOHEADER ; info
-  ;  Bbmi             BITMAPINFOHEADER ; Next Edit bar
     Wbmi             BITMAPINFOHEADER  ; Whole window
     ascii_obj_cnt: rb 255
     noise_buff     rb 65536 * 2 + 1024
@@ -1941,6 +1920,9 @@ run_st_f:
     envmap        rd TEX_X * TEX_Y
     color_map:    rd TEX_X * TEX_Y
     texmap        rd TEX_X * TEX_Y
+    tex3d         rd TEXTURE_3D_SIZE + 16
+  align 16
+    sav:          rw 300
   align 16
     prompt_screen rd PROMPTX * PROMPTY
     menu_screen   rd MXRES * MYRES
@@ -1950,4 +1932,4 @@ run_st_f:
     rd BXRES*BYRES
 
     sin_cos_tab256:  rd 512
-    fog_seeds:       rb 30 *  80000
+  ;  fog_seeds:       rb 30 *  80000

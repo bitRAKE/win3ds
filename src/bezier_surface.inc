@@ -364,7 +364,7 @@ calc_bez_factors:
  ;   ret
 
    movlps  xmm7,[f3]
-   movlps  xmm1,[f1]
+   movlps  xmm1,[the_one]
    subps   xmm1,xmm0
    movaps  xmm2,xmm1
    movaps  xmm3,xmm1
@@ -616,7 +616,10 @@ end if
 
 
    cld
+ if 1
+
    mov    edx,.ctB
+;   inc    edx
 ;   add    edx,2
    mov    esi,.tris_ptr  ;ebx
    xor    ebx,ebx
@@ -624,25 +627,31 @@ end if
    mov    ecx,.csB
    dec    ecx
   @@:
-   mov    eax,ebx
-   mov    [esi],eax
-   inc    eax
-   mov    [esi+20],eax
-   mov    [esi+8],eax
-   add    eax,.csB
-   mov    [esi+4],eax
-   mov    [esi+12],eax
-   inc    eax
+   push  ebx
+   mov   [esi],ebx
+   mov   eax,ebx
+   inc   eax
+   mov   [esi+4],eax
+   add   ebx,.csB
+   mov   [esi+8],ebx
+   mov    [esi+12],ebx
    mov    [esi+16],eax
-   add    esi,24
    inc    ebx
+   mov    [esi+20],ebx
+   pop    ebx
+   inc    ebx
+   add    esi,24
    add    .tri_countBB,2
    loop   @b
-
+;   dec    .tri_countBB
    dec    dword[esi-8]
    inc    ebx
    dec    edx
    jnz    .oop1
+end if
+  ; dec    .tri_countBB
+  ;    add    .tri_countBB,8
+  ;    add    esi,12*8
 
 if 1
    mov    esi,.tri_countBB
@@ -651,7 +660,7 @@ if 1
  ;  add    esi,14*8*12
 ;
    mov    eax,8  ;[esi-40]
-   mov    ebx,0
+   xor    ebx,ebx
    mov    ecx,8
  @@:
    mov    [esi],eax
@@ -662,9 +671,10 @@ if 1
    add    esi,12
    add    eax,7
    add    ebx,8
-   add    .tri_countBB,1
+   inc    .tri_countBB
    loop   @b
 end if
+
 ;   mov      ebx,esi
 ;   pop      ecx
 

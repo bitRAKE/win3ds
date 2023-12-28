@@ -163,18 +163,18 @@ glass_tex_tri:
    mov     .y3,ecx
    movzx    ebx,[xres_var]
    mov     .x_res,ebx
-   movdqa  .y_min,xmm5
+   movaps  .y_min,xmm5
 if 0                            ; check if at last only fragment
    packssdw xmm5,xmm5       ; of triangle is in visable area
    pshuflw  xmm5,xmm5,11011000b
-   movdqu   xmm7,.y3
-   movdqa   xmm6,xmm5
+   movups   xmm7,.y3
+   movaps   xmm6,xmm5
    pshufd   xmm5,xmm5,0  ; xmm5 lo-hi -> broadcasted y_min, x_min
    pshufd   xmm6,xmm6,01010101b ;xmm6 -> brd y_max x_max
-   movdqa   xmm4,xmm7
+   movaps   xmm4,xmm7
    pcmpgtw  xmm7,xmm5
    pcmpgtw  xmm4,xmm6
-   pxor     xmm7,xmm4
+   xorps     xmm7,xmm4
    pmovmskb eax,xmm7
    and      eax,0x00aaaaaa
    or       eax,eax
@@ -187,11 +187,11 @@ end if
 
    mov      .tx_ptr,edx
 
-   movdqu   xmm1,.hlp
-   movdqu   xmm3,.y3
+   movups   xmm1,.hlp
+   movups   xmm3,.y3
 
-   pxor     xmm0,xmm0
-   pxor     xmm2,xmm2
+   xorps     xmm0,xmm0
+   xorps     xmm2,xmm2
 
    psrld    xmm1,16
    psrld    xmm3,16
@@ -199,8 +199,8 @@ end if
    pcmpgtw  xmm2,xmm3
    pslld    xmm0,16
    pslld    xmm2,16
-   por      xmm1,xmm0
-   por      xmm3,xmm2
+   orps     xmm1,xmm0
+   orps     xmm3,xmm2
 
    cvtdq2ps xmm1,xmm1
    cvtdq2ps xmm3,xmm3
@@ -230,7 +230,7 @@ end if
 
    shufps   xmm6,xmm6,0
 
-   movdqu   .dx23,xmm3
+   movups   .dx23,xmm3
 
    subps    xmm7,.1_nv
    mulps    xmm7,xmm6
@@ -575,8 +575,10 @@ glass_tex_line:
         movd      ebx,xmm6
         and       bx,10000b
         mov       .shd_mark,bx   ; mark if front  - 4th bit
-        or        ebx,ebx
-        jz        .no_shd_m      ; not front
+;        or        ebx,ebx
+;        jz        .no_shd_m      ; not front
+
+if 0
         cmp       [march_sh_flag],1
         jne       .no_shd_m
 
@@ -617,7 +619,7 @@ glass_tex_line:
         xorps     xmm0,xmm0
         pcmpgtd   xmm7,xmm4
         pcmpgtd   xmm0,xmm4
-        pxor      xmm7,xmm0
+        xorps     xmm7,xmm0
         movmskps  eax,xmm7
         and       eax,11b        ; in screen area ?
         cmp       eax,11b
@@ -650,7 +652,7 @@ glass_tex_line:
         jnz      .shd_loop
         pop      ecx ebx eax
        ; march shadow  ================================
-
+end if
       .no_shd_m:
 
         xorps     xmm4,xmm4
@@ -681,8 +683,8 @@ glass_tex_line:
         xor       ecx,ecx
         xorps     xmm4,xmm4
       .again_col:
-        bt        .shd_mark,cx      ; }   shdow march related
-        jc        .skp                ; }
+   ;     bt        .shd_mark,cx      ; }   shdow march related
+   ;     jc        .skp              ; }
         movaps    xmm0,[eax] ; calc multple lights
  ;       andps     xmm0,[z_abs_mask]  ;calc absolute value
         mulps     xmm0,.cnv  ; last dword should be zeroed
@@ -703,7 +705,7 @@ glass_tex_line:
         jmp       .skp
      .no_reflective:
 
-        pxor      xmm3,xmm3
+        xorps     xmm3,xmm3
         maxps     xmm0,xmm3  ;[the_zero]
         mulps     xmm0,[eax+16]
         addps     xmm4,xmm0
@@ -726,6 +728,7 @@ glass_tex_line:
         pop       eax ebx
         shl       ebx,TEX_SHIFT
         add       eax,ebx
+        and       eax,TEXTURE_SIZE
         shl       eax,2
         add       eax,.tx_ptr
         mov       ebx,eax
@@ -810,7 +813,7 @@ calc_r_phg_bumps:
         pshufd   xmm7,xmm7,0
         pshufd   xmm1,xmm1,0
         paddd    xmm1,[bump_consts2]
-        pand     xmm1,[bump_trunc]
+        andps    xmm1,[bump_trunc]
         paddd    xmm7,xmm1
 
         sub      esp,16
@@ -850,10 +853,10 @@ calc_r_phg_bumps:
 
         pslldq  xmm1,4
         pslldq  xmm6,8
-        por     xmm4,xmm1
-        por     xmm4,xmm6
-        movdqa  xmm1,xmm4
- ;       movdqa  xmm6,xmm4                     ; a178b@c34d56   lo->hi
+        orps    xmm4,xmm1
+        orps    xmm4,xmm6
+        movaps  xmm1,xmm4
+ ;       movaps  xmm6,xmm4                     ; a178b@c34d56   lo->hi
                                ; 0123456789
         pshufb  xmm4,[b_shf1]  ; 4 5 8 9 0 1 5 6
         movhlps xmm1,xmm4

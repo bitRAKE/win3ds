@@ -158,10 +158,10 @@ horizontal_tex_grd_line:
         sub       cx,.x1
         movzx     ecx,cx
 ; init current variables
-        movdqu    xmm0,.r1
-    ;    movdqu    xmm1,.dr
+        movups    xmm0,.r1
+    ;    movups    xmm1,.dr
         movzx     eax,[draw_flag]
-        pxor      xmm2,xmm2
+        xorps      xmm2,xmm2
         movq      xmm4,.dtex_y
         movq      xmm5,.tex_y1
         mov       .dr_flag,al
@@ -198,14 +198,40 @@ horizontal_tex_grd_line:
         shufps    xmm2,xmm2,01011111b ; l-h: 1-yf 1-yf  yf   yf
         mulps     xmm2,xmm3  ; xm2: l-h -> w1 - w4 as floats
         mulps     xmm2,[ebx]
+     if 0
+        mov        eax,0.5
+
+        xorps     xmm2,xmm2
+        movd      xmm2,eax
+        movlhps   xmm2,xmm3
+        shufps    xmm2,xmm2,00001011b
+        sub       esp,8
+        movlps    [esp],xmm6
+        pop       edx eax
+        shl       eax,TEX_3D_SHIFT
+        add       eax,edx
+        and       eax, TEXTURE_3D_SIZE
+        shl       eax,2
+        mov       edx,eax
+        add       eax,tex3d
+        add       edx,tex3d
+        call      tri_fil
+   end if
+
         mov       ebx,.tex_ptr
         mov       ecx,.tex_size
         call      bi_fil2
+        cmp       .dr_flag,5
+        je        .only_tex
+        cmp       .dr_flag,3
+        je        .only_tex
+
         cvtps2dq  xmm3,xmm0   ; calc col
         packssdw  xmm3,xmm3
      ;   pmaddwd    xmm7,xmm3
         pmullw    xmm7,xmm3
         psrlw     xmm7,8
+      .only_tex:
         packuswb  xmm7,xmm7
         movd      [edi],xmm7
         jmp       .add_nx
@@ -219,7 +245,7 @@ horizontal_tex_grd_line:
         pop        ecx
         add        edi,4
         add        esi,4
-        movdqu     xmm1,.dr
+        movups     xmm1,.dr
         addps      xmm5,xmm4
         addps      xmm0,xmm1
 ;       loop       .ddraw
@@ -236,9 +262,12 @@ bi_fil2:
        ; in:
        ;        ebx - tex ptr
        ;        xmm6 - tex cooefs
-        movd      edx,xmm6
-        psrldq    xmm6,4
-        movd      eax,xmm6
+        sub       esp,8
+        movlps    [esp],xmm6
+        pop       edx eax
+   ;     movd      edx,xmm6
+   ;     psrldq    xmm6,4
+   ;     movd      eax,xmm6
         shl       eax,TEX_SHIFT
    ; calc texture pixel mem addres
 
@@ -259,7 +288,7 @@ bi_fil2:
        movhlps   xmm3,xmm7
        punpcklbw xmm7,xmm3
        ; xm7: r1, r2, r3, r4, g1, g2, g3, g4, b1, b2, b3, b4 00, 00, 00, 00 as bytes
-       pxor      xmm1,xmm1
+       xorps      xmm1,xmm1
        movhlps   xmm3,xmm7
        punpcklbw xmm7,xmm1
        punpcklbw xmm3,xmm1
@@ -281,3 +310,127 @@ bi_fil2:
        psrld     xmm7,8
        packssdw  xmm7,xmm7
 ret
+if 0
+; trilinear interpolation attempt ...
+tri_fil:
+   ;   eax / + TEX_X_3D = col 000, col 001 / col 010, col 011
+                        ; incerased / decreased x and y value
+   ;   edx / + TEX_X_3D = col 100, col 101 / col 110, col 111
+                        ; incerased / decreased x and y value and increased z value
+   ;   ebx - ptr to f256
+      push     ebp
+      mov      ebp,esp
+      sub      esp,112
+
+      .x0      equ [ebp-16]    ; I assume textures   ~64x64x64 or  ~32X32X32
+      .xyzD    equ [ebp-32]
+      .OmxyzD  equ [ebp-48]
+      .x4      equ [ebp-64]
+      .x5      equ [ebp-80]
+      .x6      equ [ebp-96]
+      .x7      equ [ebp-112]
+
+
+      movups    .x4,xmm4
+      movups    .x5,xmm5
+      movups    .x6,xmm6
+      movups    .x0,xmm0
+
+  ; out:
+  ;    xmm7     - color as 4 dword integer shl 8
+
+      movaps    xmm3,[ebx]
+      mulps     xmm2,xmm3
+      subps     xmm3,xmm2
+      cvtps2dq  xmm3,xmm3
+      cvtps2dq  xmm2,xmm2
+      packssdw  xmm3,xmm3
+      packssdw  xmm2,xmm2
+      movups    .OmxyzD,xmm3
+      movups    .xyzD,xmm2
+      pshuflw   xmm3,xmm3,0  ; xm3  l part = brdcs 1-xD
+      pshuflw   xmm2,xmm2,0  ; xm2  l part = brdcs xD
+      ; xm2 = 4x xD as words
+      ; xm3 - 4x 1-xD as words
+      punpcklwd xmm3,xmm2    ; xm3 = interleaved 1-xD, xd....as words
+      xorps     xmm6,xmm6
+
+      movlps    xmm4,[eax]
+      movhps    xmm4,[edx]   ; xm4 = lo -> hi c000, c100, c001, c101  as rgbX bytes
+                             ; each col 4 bytes
+      shufps    xmm4,xmm4,11011000b
+  ;    punpcklbw xmm4,xmm5
+  ;    punpckldq xmm4,xmm4   ; xm4 = lo -> hi c000, c001, c100, c101  as rgbX bytes
+      movhlps   xmm5,xmm4
+      punpcklbw xmm4,xmm5    ; xm4 =  r000, r100, b000, b100 ... r001, r101, b001, b101 as bytes
+      movhlps   xmm5,xmm4
+      punpcklbw xmm4,xmm6    ; xm4 =  r000, r100, b000, b100.... as words
+      punpcklbw xmm5,xmm6
+      pmaddwd   xmm4,xmm3
+      pmaddwd   xmm5,xmm3
+      psrld     xmm4,8       ; xm4 =  c00 rgb as dwords integer
+      psrld     xmm5,8       ; xm5 =  c01 rgb as dwords integer
+      packusdw  xmm4,xmm4
+      packusdw  xmm5,xmm5
+
+      movlps    xmm7,[eax+TEX_X_3D]     ; TEX_X_3D
+      movhps    xmm7,[edx+TEX_X_3D]
+      shufps    xmm7,xmm7,11011000b
+                             ; xm7 = lo -> hi c010, c011, c110, c111  as rgbXX bytes
+                             ; each col 4 bytes
+   ;   punpckldq xmm7,xmm7   ; xm7 = lo -> hi c010, c110, c011, c111  as rgbX bytes
+      movhlps   xmm2,xmm7
+      punpcklbw xmm7,xmm2    ; xm7 =  r010, r110, b010, b110 ... r011, r111, b011, b111.. as bytes
+      movhlps   xmm2,xmm7
+      punpcklbw xmm7,xmm6    ; xm7 =  r010, r110, b010, b110.... as words
+      punpcklbw xmm2,xmm6
+      pmaddwd   xmm7,xmm3
+      pmaddwd   xmm2,xmm3
+      psrld     xmm7,8       ; xm7 =  c10 rgb as dwords integer
+      psrld     xmm2,8       ; xm2 =  c11 rgb as dwords integer
+      packusdw  xmm2,xmm2    ; xm2 =  c10 as words
+      packusdw  xmm7,xmm7    ; xm7 =  c11 as words
+
+      movups    xmm0,.xyzD
+      movups    xmm1,.OmxyzD
+      pshuflw   xmm0,xmm0,01010101b    ; xm0  l part = brdcs yD
+      pshuflw   xmm1,xmm1,01010101b    ; xm1  l part = brdcs 1-yD
+      punpcklwd xmm1,xmm0    ; xm1 =  interleaved 1-yD, yd....as words
+
+      punpcklwd xmm4,xmm7    ; xm4 =  r00, r10, b00, b10.... as words
+      pmaddwd   xmm4,xmm1    ; xm4 =  c0
+      punpcklwd xmm5,xmm2
+      pmaddwd   xmm5,xmm1    ; xm5 =  c1
+  if 1
+      movups    xmm0,.xyzD
+      movups    xmm1,.OmxyzD
+      pshuflw   xmm0,xmm0,10101010b  ; xm0  l part = brdcs zD
+      pshuflw   xmm1,xmm1,10101010b  ; xm1  l part = brdcs 1-zD
+      punpcklwd xmm1,xmm0    ; xm1 =  interleaved 1-zD, zd....as words
+      psrld     xmm4,8
+      psrld     xmm5,8
+      packusdw  xmm5,xmm5
+      packusdw  xmm4,xmm4
+      punpcklwd xmm5,xmm4
+      pmaddwd   xmm5,xmm1    ; xm5 =  color
+  end if
+      movaps    xmm7,xmm5
+
+      psrld     xmm7,8
+      packusdw  xmm7,xmm7
+
+      movups    xmm4,.x4
+      movups    xmm5,.x5
+      movups    xmm6,.x6
+      movups    xmm0,.x0
+      ; c00 = c000*(1-xD) + c100*xD
+      ; c01 = c001*(1-xD) + c101*xD
+      ; c10 = c010*(1-xD) + c110*xD
+      ; c11 = c011*(1-xD) + c111*xD
+      ; c0  = c00*(1-yD)  + c10*yD
+      ; c1  = c01*(1-yD)  + c11*yD
+      ; c   = c0*(1-zD)   + c1*zD
+      mov       esp,ebp
+      pop       ebp
+ret
+end if

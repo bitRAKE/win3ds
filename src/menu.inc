@@ -114,23 +114,23 @@ write_frame:
      movd     .col,xmm3
      movd     .width,xmm2
 
-     pxor      xmm0,xmm0
+     xorps      xmm0,xmm0
      movd      xmm3,eax   ; x
      movd      xmm2,ebx   ; y
      movlhps   xmm3,xmm2
      pshufd    xmm3,xmm3,11111000b
      pshuflw   xmm3,xmm3,10001101b
-     movdqa    xmm2,xmm3
+     movaps    xmm2,xmm3
      pshufd    xmm2,xmm2,11111101b
-     movdqa    xmm1,xmm3
-     movdqa    xmm4,xmm3
-     movdqa    xmm5,xmm3
+     movaps    xmm1,xmm3
+     movaps    xmm4,xmm3
+     movaps    xmm5,xmm3
 
      packssdw  xmm7,xmm7
      packssdw  xmm6,xmm6
      pcmpgtw   xmm4,xmm7
      pcmpgtw   xmm5,xmm6
-     pxor      xmm4,xmm5
+     xorps      xmm4,xmm5
      pmovmskb  edx,xmm4
      and       edx,1111b
      cmp       edx,1111b

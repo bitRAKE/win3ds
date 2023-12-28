@@ -81,7 +81,7 @@ ray_shd_l:
 
 
 	mov	 .y,ecx
-	movdqa	  xmm4,xmm2
+	movaps	  xmm4,xmm2
 	packssdw  xmm2,xmm2
 	movq	 .y_min,xmm2
 	cmp	 cx,.y_min
@@ -106,7 +106,7 @@ ray_shd_l:
 
 	pcmpeqd  xmm7,xmm7
 	psrldq	 xmm7,4
-	movdqa	 .zer_h,xmm7
+	movaps	 .zer_h,xmm7
 	psrld	 xmm7,24
 	cvtdq2ps xmm7,xmm7
 	movaps	 .msk_255f,xmm7
@@ -185,7 +185,7 @@ ray_shd_l:
 	subss	 xmm5,.f1
 	cmpnltss xmm2,dword[esi]
 	cmpnltss xmm5,dword[esi]
-	pxor	 xmm2,xmm5
+	xorps	 xmm2,xmm5
 	movd	 eax,xmm2
 	or	 eax,eax
 	jz	 .skips

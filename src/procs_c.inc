@@ -47,7 +47,6 @@ macro calc_refracted_ray n,l,cn,d,t,f
 }
 
 ;===========================================================
-
 create_noise:
 ; random:
 ;  in  - ecx - min
@@ -58,7 +57,7 @@ create_noise:
     inc   [counter]
   ;  mov   edx,[counter]
   ;  mov   edx,10001
-    mov   [rand_seed],10001
+ ;   mov   [rand_seed],10001
     mov   ecx,250 * 255
   @@:
     push  ecx
@@ -71,12 +70,7 @@ create_noise:
     loop  @b
 
 ret
-
 ;============================================================
-
-
-
-
 Bputpixel:   ; Next Mesh edit
 ; in: eax - x + y shl 16
 ;     cl  - markup
@@ -89,16 +83,14 @@ Bputpixel:   ; Next Mesh edit
   movd    xmm2,eax
   pmaxsw  xmm2,xmm1
   pminsw  xmm2,xmm0
-
-  movd   eax,xmm2
-  mov    edx,BXRES
-  movzx  ebx,ax
-  shr    eax,16
-  mul    edx
-  add    eax,ebx
-  shl    eax,2
-  add    eax,[bbuffer_ptr] ;Bbuffer
-
+  movd    eax,xmm2
+  mov     edx,BXRES
+  movzx   ebx,ax
+  shr     eax,16
+  mul     edx
+  add     eax,ebx
+  shl     eax,2
+  add     eax,[bbuffer_ptr] ;Bbuffer
 
 ;  push   esi
 ;  push   eax
@@ -114,31 +106,28 @@ Bputpixel:   ; Next Mesh edit
 
 ;  pop    esi
 
-
   mov     edi,eax              ; draw line handle
   and     esi,0x00ffffff
   mov     al,cl                ; cl -> crucial point number
   shl     eax,24
   or      eax,esi
-  movd    xmm0,eax
-  pshufd  xmm0,xmm0,0
-  mov     eax,BXRES * 4
-  mov     ebx,16
+  mov     ebx,BXRES * 4
+  sub     ebx,5*4
   sub     edi,2*BXRES*4+20
-
   mov     ecx,5
+  cld
  @@:
-  movdqu  [edi],xmm0
-  movd    [edi+ebx],xmm0
-  add     edi,eax
+  push    ecx
+  mov     ecx,5
+  rep     stosd
+  pop     ecx
+  add     edi,ebx
   loop    @b
 
 
 ret
 ;============================================================
-
 NextMdraw_all:  ;   Next Mesh edit
-
 ;in  eax - dword value to fill,
 ;    ecx - area size in dwords
 ;    edi - mem adress
@@ -146,63 +135,80 @@ NextMdraw_all:  ;   Next Mesh edit
 
      push   ebp
      mov    ebp,esp
-     sub    esp,80
+     sub    esp,124
 
-     .derv_vertNx equ [ebp-70]
-     .Bput_call   equ dword[ebp-74]
+     .derv_vertNx   equ [ebp-70]
+     .Bput_call     equ dword[ebp-74]
+     .NextBendDerv  equ dword[ebp-78]
+     .Nxcn          equ dword[ebp-84]
+     .NextMxadd     equ dword[ebp-124]
+     .NextMyadd     equ word[ebp-122]
+     .NextMzadd     equ word[ebp-120]
+  ;            dw
+     .NextScale     equ word[ebp-116]
+     .NextRotat     equ dword[ebp-114]
+     .NextScaleXY   equ dword[ebp-110]
+     .NextBend1     equ word[ebp-106]
+     .NextBend2     equ word[ebp-102]
+     .NextBend3     equ word[ebp-98]
+     .NextBend4     equ word[ebp-94]
 
-     mov   .Bput_call, Bputpixel
-
-     mov   ecx,BXRES * BYRES
-     mov   eax,0xff1f1f1f
-     mov   edi,[bbuffer_ptr]  ;Bbuffer
+     lea       esi,[NextMxadd]
+     lea       edi,.NextMxadd
      cld
-     rep   stosd
-
-     mov     eax,[NextMxadd]  ;xmm0
-     mov     cl,1
-     mov     esi,0x0000ffff
-     call    .Bput_call  ; write bar on Bbuffer area
-     mov     ax,[NextMzadd]
-     shl     eax,16
-     mov     ax,5
-     mov     cl,2
-     mov     esi,0x00ff00ff
-     call   .Bput_call  ; write bar on Bbuffer area
-     mov     ax,[NextScale]
-     shl     eax,16
-     mov     ax,BXRES - 10
-     mov     cl,3
-     mov     esi,0x00ffff00
-     call    .Bput_call  ; write bar on Bbuffer area
-     mov     eax,[NextRotat]
-     mov     cl,4
-     mov     esi,0x00ff0f0f
-     call    .Bput_call  ; write bar on Bbuffer area
-     mov     eax,[NextScaleXY]
-     mov     cl,5
-     mov     esi,0x0000ff00
-     call    .Bput_call  ; write bar on Bbuffer area
-
-     lea     eax,[NextBend1]       ; bend work
-     mov     ecx,6
+     mov       ecx,10
+     rep       movsd
+     mov       .NextBendDerv,NextBendDerv
+     mov       .Nxcn,NEXT_CURV_NUMB
+     mov       .Bput_call, Bputpixel
+     mov       ecx,BXRES * BYRES
+     mov       eax,0xff1f1f1f
+     mov       edi,[bbuffer_ptr]  ;Bbuffer
+     cld
+     rep       stosd
+     mov       eax,.NextMxadd  ;xmm0
+     mov       cl,1
+     mov       esi,0x0000ffff
+     call      .Bput_call  ; write bar on Bbuffer area
+     mov       ax,.NextMzadd
+     shl       eax,16
+     mov       ax,5
+     mov       cl,2
+     mov       esi,0x00ff00ff
+     call     .Bput_call
+     mov       ax,.NextScale
+     shl       eax,16
+     mov       ax,BXRES - 10
+     mov       cl,3
+     mov       esi,0x00ffff00
+     call      .Bput_call
+     mov       eax,.NextRotat
+     mov       cl,4
+     mov       esi,0x00ff0f0f
+     call      .Bput_call
+     mov       eax,.NextScaleXY
+     mov       cl,5
+     mov       esi,0x0000ff00
+     call      .Bput_call
+     lea       eax,.NextBend1     ; bend work
+     mov       ecx,6
     @@:
-     push    ecx
-     push    eax
-     mov     eax,[eax]
-     mov     esi,0x00ffffff
-     call    .Bput_call  ; write bar on Bbuffer area
-     pop     eax
-     pop     ecx
-     add     eax,4
-     inc     ecx
-     cmp     ecx,10
-     jne     @b
+     push      ecx
+     push      eax
+     mov       eax,[eax]
+     mov       esi,0x00ffffff
+     call      .Bput_call  ; write bar on Bbuffer area
+     pop       eax
+     pop       ecx
+     add       eax,4
+     inc       ecx
+     cmp       ecx,10
+     jne       @b
 
 
-     mov         eax,NextBend1
+     lea         eax,.NextBend1
      lea         edi,.derv_vertNx
-     pxor        xmm1,xmm1
+     xorps        xmm1,xmm1
      mov         ecx,4
    @@:
      movd        xmm0,[eax]
@@ -212,13 +218,12 @@ NextMdraw_all:  ;   Next Mesh edit
      add         edi,12
      add         eax,4
      loop        @b
-
-     mov        eax,NEXT_CURV_NUMB
-     mov        ebx,1
-     lea        ecx,.derv_vertNx
-     mov        edx,NextBendDerv
-     xor        esi,esi
-     call       calc_long_curve
+     mov         eax,.Nxcn
+     mov         ebx,1
+     lea         ecx,.derv_vertNx
+     mov         edx,.NextBendDerv
+     xor         esi,esi
+     call        calc_long_curve
 ; calc_long_curve:
 ; in:
 ;  eax - curve one segment steps count, must be divisable by 4
@@ -228,50 +233,44 @@ NextMdraw_all:  ;   Next Mesh edit
 ;  edx - curve_vertices ptr, must be allocated enough memory
 ;  esi - curve type, 0 - bezier, 1 - bspline
 
-     mov        esi,NextBendDerv
-     mov        ecx,NEXT_CURV_NUMB
-     mov        eax,BXRES
-     cvtsi2ss   xmm1,eax
-     xorps      xmm2,xmm2
-     shufps     xmm1,xmm1,0
+     mov         esi,.NextBendDerv
+     mov         ecx,.Nxcn
+     mov         eax,BXRES
+     cvtsi2ss    xmm1,eax
+     xorps       xmm2,xmm2
+     shufps      xmm1,xmm1,0
    .lll:
-     movlps     xmm0,[esi]
-     movaps     xmm3,xmm0
-     movaps     xmm4,xmm0
-     cmpps      xmm3,xmm2,1
-     cmpps      xmm4,xmm1,1
-     xorps      xmm3,xmm4
-     movmskps   eax,xmm3
-     and        eax,11b
-     cmp        eax,11b
-     jne        @f
-     cvtps2dq   xmm0,xmm0
-     movd       edi,xmm0
-     psrldq     xmm0,4
-     movd       edx,xmm0
-     imul       edx,BXRES
-     add        edi,edx
-     shl        edi,2
-     add        edi,[bbuffer_ptr]  ;Bbuffer
-     mov        [edi],dword 0x30ffffff
+     movlps      xmm0,[esi]
+     movaps      xmm3,xmm0
+     movaps      xmm4,xmm0
+     cmpps       xmm3,xmm2,1
+     cmpps       xmm4,xmm1,1
+     xorps       xmm3,xmm4
+     movmskps    eax,xmm3
+     and         eax,11b
+     cmp         eax,11b
+     jne         @f
+     cvtps2dq    xmm0,xmm0
+     sub         esp,8
+     movlps      [esp],xmm0
+     pop         edi edx
+     imul        edx,BXRES
+     add         edi,edx
+     shl         edi,2
+     add         edi,[bbuffer_ptr]  ;Bbuffer
+     mov         [edi],dword 0x30ffffff
    @@:
-     add        esi,12
-     loop       .lll
-
-     push     dword NextBendDerv   ; after draw - normalize
-     push     dword NEXT_CURV_NUMB
-     call     normalize_object1
-
-     add    esp,80
-     pop    ebp
-
+     add         esi,12
+     loop        .lll
+     push        .NextBendDerv   ; after draw - normalize
+     push        .Nxcn ;dword NEXT_CURV_NUMB
+     call        normalize_object1
+     add         esp,124
+     pop         ebp
 ret
-
-
-
 ;==========================================================================
-write_info:   ; Display unique edges, vertices, faces count, colided edges
-              ; and individual chunks info.
+write_info:    ; Display unique edges, vertices, faces count, colided edges
+               ; and individual chunks info.
     push ebp
     mov  ebp,esp
     sub  esp,300
@@ -288,13 +287,10 @@ write_info:   ; Display unique edges, vertices, faces count, colided edges
     mov       .inf,eax ; info_screen
     mov       ebx,INFOX shl 2
     imul      eax,ebx
- ;   sub       .inf,eax
     mov       .font, font_table + 62
     mov       .wrtext, write_text1
     mov       .infxy, (INFOX shl 16 + INFOY )
     mov       .itoa,itoa
-
-
 
     cld
     xor    eax,eax          ; clear draw buffer
@@ -512,7 +508,6 @@ ret
 
 ;======================================================
 normalize_plane_equation:
-
   movups  xmm0,[plane_equation]    ;normalize
   movaps  xmm1,xmm0
   andps   xmm0,[zero_hgst_dd]

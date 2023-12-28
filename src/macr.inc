@@ -1,3 +1,19 @@
+;macro inc arg
+;{
+;  add arg,1
+;}
+
+;macro dec arg
+;{
+;  sub arg,1
+;}
+;macro loop arg
+;{
+;  sub	ecx,1
+;  jnz	arg
+;}
+
+
 
 macro malloc  arg1
 {
@@ -8,17 +24,8 @@ macro malloc  arg1
 macro mfree arg1
 {
 
- ;   push    eax
- ;   mov     eax,arg1
- ;   call    mfree_proc
- ;   pop     eax
- ;   push     eax
     mov      eax,arg1
     call     mfree_proc
- ;   pop      eax
-  ;  pop_abi_regs
-  ;  invoke  VirtualFree ,arg1 ,0 , MEM_RELEASE
-  ;  push_abi_regs
 }
 
 macro pop_abi_regs
