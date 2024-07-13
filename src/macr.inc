@@ -9,8 +9,8 @@
 ;}
 ;macro loop arg
 ;{
-;  sub	ecx,1
-;  jnz	arg
+;  sub  ecx,1
+;  jnz  arg
 ;}
 
 
@@ -31,18 +31,18 @@ macro mfree arg1
 macro pop_abi_regs
 {
 
-; push	  esi esi edi ebx
+; push    esi esi edi ebx
 ;  movups  xmm0,[esp]
 ;  movups  [ABI_regs],xmm0
-;  add	   esp,16
+;  add     esp,16
 }
 
 macro push_abi_regs
 {
 ;  movups  xmm0,[ABI_regs]
-;  sub	   esp,16
+;  sub     esp,16
 ;  movups  [esp],xmm0
-;  pop	   ebx edi esi esi
+;  pop     ebx edi esi esi
 
 }
 
@@ -50,36 +50,55 @@ macro dbg_ptr arg1
 {
    push     ebx
    push     ecx
-   mov	    ebx,arg1
-   mov	    ecx,3
+   mov      ebx,arg1
+   mov      ecx,3
  @@:
    vmovups  ymm0,[ebx]
    vmovups  ymm1,[ebx+32]
    vmovups  ymm2,[ebx+64]
    vmovups  ymm3,[ebx+96]
    int3
-   add	    ebx,128
+   add      ebx,128
    loop     @b
-   pop	    ecx
-   pop	    ebx
+   pop      ecx
+   pop      ebx
 }
+
+macro dbg_ptr2 arg1
+{
+   push     ebx
+   push     ecx
+   mov      ebx,arg1
+   mov      ecx,3
+ @@:
+   movups  xmm0,[ebx]
+   movups  xmm1,[ebx+16]
+   movups  xmm2,[ebx+32]
+   movups  xmm3,[ebx+48]
+   int3
+   add      ebx,64
+   loop     @b
+   pop      ecx
+   pop      ebx
+}
+
 
 macro dbg_ptr_lea arg1
 {
    push     ebx
    push     ecx
-   lea	    ebx,arg1
-   mov	    ecx,3
+   lea      ebx,arg1
+   mov      ecx,3
  @@:
    vmovups  ymm0,[ebx]
    vmovups  ymm1,[ebx+32]
    vmovups  ymm2,[ebx+64]
    vmovups  ymm3,[ebx+96]
    int3
-   add	    ebx,128
+   add      ebx,128
    loop     @b
-   pop	    ecx
-   pop	    ebx
+   pop      ecx
+   pop      ebx
 }
 
 
@@ -91,10 +110,7 @@ macro display_buff wid, hei, buff
     mov   eax,wid
     mov   [bmi1.biWidth],eax  ;XRES
     mov   edx,hei
-
-;    add   edx,30
     neg   edx
-
     mov [bmi1.biHeight],edx ;-YRES-30
     mov [bmi1.biPlanes],1
     mov [bmi1.biBitCount],32

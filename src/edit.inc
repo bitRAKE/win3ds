@@ -224,8 +224,8 @@ bar_edge:
     movaps   xmm2,xmm0
     movups   xmm3,[.yresm4]
     movd     xmm4,eax
-    pshufd   xmm3,xmm3,11100001b
-    pshufd   xmm4,xmm4,0
+    shufps   xmm3,xmm3,11100001b
+    shufps   xmm4,xmm4,0
     pcmpgtd  xmm1,xmm3
     pcmpgtd  xmm2,xmm4
     xorps     xmm1,xmm2
@@ -292,10 +292,14 @@ write_edit_bars_vert:
 ;   edi - ptr to edit buffer
 ;   edx - ptr to screen buffer normal
 ;   xmm0 = 1 - bezier patch bars cause, otherwise - normal vert
+;   xmm0 = mark
+;  .mark = 'add' add value in two foats in low half xmm1
+;           index in xmm3
+
+
 
     push      ebp
     mov       ebp,esp
-
 
     .yres        equ ebp-4
     .xres        equ ebp-8
@@ -306,6 +310,7 @@ write_edit_bars_vert:
     .x_res4m24   equ ebp-28
     .yresm4      equ ebp-32
     .xresm4      equ ebp-36
+;    .mark        equ [ebp-40]
 
 
     push     ebx
@@ -322,6 +327,7 @@ write_edit_bars_vert:
     sub      ebx,4
     push     ebx
     push     eax
+;    movss    .mark,xmm0
     mov      esi,[.vert_ptr]
     xor      ecx,ecx
   .loopA:

@@ -26,7 +26,6 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
         cld
         mov      .h_line,edi
         movups   .width,xmm5
-
         cmp      ebx,edx
         jg       .noswap
   ;      jne      @f
@@ -69,8 +68,8 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
         movups   xmm3,[esp]
         movhlps  xmm4,xmm3
         add      esp,16
-        pshufd   xmm4,xmm4,00000101b  ; xm4 - lo hi -> min x  min x miny miny
-        pshufd   xmm3,xmm3,00000101b  ; xm3 - lo hi -> max x  max x maxy maxy
+        shufps   xmm4,xmm4,00000101b  ; xm4 - lo hi -> min x  min x miny miny
+        shufps   xmm3,xmm3,00000101b  ; xm3 - lo hi -> max x  max x maxy maxy
 
 
         shl  eax,16
@@ -148,7 +147,7 @@ horizontal_grd:  ; eax=x1 ebx=y1 ecx=x2
         shl      eax,2
         mov      edi,.scr
         add      edi,eax
-     ;   lea      edi,[edi+eax*4]
+
         push     eax
         push     ebx
         mov      ebx,.zbuff
@@ -188,7 +187,6 @@ horizontal_tx:  ; eax=x1 ebx=y1 ecx=x2
         add      esp,16
         pcmpgtd  xmm1,xmm4
         pcmpgtd  xmm7,xmm3
-
         xorps     xmm7,xmm1
         pmovmskb edi,xmm7    ; clipping
         cmp      di,0xffff
@@ -197,23 +195,19 @@ horizontal_tx:  ; eax=x1 ebx=y1 ecx=x2
         jg       .m
         xchg     ecx,eax
     .m:
-
         sub      ecx,eax
         jnz      .nn
         inc       ecx
     .nn:
-
         imul     ebx,.width
         add      eax,ebx
         shl      eax,2
         mov      edi,.scr
         add      edi,eax
-    ;    lea      edi,[edi+eax*4]
         push     eax
         push     ebx
         mov      ebx,.zbuff
         add      ebx,eax
-    ;    lea      ebx,[ebx+eax*4]
     .l:
         movaps   xmm7,xmm2     ; xmm2 - cur z
         cmpnltss xmm7,[ebx]
@@ -227,9 +221,6 @@ horizontal_tx:  ; eax=x1 ebx=y1 ecx=x2
         sub      esp,8
         movlps   [esp],xmm7
         pop      eax edx
-     ;   movd     eax,xmm7
-     ;   psrldq   xmm7,4
-     ;   movd     edx,xmm7
         shl      eax,TEX_SHIFT
         add      eax,edx
         shl      eax,2
@@ -261,10 +252,44 @@ plain_horizontal:  ; eax=x1 ebx=y1 ecx=x2
         movups   xmm7,[esp]
         movaps   xmm1,xmm7
         add      esp,16
+        pcmpgtd  xmm1,xmm4
+        pcmpgtd  xmm7,xmm3
+        xorps    xmm7,xmm1
+        pmovmskb edi,xmm7    ; clipping
+        cmp      di,0xffff
+        jnz      .l
+        cmp      ecx,eax
+        jg       .m
+        xchg     ecx,eax
+.m:
+        sub      ecx,eax
+        jnz      .nn
+        inc      ecx
+.nn:
+        imul     ebx,.width
+        add      eax,ebx
+        mov      edi,.scr
+        lea      edi,[edi+eax*4]
+        mov      eax,.tex_ptr  ; xm3 - col
+        rep      stosd
+.l:
+        ret
+if 0
+plain_horizontal256:
+        .scr      equ [ebp-4]                     ; .scr
+        .zbuff    equ [ebp-8]                     ; .zbu
+        .tex_ptr  equ [ebp-12]                    ; .linetexptr
+        .width    equ [ebp-16]                    ; .width
+
+        push     eax ecx ebx ebx
+
+        movups   xmm7,[esp]
+        movaps   xmm1,xmm7
+        add      esp,16
 
         pcmpgtd  xmm1,xmm4
         pcmpgtd  xmm7,xmm3
-        xorps     xmm7,xmm1
+        xorps    xmm7,xmm1
         pmovmskb edi,xmm7    ; clipping
         cmp      di,0xffff
         jnz      .l
@@ -282,9 +307,10 @@ plain_horizontal:  ; eax=x1 ebx=y1 ecx=x2
         imul     ebx,.width
         add      eax,ebx
         mov      edi,.scr
-        lea      edi,[edi+eax*4]
+        lea      edi,[edi+eax]
         mov      eax,.tex_ptr  ; xm3 - col
         rep      stosd
 .l:
         ret
 
+end if

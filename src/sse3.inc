@@ -1,10 +1,7 @@
 
 
-
-
-
+if 0
 macro dpps arg1,arg2,arg3
-
 {
 
   if arg3 = 01110111b
@@ -49,15 +46,12 @@ macro dpps arg1,arg2,arg3
 ;       shufps   arg1,arg1,11000000b
        add      esp,70
        pop      ebp
-
   end if
-
 }
+end if
 
-
-
- macro popcnt   arg1,arg2
- {
+macro popcnt   arg1,arg2
+{
 
     push        dword 32
     push        arg2

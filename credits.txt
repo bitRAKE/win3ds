@@ -25,4 +25,6 @@ Greeting and thanks to:
 - Agner Fog for optimization ideas (ex. phaddb on sse2);
 - Thanks to all authors of nVidia tutorials (its nice source of knowledge 
   I currently need);
+- Xuan Huang and Dianna Xu for aricle about triangular mesh smoothing;
+- Alan Wolfe for demofox.org website and full of informations articles;
 - many others...

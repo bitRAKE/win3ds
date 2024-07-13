@@ -52,22 +52,19 @@ create_noise:
 ;  in  - ecx - min
 ;        edx - max
 ;  out - eax - random number
+
     mov   edi,noise_buff
     cld
-    inc   [counter]
-  ;  mov   edx,[counter]
-  ;  mov   edx,10001
- ;   mov   [rand_seed],10001
     mov   ecx,250 * 255
-  @@:
+    cld
+  .lb:
     push  ecx
-    mov   ecx,-300
-    mov   edx,300
+    mov   ecx,-210
+    mov   edx,210
     call  random
-    add   eax,[counter]
     stosw
     pop   ecx
-    loop  @b
+    loop  .lb
 
 ret
 ;============================================================
@@ -208,7 +205,7 @@ NextMdraw_all:  ;   Next Mesh edit
 
      lea         eax,.NextBend1
      lea         edi,.derv_vertNx
-     xorps        xmm1,xmm1
+     xorps       xmm1,xmm1
      mov         ecx,4
    @@:
      movd        xmm0,[eax]

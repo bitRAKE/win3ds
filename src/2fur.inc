@@ -7,7 +7,7 @@ FUR_SHIFT  = 9
 FUR_SIZEXY = 512
 FUR_SIZE   = 512*512
 FUR_SHELLS = 8
-
+; include "labs.inc" ;  dbg / profiling purpose
 ;fur_phong_tri_z:
 ;----Procedure render Phongs shaded triangle with -------
 ;----arbitrary color given and fur effect.---------------
@@ -79,26 +79,10 @@ fur_real_phong_line_z:
         mov     .y,ecx
         movaps   xmm4,xmm2
         packssdw xmm2,xmm2
-        movq    .y_min,xmm2
-        cmp     cx,.y_min
-        jl      .end_rp_line
-        cmp     cx,.y_max
-        jge     .end_rp_line          ;
-        cmp     eax,ebx
-        je      .end_rp_line
-        pshufd  xmm4,xmm4,00100111b
+        movlps    .y_min,xmm2
+        shufps  xmm4,xmm4,00100111b
         paddd   xmm4,[margin3fur]
         movaps  .x_mx,xmm4
-        jl      @f
-        xchg    eax,ebx
-                            ; xm3, xm5 - fur coords, z
-        movaps  xmm7,xmm0
-        movaps  xmm6,xmm3
-        movaps  xmm3,xmm5
-        movaps  xmm5,xmm6
-        movaps  xmm0,xmm1
-        movaps  xmm1,xmm7
-    @@:
 
         movlps   .fx2,xmm3
         movlps   .fx1,xmm5

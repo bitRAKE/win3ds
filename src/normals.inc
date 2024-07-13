@@ -68,7 +68,7 @@ draw_triangles_normals:
     pop        eax ebx ecx edx
     xorps       xmm6,xmm6
     movaps     xmm5,.width
-    movq       xmm7,.xress
+    movlps       xmm7,.xress
     mov        edi,plain_horizontal
     call       line_grd_tex
 
@@ -104,7 +104,7 @@ draw_triangles_normals:
 
     xorps       xmm6,xmm6
     movaps     xmm5,.width
-    movq       xmm7,.xress
+    movlps       xmm7,.xress
     mov        edi,plain_horizontal
     call       line_grd_tex
 

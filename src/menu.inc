@@ -118,10 +118,10 @@ write_frame:
      movd      xmm3,eax   ; x
      movd      xmm2,ebx   ; y
      movlhps   xmm3,xmm2
-     pshufd    xmm3,xmm3,11111000b
+     shufps    xmm3,xmm3,11111000b
      pshuflw   xmm3,xmm3,10001101b
      movaps    xmm2,xmm3
-     pshufd    xmm2,xmm2,11111101b
+     shufps    xmm2,xmm2,11111101b
      movaps    xmm1,xmm3
      movaps    xmm4,xmm3
      movaps    xmm5,xmm3
@@ -140,8 +140,8 @@ write_frame:
      pminsw    xmm2,xmm1
      punpcklwd xmm3,xmm0
      punpcklwd xmm2,xmm0
-     movq      .xmn,xmm2
-     movq      .xmx,xmm3
+     movlps      .xmn,xmm2
+     movlps      .xmx,xmm3
 
      mov       ecx,.xmx
      sub       ecx,.xmn

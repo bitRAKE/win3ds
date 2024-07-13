@@ -45,7 +45,7 @@ normal_line:
 
         mov      .y,ecx
         packssdw xmm2,xmm2
-        movq     .y_min,xmm2
+        movlps     .y_min,xmm2
         cmp      cx,.y_min
         jl       .end_rp_line
         cmp      cx,.y_max
