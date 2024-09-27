@@ -7,7 +7,7 @@
 ; arise.
 
 ROUND2 equ 10
- ; include "labs.inc"
+; include "labs.inc"
 
 ;----Procedure render Phongs shaded horizontal line with-
 ;----z coord interpolation, each pixel is covered by ----
@@ -106,10 +106,10 @@ glass_tex_line_sl_var:
 
         mov      edx,[slices_counter_ptr]
         mov      .gtsvl_cnt_ptr,edx
-        cmp      eax,.gtsvl_x_max
-        jge      .end_line
-        cmp      ebx,.gtsvl_x_min
-        jle      .end_line
+;        cmp      eax,.gtsvl_x_max
+;        jge      .end_line
+;        cmp      ebx,.gtsvl_x_min
+;        jle      .end_line
         movaps   xmm2,[aprox]
         movaps   xmm7,[mask_255f]
      ;   movaps   .gtsvl_n1,xmm0
@@ -127,9 +127,9 @@ glass_tex_line_sl_var:
         shufps   xmm6,xmm6,0
         movaps   .tex_m2,xmm6
         mulps    xmm7,xmm7
-        movaps   xmm2,[the_one]
+   ;     movaps   xmm2,[the_one]
         movaps   .word_max_f,xmm7
-        movlps   .the_one,xmm2
+   ;     movlps   .the_one,xmm2
         sub      ebx,eax
         cvtsi2ss xmm7,ebx
         rcpss    xmm7,xmm7

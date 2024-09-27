@@ -152,7 +152,6 @@ prepare_bez3_factors:
 
      ; should prapare all factors
      ; triangle related, all described on ascii art below
-
      movups  .v1331,xmm0
      movaps  .stu,xmm1
      movaps  xmm3,xmm1
@@ -160,7 +159,6 @@ prepare_bez3_factors:
      movups  .stu2,xmm3
      mulps   xmm3,xmm1
      movups  .stu3,xmm3
-
 
      movlps  xmm3,.stu2
      movhps  xmm3,.stu3
@@ -249,14 +247,14 @@ calc_bez3_patch:
         push         ebp            ;                   1
         mov          ebp,esp        ;                  t^3
         and          ebp,-16        ;                 p030
-        sub          esp,400        ;            3     /\
-   ;    sub          ebp,212        ;          st^2   /  \     3
+        sub          esp,255        ;            3     /\
+        sub          ebp,128        ;          st^2   /  \     3
                                     ;          p120  /    \p021 t^2u
         .cur_u       equ [ebp-8]    ;               /      \
         .cur_t       equ [ebp-12]   ;        3     /   6    \
         .cur_s       equ [ebp-16]   ;       s^2t  /   stu    \     3
-                                    ;       p210 /    p111    \ p012 tu^2
-                                    ;           /              \
+        ; current values of         ;       p210 /    p111    \ p012 tu^2
+        ; barycentric params        ;           /              \
                                     ;          /                \
                                     ;       1 /__________________\
         .v1331       equ [ebp-32]   ;      p300   p201  p102    p003
@@ -264,22 +262,16 @@ calc_bez3_patch:
         .ct          equ [ebp-44]   ;               3    3      1
         .cs          equ [ebp-48]   ; Thanks to Alan Wolfe
         .st_count    equ [ebp-52]   ; for nice, easy to implement
-        .one_step    equ [ebp-56]   ; problem description
-        .nodes_base  equ [ebp-60]
-        .dest        equ [ebp-64]
-        .z_base      equ [ebp-104]
-        .y_base      equ [ebp-144]
-        .x_base      equ [ebp-184]
-        .vert1       equ [ebp-208]
-        .vert2       equ [ebp-224]
-        .vert3       equ [ebp-240]
-        .d1          equ [ebp-256]
-        .d2          equ [ebp-272]
-        .d3          equ [ebp-288]
-        .vb          equ [ebp-304]  ; vert begin
-        .ve          equ [ebp-320]  ; vert end
-        .currv       equ [ebp-336]
-        .stcf        equ [ebp-340]  ; recipr step count float
+                                    ; problem description
+        .nodes_base  equ [ebp-56]
+        .dest        equ [ebp-60]
+        .vert1       equ [ebp-80]
+        .vert2       equ [ebp-96]
+        .vert3       equ [ebp-112]
+        .x_base      equ [ebp]
+        .y_base      equ [ebp+40]
+        .z_base      equ [ebp+80]
+
 
          mov         .dest,edi
          mov         .st_count,eax
@@ -287,24 +279,10 @@ calc_bez3_patch:
          movups      xmm7,[ebx]
          movups      xmm6,[ebx+36]
          movups      xmm5,[ebx+72]
+
          movaps      .vert3,xmm5
          movaps      .vert2,xmm6
          movaps      .vert1,xmm7
-
-         cvtpi2ps    xmm2,.st_count
-         shufps      xmm2,xmm2,0
-         rcpps       xmm2,xmm2
-         movss       .stcf,xmm2  ; recip step cnt float
-
-         movaps      xmm1,xmm6  ;.vert2
-         subps       xmm1,xmm5  ;.vert3
-         mulps       xmm1,xmm2
-         movaps      .d2,xmm1
-
-      ;   movups      xmm1,xmm5  ;.vert3
-         subps       xmm7,xmm5  ;.vert1
-         mulps       xmm7,xmm2
-         movaps      .d3,xmm7
 
          push        dword 1
          push        dword 3
@@ -312,9 +290,6 @@ calc_bez3_patch:
          shufps      xmm0,xmm0,01000001b
          add         esp,8
          movups      .v1331,xmm0
-         cvtsi2ss    xmm1,eax
-         divss       xmm0,xmm1
-         movlps      .one_step,xmm0
 
          ; I will try shrink src code to prevent fails and bugs..
          ; Through ex. aligned values ...
@@ -323,24 +298,15 @@ calc_bez3_patch:
          mov         .st_count,eax
          xorps       xmm7,xmm7
          movaps      .cs,xmm7      ; curr counters
-;        movaps      .cur_s,xmm7   ; curr values
-
          mov         .nodes_base,ebx
 
          cld
-  ;       lea         edi,.z_base
-  ;       push        edi
-  ;       lea         edi,.y_base
-  ;       push        edi
          lea         edi,.x_base
-  ;       push        edi
-  ;       lea         edi
          mov         ecx,3
       .tra:
-    ;     pop         edi
          push        ecx
          mov         ecx,10
-         mov         esi,ebx  ; init/reorder base nodes
+         mov         esi,ebx    ; init/reorder base nodes
        @@:
          movsd
          add         esi,8
@@ -348,50 +314,38 @@ calc_bez3_patch:
          add         ebx,4
          pop         ecx
          loop        .tra
-         movups      xmm0,.vert1
-         movups      xmm1,.vert2
-         movups      .vb,xmm0
-         movups      .ve,xmm1
-         movups      .currv,xmm0
-         mov         esi,bezier3_tris
 
+         mov         esi,bezier3_tris
+         mov         [rand_seed],0xf0f0f0dd
      .ll_s:
-         movups      xmm0,.vb    ; vb = vert begin
-         movups      .currv,xmm0
-         movups      xmm1,.ve
-         subps       xmm1,xmm0
-         movlps      xmm4,.stcf
-         shufps      xmm4,xmm4,0
-         mulps       xmm1,xmm4
-         movups      .d1,xmm1   ; I calc main, internal delta
 
          xor         eax,eax
          mov         .ct,eax
+
      .ll_t:
          push        esi
       ;   movups      xmm0,.currv     ; curr vertex value
       ;   movups      xmm1,.vert1
       ;   movups      xmm2,.vert2
       ;   movups      xmm3,.vert3
-
-       ;  call        cart2barycentric
-       ;  movaps      .cur_s,xmm0
+      ;   call        cart2barycentric
+      ;   movaps      .cur_s,xmm0
 
 ;  in  - ecx - min
 ;        edx - max
 ;  out - eax - random number
-      ;
 
-if 0
+
+
          pushad
-         xor     ecx,ecx
-         mov     edx,255
-         call    random
-         push    eax
-         xor     ecx,ecx
-         mov     edx,255
-         call    random
-         push    eax
+         xor      ecx,ecx
+         mov      edx,100
+         call     random
+         push     eax          ; calc random
+         xor      ecx,ecx      ; bartcentric coords
+         mov      edx,100
+         call     random
+         push     eax
          cvtpi2ps xmm1,[esp]
          add      esp,8
          popad
@@ -409,21 +363,21 @@ if 0
          subps    xmm3,xmm1
          movlhps  xmm0,xmm3
          movaps   .cur_s,xmm0
-end if
-         movups       xmm1,[esi]
-         movups      .cur_s,xmm1
+
+      ;   movups       xmm1,[esi]
+      ;   movups      .cur_s,xmm1
 
          movups      xmm0,.v1331
-;         movups      xmm1,.cur_s
-         lea         ebx,.x_base  ; this needs base nodes reorganization
-   ;        dbg_ptr2     ebx
+         movups      xmm1,.cur_s
+         lea         ebx,.x_base  ; this are reorganizated base nodes
+
          call        prepare_bez3_factors
          mov         edi,.dest
          movss       [edi],xmm5
 
          movups      xmm0,.v1331
          movups      xmm1,.cur_s
-         lea        ebx,.y_base
+         lea         ebx,.y_base
 
          call        prepare_bez3_factors
          mov         edi,.dest
@@ -437,9 +391,6 @@ end if
          mov         edi,.dest
          movss       [edi+8],xmm5
          add         .dest,dword 12
-         movups      xmm3,.currv
-         addps       xmm3,.d1
-         movups      .currv,xmm3
          pop         esi
          add         esi,12
          inc         dword .ct
@@ -447,25 +398,268 @@ end if
          cmp         .ct,eax
          jnz         .ll_t
 
-         movups      xmm0,.vb
-         movups      xmm1,.ve
-         addps       xmm0,.d2  ; edge v2 -- v3
-         addps       xmm1,.d3  ; edge v1 -- v3
-         movups      .vb,xmm0
-         movups      .currv,xmm0
-         movups      .ve,xmm1
+    ;     movups      xmm0,.vb
+    ;     movups      xmm1,.ve
+    ;     addps       xmm0,.d2  ; edge v2 -- v3
+    ;     addps       xmm1,.d3  ; edge v1 -- v3
+    ;     movups      .vb,xmm0
+    ;     movups      .currv,xmm0
+    ;     movups      .ve,xmm1
 
          inc         dword .cs
          mov         eax,.st_count
          cmp         .cs,eax
          jnz         .ll_s
-
          ; Now, I assume I calculate vertices of single Bezier triangle patch...
          ; Time to mesh it..
          ; first times vertex only model, to test and check the way to mesh....
-         add         esp,400
+         add         esp,255
          pop         ebp
          ret
+
+mesh:
+; in:
+;  rcx = points/verts number
+;  esi = ptr to verts
+;  edi = ptr to tris
+; out:
+;  ecx = number of tris
+
+
+
+          push           ebp
+          mov            ebp,esp
+
+          .verts_ptr     equ [ebp-4]
+          .verts_cnt     equ [ebp-8]
+          .lenght        equ [ebp-12]
+          .curr_v_index  equ [ebp-16]
+          .curr_v_index2 equ [ebp-20]
+          .in_busy       equ [ebp-24]   ; busy indicator
+          .tris_ptr      equ [ebp-28]   ; curr value
+          .tri_cnt       equ [ebp-32]
+          .edg_cnt       equ [ebp-36]
+          .edges         equ [ebp-40]
+          .edges2        equ [ebp-44]
+          .edg3          equ [ebp-60]
+
+          push     esi
+          push     ecx
+          sub      esp,60
+          mov      .tris_ptr,edi
+
+
+          xor      eax,eax
+          mov      .edg_cnt,eax
+          mov      ebx,ecx
+          shr      ebx,8
+          add      ebx,10
+          malloc   ebx
+          mov      .in_busy,eax
+
+          mov      ecx,.verts_cnt
+          mov      edi,eax
+          xor      eax,eax
+          shr      ecx,32
+          inc      ecx
+          cld
+          rep      stosd           ; zero busy indicator
+
+          shl       ebx,12
+          malloc    ebx
+          mov       .edges,eax
+
+          malloc    ebx
+          mov       .edges2,eax
+
+
+     if 1
+
+          ;  I will use algo, as follows
+          ;  1. I search for shortest possibly edges made from distinct vertices
+          ;  2. For every edge, again I search for one possible nearest vertex
+          ;  3. Now I get some possible non clenched triangles
+          ;  4. Now I can search for closed vertex located on the second side
+          ; of edge....
+
+
+          mov      edi,.edges
+        .search2:
+          or       ecx,-1
+        @@:
+          inc      ecx
+          cmp      ecx,.verts_cnt
+          je       .end_edg             ; all are busy
+          mov      eax,ecx          ; search for 1st not busy
+          mov      ebx,ecx
+          shr      ebx,8
+          and      eax,0xff
+          add      ebx,.in_busy
+          bt       [ebx],eax
+          jc       @b
+          mov      esi,ecx
+          imul     esi,12
+          add      esi,.verts_ptr
+          movups   xmm0,[esi]       ; load first not busy
+
+          ; esi was intialised to first value
+
+          mov      .lenght,dword 100000.0
+          mov      [edi],ecx
+          or       eax,-1
+          mov      .curr_v_index,eax
+          mov      .curr_v_index2,eax
+     ;     push     ecx esi
+     ;     mov      esi,.verts_ptr
+     ;     or       ecx,-1
+        .search:
+          inc      ecx
+          add      esi,12
+          movups   xmm1,[esi]
+          subps    xmm1,xmm0
+          dpps     xmm1,xmm1,01110111b
+          sqrtps   xmm1,xmm1
+          comiss   xmm1,.lenght
+          ja       @f
+          mov      eax,ecx
+          mov      ebx,ecx
+          shr      ebx,8
+          and      eax,0xff
+          add      ebx,.in_busy
+          bt       [ebx],eax
+          jc       @f
+          movss    .lenght,xmm1
+          mov      .curr_v_index,ecx
+         @@:
+          cmp      ecx,.verts_cnt
+          jne      .search
+      ;    pop      esi ecx
+          mov      ebx,.curr_v_index
+          or       eax,-1
+          cmp      ebx,eax
+          ; check if whole edge is found
+          je      .end_edg            ; cannot find at last tri base verst
+                                      ; end edge part of proc
+
+          mov      [edi+4],ebx        ; append edge to list
+
+          inc      dword .edg_cnt
+
+          mov      eax,.curr_v_index    ; mark in  busy buff
+          mov      ebx,eax
+          shr      ebx,8
+          and      eax,0xff
+          add      ebx,.in_busy
+          bts      dword[ebx],eax
+
+          mov      eax,[edi]
+          mov      ebx,eax
+          shr      ebx,8
+          and      eax,0xff
+          add      ebx,.in_busy
+          bts      dword[ebx],eax
+          add      edi,8
+
+          jmp      .search2
+
+
+
+
+        .end_edg:
+      ;    mov      ecx,.verts_cnt
+      ;    mov      edi,eax
+      ;    xor      eax,eax
+      ;    shr      ecx,32
+      ;    inc      ecx
+      ;    cld
+      ;    rep      stosd           ; zero busy indicator
+
+
+
+          mov     esi,.edges
+          mov     edi,.edges2
+          mov     ecx,.edg_cnt
+          cld
+        .nx_ed2:
+
+          movlps  xmm0,[esi]
+          lodsd
+          xchg    eax,ebx
+          movlhps xmm0,xmm0
+          imul    ebx,12
+          lodsd
+          add     ebx,.verts_ptr
+          movups  xmm1,[ebx]
+          mov     .lenght,dword 10000.0
+          push    ecx
+          or      ecx,-1
+        .nx_v:
+          inc     ecx
+          cmp     ecx,.verts_cnt
+          je      .ed2
+          movd    xmm2,ecx
+          shufps  xmm2,xmm2,0
+          pcmpeqd xmm2,xmm0
+          movmskps eax,xmm2
+          or       eax,eax
+          jnz     .nx_v
+          mov     eax,ecx
+          imul    eax,12
+          add     eax,.verts_ptr
+          movups  xmm7,[eax]
+          subps   xmm7,xmm1
+          dpps    xmm7,xmm7,01110111b
+          sqrtps  xmm7,xmm7
+          comiss  xmm7,.lenght
+          jnb     .nx_v
+          movss   .lenght,xmm7
+          mov     .curr_v_index,ecx
+          jmp     .nx_v
+        .ed2:
+          pop     ecx
+          mov     eax,.curr_v_index
+          stosd
+  ;        movd    eax,xmm0
+  ;        stosd
+  ;        loop
+          dec   ecx
+          jnz   .nx_ed2
+
+        .tris:
+      end if
+          mov     edi,.tris_ptr
+          mov     esi,.edges
+          mov     ebx,.edges2
+          mov     ecx,.edg_cnt
+        @@:
+          movsd
+          movsd
+          mov     eax,[ebx]
+          stosd
+          add     ebx,4
+          loop    @b
+
+        .end:
+          mfree    .in_busy
+          mfree    .edges
+          mov      ecx,.edg_cnt  ;.tri_cnt
+
+          mov   esp,ebp
+          pop   ebp
+ret
+
+
+
+
+
+
+
+
+
+
+
+
+;
 if 0
 march_cube:
    ; in esi = ptr to vertices

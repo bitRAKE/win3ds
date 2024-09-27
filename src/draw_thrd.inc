@@ -65,8 +65,24 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
    .slices_ptrs_buff_ptr  equ dword[ebp+120]
    .tex_points_f_ptr      equ dword[ebp+124]
    .glass_tex_tri         equ dword[ebp+128]
+   .hline_call            equ      [ebp+132]
+   .tex_shift             equ dword[ebp+136]
+   .tex_x4                equ dword[ebp+140]
+   .tex_size              equ dword[ebp+144]
 
 
+    mov       .hline_call,dword horizontal_tex_grd_line
+    cmp       [s_tex_flag],1
+    je        .st
+    mov       .tex_shift,TEX_SHIFT
+    mov       .tex_x4,TEX_X * 4
+    mov       .tex_size,TEXTURE_SIZE
+    jmp       .txb
+  .st:
+    mov       .tex_shift,TEX_SHIFT_S
+    mov       .tex_x4,TEX_X_S * 4
+    mov       .tex_size,TEXTURE_SIZE_S
+ .txb:
     cld
     lea        esi,[triangles_normals_rotated_ptr]
     lea        edi,.triangles_normals_rotated_ptr
@@ -201,8 +217,8 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     movups     [.xy1],xmm0
                              ; check if at last only fragment
     movaps     xmm3,xmm0     ; is visable
-    pcmpgtw    xmm0,.pack1   ;max
-    pcmpgtw    xmm3,.pack2   ;min
+    pcmpgtw    xmm0,.pack1   ; max
+    pcmpgtw    xmm3,.pack2   ; min
     pmovmskb   ecx,xmm0
     pmovmskb   eax,xmm3
     and        ecx,0xfff
@@ -273,13 +289,13 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     pmulhuw    xmm3,xmm2
     packuswb   xmm3,xmm3        ; flat in xmm3
     jmp        .flat_draw_float
-   @@:
+  @@:
   .grd_draw_rp:                ;****Gouraud shading + tex ****
     movlps     xmm5,.y_max_draw_thrd
     xorps      xmm7,xmm7
     punpcklwd  xmm5,xmm7
     shufps     xmm5,xmm5,10110001b
-    mov        esi,horizontal_tex_grd_line
+ ;   mov        esi,horizontal_tex_grd_line
     punpcklwd  xmm0,xmm7
     punpcklwd  xmm1,xmm7
     punpcklwd  xmm2,xmm7
@@ -296,7 +312,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        eax,[.xy1]
     mov        ebx,[.xy2]
     mov        ecx,[.xy3]
-    movd       xmm7,esi   ;[hgrdt]   ; gouraud tex
+    movups     xmm7,.hline_call   ;esi   ;[hgrdt]   ; gouraud tex
     mov        esi,.zbuf
     mov        edi,.scr
     mov        edx,texmap
@@ -315,7 +331,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        edx,.xres
     movups     xmm1,.y_max_draw_thrd
     call       stencil_tri
-    jmp       .en_draw
+    jmp        .en_draw
  .point_light:
     sub        esp,16
     shufps     xmm4,xmm4,11000110b

@@ -93,10 +93,10 @@ horizontal_tex_grd_line:
         movups  .x_res,xmm6
         mov     .x1,ax
         mov     .x2,bx
-        or      bx,bx
-        jle     .quit_l
-        cmp     ax,.x_res
-        jge     .quit_l
+      ;  or      bx,bx
+      ;  jle     .quit_l
+      ;  cmp     ax,.x_res
+      ;  jge     .quit_l
         movups  .r1,xmm0
         movups  .tex_y1,xmm4
         sub      ebx,eax

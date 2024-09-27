@@ -18,35 +18,35 @@ bump_tex_line_z:
 ;          tex size as dword integers
 
 
-.x1     equ [ebp-4]
-.x2     equ [ebp-8]
-.dbx    equ [ebp-12]
-.dby    equ [ebp-16]
-.dex    equ [ebp-20]
-.dey    equ [ebp-24]
-.dz     equ [ebp-28]
-.dtx    equ [ebp-32]
-.dty    equ [ebp-36]
+.x1         equ [ebp-4]
+.x2         equ [ebp-8]
+.dbx        equ [ebp-12]
+.dby        equ [ebp-16]
+.dex        equ [ebp-20]
+.dey        equ [ebp-24]
+.dz         equ [ebp-28]
+.dtx        equ [ebp-32]
+.dty        equ [ebp-36]
 
-.cbx    equ [ebp-40]
-.cby    equ [ebp-44]
-.cex    equ [ebp-48]
-.cey    equ [ebp-52]
-.cz     equ [ebp-56]
-.czbuff equ [ebp-60]
-.ctx    equ [ebp-64]
-.cty    equ [ebp-68]
-.c_scr  equ [ebp-72]
-;.tsiz   equ [ebp-76]
-.tex_x     equ dword[ebp-80]
-.temp_esi  equ dword[ebp-84]
+.cbx        equ [ebp-40]
+.cby        equ [ebp-44]
+.cex        equ [ebp-48]
+.cey        equ [ebp-52]
+.cz         equ [ebp-56]
+.czbuff     equ [ebp-60]
+.ctx        equ [ebp-64]
+.cty        equ [ebp-68]
+.c_scr      equ [ebp-72]
+;.tsiz      equ [ebp-76]
+.tex_x      equ dword[ebp-80]
+.temp_esi   equ dword[ebp-84]
 ;.xres      equ dword[ebp-88]
-;.draw_flag equ byte[ebp-89]
-.y         equ dword [ebp-94]
-.bmap      equ dword [ebp-98]        ; bump map pointer
-.emap      equ dword [ebp-102]       ; env map pointer
-.z_buff    equ dword [ebp-106]       ; z buffer
-.tex_map   equ dword [ebp-110]       ; texture pointer
+;.draw_flag equ byte [ebp-89]
+.y          equ dword [ebp-94]
+.bmap       equ dword [ebp-98]        ; bump map pointer
+.emap       equ dword [ebp-102]       ; env map pointer
+.z_buff     equ dword [ebp-106]       ; z buffer
+.tex_map    equ dword [ebp-110]       ; texture pointer
 .cmp_const  equ [ebp-114]
 .draw_flag  equ [ebp-116]
 .draw_flag2 equ [ebp-118]
@@ -60,89 +60,89 @@ bump_tex_line_z:
 ; include "labs.inc"
 
 
-         push         ebp
-         mov          ebp,esp
-         sub          esp,180
-         sub          ebp,32
-         movups       .x_res,xmm6
-         mov          .c_scr,edi
-         packssdw     xmm2,xmm2
-         movd         .y_min,xmm2
-         movlhps      xmm0,xmm0
-         movlhps      xmm1,xmm1
-         mov         .y,ecx
-         movaps       xmm2,xmm3
-         movaps       xmm3,xmm5
-         mov          cl,[draw_flag]
-         mov          ch,cl
-         mov          .draw_flag,cx
-         mov          .draw_flag2,cx
+         push       ebp
+         mov        ebp,esp
+         sub        esp,180
+         sub        ebp,32
+         movups     .x_res,xmm6
+         mov        .c_scr,edi
+         packssdw   xmm2,xmm2
+         movd       .y_min,xmm2
+         movlhps    xmm0,xmm0
+         movlhps    xmm1,xmm1
+         mov       .y,ecx
+         movaps     xmm2,xmm3
+         movaps     xmm3,xmm5
+         mov        cl,[draw_flag]
+         mov        ch,cl
+         mov        .draw_flag,cx
+         mov        .draw_flag2,cx
 
-         mov          edi,envmap
-         cmp          .draw_flag,byte 3
-         jne          @f
-         mov          edx,edi
-         movhlps      xmm2,xmm0
-         movhlps      xmm3,xmm1
+         mov        edi,envmap
+         cmp        .draw_flag,byte 3
+         jne        @f
+         mov        edx,edi
+         movhlps    xmm2,xmm0
+         movhlps    xmm3,xmm1
        @@:
-         mov         .bmap,bump_map
-         mov         .emap,edi
-         mov         .z_buff,esi
-         mov         .tex_map,edx
-         mov      .x1,eax
-         mov      .x2,ebx
-         xor      ebx,ebx
-         mov      eax,.x_res
-         cmp      dword .x1,eax
-         jge      .bl_end
-         cmp      dword .x2,ebx
-         jle      .bl_end
-         mov      ebx,.x2
-         sub      ebx,.x1
+         mov       .bmap,bump_map
+         mov       .emap,edi
+         mov       .z_buff,esi
+         mov       .tex_map,edx
+         mov       .x1,eax
+         mov       .x2,ebx
+         xor       ebx,ebx
+         mov       eax,.x_res
+         cmp       dword .x1,eax
+         jge       .bl_end
+         cmp       dword .x2,ebx
+         jle       .bl_end
+         mov       ebx,.x2
+         sub       ebx,.x1
 
-       mov       ecx,.tex_x4
-       cvtsi2ss  xmm4,ebx
-       rcpss     xmm4,xmm4
-       shr       ecx,2
-       shufps    xmm4,xmm4,0
-       mov       .tex_x,ecx
-       subps     xmm1,xmm0
-       subps     xmm3,xmm2
-       movhps    .cz,xmm2
-       movhps    .cey,xmm0
-       movlps    .cby,xmm2
-       movlps    .cty,xmm0
+       mov         ecx,.tex_x4
+       cvtsi2ss    xmm4,ebx
+       rcpss       xmm4,xmm4
+       shr         ecx,2
+       shufps      xmm4,xmm4,0
+       mov         .tex_x,ecx
+       subps       xmm1,xmm0
+       subps       xmm3,xmm2
+       movhps      .cz,xmm2
+       movhps      .cey,xmm0
+       movlps      .cby,xmm2
+       movlps      .cty,xmm0
 
-       mulps     xmm1,xmm4
-       mulps     xmm3,xmm4
-       movhps    .dz,xmm3
-       movlps    .dty,xmm1
-       movhps    .dey,xmm1
-       movlps    .dby,xmm3
-       xor       eax,eax
-       cmp       dword .x1,eax  ; set correctly begin variable
-       jge       @f             ; CLIPPING ON FUNCTION
-                                ; cutting triangle exceedes screen
-       mov       ebx,.x1
-       neg       ebx
-       mov       dword .x1,eax
-       cvtsi2ss  xmm7,ebx
-       shufps    xmm7,xmm7,0
-       mulps     xmm3,xmm7
-       addps     xmm3,xmm2
-       movlps    .cby,xmm3
-       movhps    .cz,xmm3
+       mulps       xmm1,xmm4
+       mulps       xmm3,xmm4
+       movhps      .dz,xmm3
+       movlps      .dty,xmm1
+       movhps      .dey,xmm1
+       movlps      .dby,xmm3
+       xor         eax,eax
+       cmp         dword .x1,eax  ; set correctly begin variable
+       jge         @f             ; CLIPPING ON FUNCTION
+                                  ; cutting triangle exceedes screen
+       mov         ebx,.x1
+       neg         ebx
+       mov         dword .x1,eax
+       cvtsi2ss    xmm7,ebx
+       shufps      xmm7,xmm7,0
+       mulps       xmm3,xmm7
+       addps       xmm3,xmm2
+       movlps      .cby,xmm3
+       movhps      .cz,xmm3
 
-       mulps     xmm1,xmm7
-       addps     xmm1,xmm0
-       movhps    .cey,xmm1
-       movlps    .cty,xmm1
+       mulps       xmm1,xmm7
+       addps       xmm1,xmm0
+       movhps      .cey,xmm1
+       movlps      .cty,xmm1
 
       @@:
-       mov       eax,.x_res
-       mov       ecx,.x2
-       cmp       ecx,eax
-       cmovg     ecx,eax
+       mov         eax,.x_res
+       mov         ecx,.x2
+       cmp         ecx,eax
+       cmovg       ecx,eax
        ; calc memory begin in buffers
        mul       .y
        add       eax,.x1
@@ -164,7 +164,7 @@ bump_tex_line_z:
     ; I assume tex coords = bump coords
         cld
      .draw:
-        push    ecx
+        push     ecx
         mov      edi,.czbuff      ; .czbuff current address in buffer
        ; .cz - cur z position
         movss    xmm1,.cz
@@ -272,32 +272,32 @@ bump_tex_line_z:
       .tex_only:
 if 0
         ; attempt for bilinera filtering.....
-        movups    xmm7,.cey
+        movups     xmm7,.cey
      ;   shufps  xmm7,xmm7,01001110b
-        cvtdq2ps  xmm7,xmm7
-        rcpps     xmm2,[correct_texf]
-        mulps     xmm7,xmm2
-        movaps    xmm2,xmm7
-        cvttps2dq xmm6,xmm7
-        cvtdq2ps  xmm5,xmm6
-        subps     xmm2,xmm5
+        cvtdq2ps   xmm7,xmm7
+        rcpps      xmm2,[correct_texf]
+        mulps      xmm7,xmm2
+        movaps     xmm2,xmm7
+        cvttps2dq  xmm6,xmm7
+        cvtdq2ps   xmm5,xmm6
+        subps      xmm2,xmm5
 
-        movlps    xmm3,[the_one]
+        movlps     xmm3,[the_one]
         ; xm2 - l-h -> xf, yf
-        subps     xmm3,xmm2
+        subps      xmm3,xmm2
         ; xm3 - l-h ->  1-xf 1-yf
-        movlhps   xmm3,xmm2  ; xm3: l-h -> 1-xf, 1-yf, xf, yf
-        movlhps   xmm2,xmm3  ; xm2: l-h -> xf, yf, 1-xf, 1-yf
-        shufps    xmm3,xmm3,10001000b ; l-h: 1-xf xf    1-xf xf
-        shufps    xmm2,xmm2,01011111b ; l-h: 1-yf 1-yf  yf   yf
-        mulps     xmm2,xmm3  ; xm2: l-h -> w1 - w4 as floats
-        mulps     xmm2,[correct_texf]
+        movlhps    xmm3,xmm2  ; xm3: l-h -> 1-xf, 1-yf, xf, yf
+        movlhps    xmm2,xmm3  ; xm2: l-h -> xf, yf, 1-xf, 1-yf
+        shufps     xmm3,xmm3,10001000b ; l-h: 1-xf xf    1-xf xf
+        shufps     xmm2,xmm2,01011111b ; l-h: 1-yf 1-yf  yf   yf
+        mulps      xmm2,xmm3  ; xm2: l-h -> w1 - w4 as floats
+        mulps      xmm2,[correct_texf]
 
-        mov       eax,.tex_map
-        cmp       byte .draw_flag,3
-        cmovne    eax,.emap
-        lea       ebx,.x_res
-        call      bi_fil2
+        mov        eax,.tex_map
+        cmp        byte .draw_flag,3
+        cmovne     eax,.emap
+        lea        ebx,.x_res
+        call       bi_fil2
 end if
         packuswb   xmm7,xmm7
         mov        edi,.c_scr
@@ -318,12 +318,12 @@ end if
         addss      xmm1,.dz
         movups     .cey,xmm7
         movss      .cz,xmm1
-    ;    add        .cz,eax
-    ;    loop     .draw
+    ;    add       .cz,eax
+    ;    loop      .draw
         dec        ecx
         jnz        .draw
   .bl_end:
- ;      mov         esp,ebp
-        add         esp,180
-        pop         ebp
+ ;      mov        esp,ebp
+        add        esp,180
+        pop        ebp
 ret

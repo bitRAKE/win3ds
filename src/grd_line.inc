@@ -16,7 +16,7 @@ line_grd_tex:  ; eax=x1 ebx=y1 ecx=x2 edx=y2
 
         push      ebp
         mov       ebp,esp
-        sub       esp,20
+        sub       esp,24
                                                   ; xm5 lo(.wid) -> hi(.scr)   \
         .scr      equ [ebp-4]                     ; .scr                        |   dont change order
         .zbuff    equ [ebp-8]                     ; .zbu                        |>  !!  !!  !!

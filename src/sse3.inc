@@ -1,54 +1,128 @@
 
 
-if 0
 macro dpps arg1,arg2,arg3
 {
+     if  arg3 = 01110111b
+       mulps  arg1,arg2
+       andps  arg1,[zero_hgst_dd]
+       haddps arg1,arg1
+       haddps arg1,arg1
+       andps  arg1,[zero_hgst_dd]
 
-  if arg3 = 01110111b
+     else if arg3 = 01110001b
+       mulps  arg1,arg2
+       andps  arg1,[zero_hgst_dd]
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11111100b
+       add    esp,4
 
-       push     ebp
-       mov      ebp,esp
-       sub      esp,50
-       and      ebp,-16
-       mulps    arg1,arg2
-       movaps   [ebp-16],arg1
-       shufps   arg1,arg1,11001001b
-       movaps   [ebp-32],arg1
-       shufps   arg1,arg1,11001001b
-       addps    arg1,[ebp-16]
-       addps    arg1,[ebp-32]
-       movaps   [ebp-16],arg1
-       movss    arg1,[ebp-16]
-       shufps   arg1,arg1,11000000b
-       add      esp,50
-       pop      ebp
 
-  end if
 
-  if  arg3 = 0xff
-       push     ebp
-       mov      ebp,esp
-       sub      esp,70
-       and      ebp,-16
-       mulps    arg1,arg2
-       movaps   [ebp-16],arg1
-       shufps   arg1,arg1,00111001b
-       movaps   [ebp-32],arg1
-       shufps   arg1,arg1,00111001b
-       movaps   [ebp-48],arg1
-       shufps   arg1,arg1,00111001b
-       addps    arg1,[ebp-16]
-       addps    arg1,[ebp-32]
-       addps    arg1,[ebp-48]
-       shufps   arg1,arg1,0
-;       movaps   [ebp-16],arg1
-;       movss    arg1,[ebp-16]
-;       shufps   arg1,arg1,11000000b
-       add      esp,70
-       pop      ebp
-  end if
+
+     else if arg3 = 01110010b
+       mulps  arg1,arg2
+       andps  arg1,[zero_hgst_dd]
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11110011b
+       add    esp,4
+
+     else if arg3 = 01110100b
+       mulps  arg1,arg2
+       andps  arg1,[zero_hgst_dd]
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11001111b
+       add    esp,4
+
+     else if arg3 = 01111000b
+       mulps  arg1,arg2
+       andps  arg1,[zero_hgst_dd]
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,00111111b
+       add    esp,4
+
+     else if  arg3 = 11110111b
+       mulps  arg1,arg2
+       haddps arg1,arg1
+       haddps arg1,arg1
+       andps  arg1,[zero_hgst_dd]
+
+     else if arg3 = 11110001b
+       mulps  arg1,arg2
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11111100b
+       add    esp,4
+
+
+
+
+     else if arg3 = 11110010b
+       mulps  arg1,arg2
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11110011b
+       add    esp,4
+
+     else if arg3 = 11110100b
+       mulps  arg1,arg2
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,11001111b
+       add    esp,4
+
+     else if arg3 = 11111000b
+       mulps  arg1,arg2
+       haddps arg1,arg1
+       haddps arg1,arg1
+       push   eax
+       movss  [esp],arg1
+       xorps  arg1,arg1
+       movlps arg1,[esp]
+       shufps arg1,arg1,00111111b
+       add    esp,4
+
+      else if arg3 = 0xff
+        mulps  arg1,arg2
+        haddps arg1,arg1
+        haddps arg1,arg1
+      else
+
+        dpps arg1,arg2,arg3
+      end if
 }
-end if
+
 
 macro popcnt   arg1,arg2
 {
@@ -63,9 +137,7 @@ macro popcnt   arg1,arg2
     jnz         @b
     pop         arg1
     add         esp,8
-  ;  pop         arg1
-  ;  pop         arg1
-  ;  pop         arg1
+
  }
 
 

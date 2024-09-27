@@ -1,4 +1,132 @@
+;***************************************
+;* procs_c.inc file. Some procedures  **
+;***************************************
+if 0
+do_font:
+  ; Attempt for making fonts
+  ; assembled using 'old', previously implemented
+  ; bit character definitions
 
+      push       ebp
+      mov        ebp,esp
+      sub        esp,100
+      and        ebp,-16
+
+      .nodes_ptr equ dword[ebp-4]
+      .nod2_ptr  equ dword[ebp-8]
+      .tris_ptr  equ dword[ebp-12]
+      .nodes_max equ [ebp-16]
+      .addx      equ [ebp-32]
+      .addy      equ [ebp-48]
+      .tc        equ dword[ebp-52]  ; tris counter
+      .pc        equ dword[ebp-56]  ; verts counter
+
+      mov        ebx,5000
+      malloc     ebx
+      mov        .nodes_ptr,eax
+
+      mov        edi,eax
+      malloc     ebx
+      mov        .nod2_ptr,eax
+      malloc     ebx
+      mov        .tris_ptr,eax
+
+      xor        eax,eax
+      mov        .tc,eax
+      mov        .pc,eax
+      pcmpeqd    xmm6,xmm6
+      pslldq     xmm6,4             ; mask
+
+
+      mov        edi,.nodes_ptr
+      mov        eax,2
+      cvtsi2ss   xmm1,eax               ; xm1 = addx
+      movaps     xmm2,xmm1              ; xm2 = addy
+      pslldq     xmm2,4
+      xor        ebx,ebx                ; First I transform single font to
+      mov        esi,font_table+62+768  ; vertices field -> list of vertices
+      cld                               ; in in some (flat) area.
+      mov        ecx,15
+      xorps      xmm0,xmm0              ; ex. font_table+62+1024+2 = M
+    .lb:                                ; ex. font_table+62+1024+1 = N
+      push       ecx                    ; ex. font_table+62+768    = ?
+      lodsb
+      mov        ecx,8
+    .la:
+      shr        eax,1
+      jc         @f
+      movups     [edi],xmm0
+      inc        ebx
+      add        edi,12
+
+     @@:
+      addps      xmm0,xmm1
+      loop       .la
+      add        esi,15             ; 16  = font line lenght
+      andps      xmm0,xmm6          ; xm6 = zero X coord mask
+      addps      xmm0,xmm2
+      pop        ecx
+      loop       .lb
+
+
+      mov        .nodes_max,edi     ; edi = last position address in nodes list
+      mov        eax,0x08080808
+      mov        esi,.nodes_ptr
+      mov        edi,.nod2_ptr
+      mov        ebx,.tris_ptr
+      movd       xmm6,eax
+      xorps      xmm2,xmm2          ; xm2 = triangles stamp
+      xorps      xmm7,xmm7
+    .do_fnt:
+
+      mov        edx, cube_pts  ;tetra_points_r
+      mov        ecx,8
+      movups     xmm0,[esi]
+      mov        eax,cube_tris  ;tetra_triangles
+
+
+   @@:
+      movlps     xmm1,[edx]
+      pmovsxbd   xmm1,xmm1
+      cvtdq2ps   xmm1,xmm1
+      addps      xmm1,xmm0
+      movups     [edi],xmm1
+      movlps     xmm3,[eax]
+      paddb      xmm3,xmm2
+      punpcklbw  xmm3,xmm7
+
+      punpcklwd  xmm3,xmm7
+      movups     [ebx],xmm3
+      add        edx,3
+      add        edi,12
+      add        ebx,12
+      add        eax,3
+      inc        .pc
+      inc        .tc
+      loop       @b
+
+
+
+
+      paddb      xmm2,xmm6
+      add        esi,12
+      cmp        esi,.nodes_max
+      jne        .do_fnt
+
+      mfree      [triangles_ptr]
+      mfree      [points_r_ptr]
+      push       .nod2_ptr
+      pop        [points_r_ptr]
+      push       .tris_ptr
+      pop        [triangles_ptr]
+      push       .pc
+      pop        [points_count_var]
+      push       .tc
+      pop        [triangles_count_var]
+      add        esp,100
+      pop        ebp
+ret
+end if
 ;===========================================================
 macro calc_reflected_ray a,b,c
 ;in:

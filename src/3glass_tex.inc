@@ -2,7 +2,9 @@
 ; Implemented in FASM by Maciej Guba.
 ; http://macgub.co.pl
 ROUND2 equ 10
+
 glass_tex_tri:
+;include 'labs.inc'  ; line exists coz profiling purposes
 ;----Procedure render Phongs shaded triangle with z coord
 ;----interpolation (Catmull algorithm), each pixel is ---
 ;----covered by texture using bilinear filtering.--------
@@ -30,13 +32,14 @@ glass_tex_tri:
 ;----------- xmm6 - tex 4 dwords lo -> hi ---------------
 ;-----------  tx1, ty1, tx2, ty2 as floats---------------
 ;----------- xmm7 - horizontal line proc address --------
-;----------- (depends upon chosen rendering model) ------
+;----------- (depends upon chosen rendering model) and --
+;----------- texture parameters (shift, width, size) ----
 ;----------- stack - no parameters ----------------------
 ;--------------------------------------------------------
 ;------ procedure don't save registers !! ---------------
   push    ebp
   mov     ebp,esp
-  sub     esp,380
+  sub     esp,350
   and     ebp,0xfffffff0
   sub     ebp,(128)
 
@@ -99,7 +102,9 @@ glass_tex_tri:
   .tx1    equ [ebp-172]
 
   .txX_ptr equ [ebp-176]
-
+  ;;.First_xres  equ [ebp-(176+48)]
+  ;;.First_xresd equ [edx+44]
+  .First_xres  equ [ebp-48] ; like .cnv curr value
   .x_res     equ [ebp+64]
   .tex_shift equ dword[ebp+68]
   .tex_x4    equ dword[ebp+72]
@@ -125,6 +130,8 @@ glass_tex_tri:
   .txX_ptrd equ [edx]
 
        movss    .l_ptr,xmm7
+       movups   .First_xres,xmm7   ; texture params
+
     .sort3:                   ; sort triangle coordinates...
        cmp      ax,bx
        jle      .sort1
@@ -246,24 +253,14 @@ glass_tex_tri:
        subps    xmm7,xmm5
        mulps    xmm7,xmm6
        movaps   .dtx23,xmm7
-       movzx    ebx,[xres_var]
-       cmp      [s_tex_flag],1
-       jne      @f
-       bts      ebx,31
-     @@:
-       mov     .x_res,ebx
-       bt       ebx,31
-       jc       @f
-       mov      .tex_shift,TEX_SHIFT
-       mov      .tex_x4,TEX_X * 4
-       mov      .tex_size,TEXTURE_SIZE
-       jmp      .txb
-      @@:
-       mov      .tex_shift,TEX_SHIFT_S
-       mov      .tex_x4,TEX_X_S * 4
-       mov      .tex_size,TEXTURE_SIZE_S
-     .txb:
+       
+
+
        lea      edx,.txX_ptr
+       movups   xmm7,.First_xres
+       movups   .x_res,xmm7
+       movzx    ebx,word [xres_var]
+       mov     .x_res,ebx
        movsx    eax,word .x1
        shl      eax,ROUND2
        mov      ebx,eax
@@ -278,6 +275,7 @@ glass_tex_tri:
        movaps   .cnv2,xmm0
        movaps    xmm1,xmm0
        movaps    xmm5,xmm3
+       
        ; mov     edx,.dx13
        ; cmp     edx,.dx12
        ; jg      .second_cause
@@ -287,7 +285,7 @@ glass_tex_tri:
        jge      .rpt_loop1_end
     .rpt_loop1:
        pushad
-       lea      edx,.txX_ptr
+      ; lea      edx,.txX_ptr
        sar      ebx,ROUND2
        sar      eax,ROUND2
 
@@ -308,6 +306,11 @@ glass_tex_tri:
        movaps   xmm1,xmm4
        movaps   xmm5,xmm7
      .ho1:
+       cmp       eax,.x_max
+       jge       .skp1
+       cmp       ebx,.x_min
+       jle       .skp1
+
        movaps   xmm2,.y_min
        movups   xmm6,.x_res
        call     .l_ptr
@@ -349,9 +352,36 @@ glass_tex_tri:
        pushad
        sar      ebx,ROUND2
        sar      eax,ROUND2
-       lea      edx,.txX_ptr
-
-       mov      edx,.txX_ptrd
+       
+     ;  movd     xmm4,ecx
+     ;  movlps   xmm2,.y_max
+     ;  movaps   xmm7,xmm4
+     ;  pcmpgtd  xmm4,.y_min
+     ;  pcmpgtd  xmm7,xmm2
+     ;  pxor     xmm7,xmm4
+     ;  movmskps edx,xmm7  
+     ;  and         edx,1b
+     ;  jz          .skp2
+   if 0
+       push     eax eax ebx ebx
+       movups   xmm4,[esp]
+       movlps   xmm7,.x_min
+       movlhps  xmm7,xmm7    
+       pcmpgtd  xmm4,xmm7
+       movaps   xmm7,xmm4
+       movaps   xmm2,xmm4
+       psrldq   xmm7,4
+       xorps    xmm4,xmm7
+       
+       andps    xmm2,xmm7
+       movhlps  xmm7,xmm2
+       xorps    xmm7,xmm2
+       add          esp,16
+       pmovmskb edx,xmm4
+       and      dh,dl
+       and      dh,1111b
+       jz      .skp2
+   end if   
        cmp      ecx,.y_min
        jl       .skp2
        cmp      ecx,.y_max
@@ -369,9 +399,18 @@ glass_tex_tri:
        movaps   xmm1,xmm4
        movaps   xmm5,xmm7
      .ho2:
+       mov      edx,.txX_ptrd
+    ;   movaps   .cnv1,xmm0
+    ;   movaps   .cnv2,xmm1
+    ;   movaps   .ctx1d,xmm3
+    ;   movaps   .ctx2d,xmm5  
+       cmp       eax,.x_max
+       jge       .skp2
+       cmp       ebx,.x_min
+       jle       .skp2
+
        movaps   xmm2,.y_min
        movups   xmm6,.x_res
-
        call     .l_ptr
      .skp2:
        popad
@@ -394,7 +433,7 @@ glass_tex_tri:
        jl       .rpt_loop2
     .second_cause:  ;dx13 > dx12
     .rpt_loop2_end:
-      add       esp,380
+      add       esp,350
       pop       ebp
 ret
 
@@ -471,10 +510,10 @@ glass_tex_line:
         movaps    .x_res,xmm6
         mov       .tx_ptr,edx
 
-        cmp       ax,.x_max
-        jge       .end_line
-        cmp       bx,.x_min
-        jle       .end_line
+      ;  cmp       ax,.x_max
+      ;  jge       .end_line
+      ;  cmp       bx,.x_min
+      ;  jle       .end_line
         push      ecx
         mov       ecx,.tex_x4
         shr       ecx,2
@@ -556,7 +595,7 @@ glass_tex_line:
         mov       .shd_mark,bx   ; mark if front  - 4th bit
      .no_shd_m:
         xorps     xmm4,xmm4
-        cmp       [rph_bump_flag],0
+        cmp       [rph_bump_flag],byte 0
         je        @f
         call      calc_r_phg_bumps
       @@:

@@ -87,10 +87,10 @@ glass_tex_line_sl:
         movaps    .x_res,xmm6
         mov       .y,ecx
         movaps    .y_min,xmm2
-        cmp       eax,.x_max
-        jge       .end_line
-        cmp       ebx,.x_min
-        jle       .end_line
+;        cmp       eax,.x_max
+;        jge       .end_line
+;        cmp       ebx,.x_min
+;        jle       .end_line
         pcmpeqd   xmm6,xmm6
         mov       ecx,.tex_x4
         psrld     xmm6,24

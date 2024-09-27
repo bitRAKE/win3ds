@@ -1,119 +1,7 @@
-if 0
-make_tri_w_tangent:
-; make tri struct
-; max value of tris and edges = 65535
 
-  .tri_w_tan equ [ebp-4]
-  .list2     equ [ebp-8]
-  push    ebp
-  mov     ebp,esp
-  mov     ebx,[triangles_count_var]
-  add     ebx,20
-  shl     ebx,16*3
-  malloc  ebx
-  push    eax
-;  lea     ebx,[ebx*3]
-;  shr     ebx,1
-  malloc  ebx
-  push    eax
-
-  xor     ecx,ecx
-  mov     edi, .tri_w_tan
-  mov     esi,[triangles_ptr]
-  cld
- .bb:
-  push    ecx
-  mov     ecx,2
- .bb1:
-  lodsd
-;  mov     edx,eax
-  xchg    ebx,eax
-  lodsd
-  cmp     eax,ebx
-  ja      @f
-  xchg    eax,ebx
- @@:
-  stosd   ; edge
-  mov     eax,ebx
-  stosd   ; edge
-  mov     eax,ecx
-  stosd
-  xor     eax,eax
-  stosd
-  sub     esi,4
-  loop    .bb1
-  pop     ecx
-
-if 0
-  lodsd
-  mov     ebx,[esi-12]
-  cmp     eax,ebx
-  ja      @f
-  xchg    eax,ebx
- @@:
-  stosd   ; edge
-  mov     eax,ebx
-  stosd   ; edge
-  mov     eax,ecx
-  stosd
-  xor     eax,eax
-  stosd
- end if
-  inc     ecx
-  cmp     ecx,[triangles_count_var]
-  jne     .bb
-
-  dbg_ptr  .tri_w_tan
-;  int3
-  mov     ecx,[triangles_count_var]
-  add     ecx,ecx
-;  lea     ecx,[ecx*3]
-  mov     esi,.tri_w_tan
-  mov     edi,.list2
-  call    sort_hybrid16
-  ; edges are sorted, every edge -
-  ; - has corresponding tri index
-
-  dbg_ptr  .tri_w_tan
-  int3
-    dbg_ptr .list2
-  int3
-  ;.. I will make situation
-  ;   -  every tri has its tangent 3 tris 3 indices
-;  mov      ecx,[triangles_count_var]
-  xor      ecx,ecx
-  mov      esi,[triangles_ptr]
-  mov      edi,.list2
- .lb:
-  movups   xmm0,[esi]
-  packusdw xmm0,xmm0
-  movd     eax,xmm0
-  mov      ebx,eax
-  ror      ebx,16
-  cmp      ax,bx
-  cmovb    eax,ebx
-
-.lla:
-  mov      ebx,.tri_w_tan
-  cmp      eax,[ebx]
-  je       @f
-  add      ebx,8
-  loop     .lla
-  jmp      .lb
- @@:
-  add      ebx,8
-  cmp      eax,[ebx]
-  je       .store
-
- .store:
-  mov      eax,[ebx+4]
-  cmp      ecx,eax
-  jne      .s2
-  mov      eax,[ebx+12]
- .s2:
-  stosd    ; store triangle index
-
-end if
+;***************************************
+;* procs_b.inc file. Some procedures  **
+;***************************************
 
 ;==========================================================
 make_series:
@@ -391,6 +279,7 @@ intersect_tri: ; Moeller-Trumbore method
  ;     andps    xmm0,[zero_hgst_dd]
       haddps   xmm0,xmm0
       haddps   xmm0,xmm0
+   ;   dpps     xmm0,.pvec,01110111b
       movss    .det,xmm0
       comiss   xmm0,.eps
       jl       @f
@@ -404,6 +293,7 @@ intersect_tri: ; Moeller-Trumbore method
       mulps    xmm0,.pvec
       haddps   xmm0,xmm0
       haddps   xmm0,xmm0
+   ;   dpps     xmm0,.pvec,01110111b
       mulss    xmm0,.invdet
       movss    xmm1,xmm0
       movss    .u,xmm0
@@ -420,8 +310,11 @@ intersect_tri: ; Moeller-Trumbore method
       call     .cross_a
       movaps   xmm0,.dir
       mulps    xmm0,.qvec
+   ;
       haddps   xmm0,xmm0
       haddps   xmm0,xmm0
+   ;   int3
+   ;   dpps     xmm0,.qvec,01110111b
       mulss    xmm0,.invdet
       movss    .v,xmm0
       movss    xmm1,xmm0
@@ -460,18 +353,14 @@ intersect_tri: ; Moeller-Trumbore method
       pop      ebp
 ret
 ;====================================================================
+;====================================================================
 mark_colided_edges:
 ; Proc has function of smothing inside edges also.
 ;   if eax = 1,2 smooth inside edges chose method
-   push    ebp
-   mov     ebp,esp
-   sub     esp,16
-   .ed_ptr equ [ebp-4]
-   .curr_p equ [ebp-8]   ; curr ptr to count of edges in sign box..
-   .cnt    equ dword[ebp-12]
-   .t_ptr  equ dword[ebp-16]
+
    push    eax
-   or      eax,eax
+
+   or     eax,eax
    jne     @f
    prompt  prompt_det_coll_ed  ; macro
    jmp     .f
@@ -479,13 +368,11 @@ mark_colided_edges:
    prompt  prompt_smooth_in_ed
   .f:
    mov     [thread_params+4],eax
-   mov     [thread_params+4],eax
+   mov     ebx,[points_count_var]
+   add     ebx,80
+   imul    ebx,12
+   malloc  ebx
 
-
-   mov     eax,[points_count_var]
-   add     eax,80
-   imul    eax,12
-   malloc  eax
    mov     [thread_params],eax
    mov     edi,eax
    mov     ecx,[points_count_var]
@@ -494,144 +381,12 @@ mark_colided_edges:
    cld
    rep     stosd
 
-   mov     eax,[triangles_count_var]
-   shl     eax,2
-   malloc  eax      ; pointers  to tris
-   mov     .t_ptr,eax
-
-   mov     eax,[edges_count]
-   shl     eax,2
-   malloc  eax      ; pointers  to edg
-   mov     .ed_ptr,eax
-   mov     edi,eax
-   lea     ebx,[thread_params+8]
-   mov     [ebx],eax
-   mov     eax,.t_ptr
-   add     ebx,4
-   mov     [ebx],eax
-   add     ebx,4
-   mov     .curr_p,ebx
-   ; now I calc hierachy
-   ; sort edges addreses according to position of vertices
-   ; now I use 8 boxes - vertices sign dependent
-   xor      edx,edx
-;  mov      edi,.ed_ptr
- .lla:
-   xor      eax,eax
-   mov      esi,[edges_ptr]
-   mov      ecx,[edges_count]
-   mov      .cnt,eax
-   push     edi
-   mov      eax,edi
-   mov      edi,.curr_p
-   stosd                ; pointer
-   mov      .curr_p,edi
-   pop      edi
-   cld
- .ll:
-   lodsd
-   xchg     eax,ebx
-   lodsd
-   imul     eax,12
-   imul     ebx,12
-   add      eax,[points_r_ptr]
-   add      ebx,[points_r_ptr]
-   movups   xmm0,[eax]
-   movups   xmm1,[ebx]
-   movmskps eax,xmm0
-   movmskps ebx,xmm1
-   and      eax,111b
-   and      ebx,111b
-   cmp      eax,ebx
-   jne      @f
-   cmp      eax,edx
-   jne      @f
-   inc      .cnt
-   mov      eax,esi
-   sub      eax,8
-   stosd             ; store ptr according to sign box  =
-  @@:                ; edx cointains bit mask
-   loop     .ll
-   push     edi
-   mov      edi,.curr_p
-   mov      eax,edx  ; sign mask
-   stosd
-   mov      eax,.cnt ; edges count in curr box
-   stosd
-   mov      .curr_p,edi
-   inc      edx
-   pop      edi
-   cmp      edx,111b
-   jne      .lla
-
-   mov      edi,.t_ptr
-   xor      edx,edx
- .llb:
-   xor      eax,eax
-   mov      esi,[triangles_ptr]
-   mov      ecx,[triangles_count_var]
-   push     edi
-   mov      eax,edi
-   mov      edi,.curr_p
-   mov      eax,edx
-   stosd            ; pointer
-   mov      .curr_p,edi
-   pop      edi
-   mov      .cnt,eax
-   cld
- .lll:
-   lodsd
-   xchg     eax,ebx
-   lodsd
-   imul     eax,12
-   imul     ebx,12
-   add      eax,[points_r_ptr]
-   add      ebx,[points_r_ptr]
-   movups   xmm0,[eax]
-   movups   xmm1,[ebx]
-   lodsd
-   imul     eax,12
-   add      eax,[points_r_ptr]
-   movups   xmm2,[eax]
-   movmskps eax,xmm0
-   movmskps ebx,xmm1
-   and      eax,111b
-   and      ebx,111b
-   cmp      eax,ebx
-   jne      @f
-   movmskps eax,xmm2
-   cmp      eax,ebx
-   jne      @f
-   inc      .cnt
-   cmp      eax,edx
-   jne      @f
-   mov      eax,esi
-   sub      eax,8
-   stosd             ; store ptr according to sign box  =
-  @@:                ; edx cointains bit mask
-   loop     .lll
-   push     edi
-   mov      edi,.curr_p
-   mov      eax,edx  ; sign mask
-   stosd
-   mov      eax,.cnt ; tris count in curr box
-   stosd
-   mov      .curr_p,edi
-   inc      edx
-   pop      edi
-   cmp      edx,111b
-   jne      .llb
-
-   ; now scene is divided into eight boxes
-   ; edge, tri particles are sorted according its vertices signs.
-   ; now I can call threaded collision procedure
-   ; but firstly I should find particles with diffrent verts signs
-
 
    mov      eax,mark_colided_edges_th
    xor      edx,edx
-   mov      ecx,4
+   mov      ecx,-1
    call     call_thread
+
 
      mov     esi,[thread_params]
      mov     edi,[points_r_ptr]
@@ -649,7 +404,9 @@ mark_colided_edges:
      add     esi,12
      add     edi,12
      loop    .update
+
    .en_u:
+
      pop    eax
      cmp    eax,1
      je     .skip_cnt  ; smooth ins edges cause
@@ -675,15 +432,12 @@ mark_colided_edges:
     loop   .pop_count
     mov    [edges_coll_count],ebx
 
-  .skip_cnt:
-    mfree  dword[thread_params]
-    mfree  .ed_ptr
-    mfree  .t_ptr
-    cls    ; macro
-    mov    esp,ebp
-    pop    ebp
-ret
+   .skip_cnt:
+     mfree  dword[thread_params]
 
+    cls   ; macro
+
+ret
 ;==================================================================
 mark_colided_edges_th:
 ;in: - some globals
@@ -757,8 +511,8 @@ mark_colided_edges_th:
    lea     edi,.points_count_var
    mov     ecx,8
    rep     movsd
-   movaps  xmm7,[zero_hgst]
-   movaps  .zer_hgst,xmm7
+;   movaps  xmm7,[zero_hgst]
+;   movaps  .zer_hgst,xmm7
    mov     .intersect_tri,intersect_tri
    push    [inner_vert_ptr]
    pop     .inner_vert_ptr
@@ -795,17 +549,7 @@ end if
 
    mov     .smooth_ed,ebx
    mov     .th_No,eax
-   push    eax
-   lea     edx,dword[thread_params+4]
-   shl     eax,3
-   add     edx,eax
-   movlps  xmm0,[edx]
-   add     edx,eax
-   movhps  xmm0,[edx]    ; I put edges / triangles info about
-   movups  .edMsk,xmm0   ; coords box position
-;   xor     eax,eax
-;   mov     .triCnt,eax
-   pop     eax
+
    mov     ebx,.edges_count
    mov     ecx,ebx
    shr     ebx,2
@@ -827,26 +571,35 @@ end if
 
    push    ecx
    cld
-   movlps  xmm0,[esi]
-   movlps  xmm1,[esi]
+ ;  movlps  xmm0,[esi]
+ ;  movlps  xmm1,[esi]
    lodsd
    xchg    eax,ebx
    lodsd
    push    esi
-   shufps  xmm0,xmm0,0
-   shufps  xmm1,xmm1,01010101b
-   movaps  .indexEd1,xmm0
-   movaps  .indexEd2,xmm1
+   lea     edi,.indexEd2
+   stosd
+   stosd
+   stosd
+   stosd
+   xchg    ebx,eax
+   stosd
+   stosd
+   stosd
+   stosd
+   xchg    eax,ebx
+ ;  shufps  xmm0,xmm0,0
+ ;  shufps  xmm1,xmm1,01010101b
+   pcmpeqd xmm7,xmm7
+ ;  movaps  .indexEd1,xmm0
+ ;  movaps  .indexEd2,xmm1
+ ;  int3
    imul    eax,12
    imul    ebx,12
    mov     edi,.points_r_ptr
+   psrldq  xmm7,4
    movups  xmm1,[ebx+edi]
    movups  xmm2,[eax+edi]
-   movaps  xmm7,[zero_hgst]
-;   movaps  xmm3,xmm1    ; pre invalid cause
-;   xorps   xmm3,xmm2    ; elimination attempt
-;   movmskps eax,xmm3
-;   mov     .tri_norm,eax
    andps   xmm2,xmm7 ;.zer_hgst
    andps   xmm1,xmm7 ;.zer_hgst
    movaps  .vertEd1,xmm2
@@ -865,37 +618,16 @@ end if
    mov     edi,.triangles_ptr
    xor     eax,eax
    mov     .tri_cnt,eax
-;   int3
+
+
+
+
+
  .nx_tri:  ; next triangle
    push    edi
    push    esi
    mov     esi,edi
    cld
-   ; Check  dot pr of normal vect of tri and
-   ; edge (ray), if its near zero - skip - no intersection.
-;   movups  xmm1,[esi]
-;   mulps   xmm1,.normEd
-;   haddps  xmm1,xmm1
-;   haddps  xmm1,xmm1
-;   andps   xmm1,[abs_mask]
-;   comiss  xmm1,[eps]
-;   jb     .end_l_tri
-;   int3
-
- ;  mov     xmm0,[esi]
- ;  movlps  xmm1,[esi+16]
- ;  movaps  xmm2,xmm0
- ;  movaps  xmm3,xmm1
- ;  paddd   xmm0,xmm0
- ;  paddd   xmm1,xmm1
- ;  paddd   xmm0,xmm2
- ;  pslld   xmm0,2
- ;  pslld   xmm1,2
- ;  sub     esp,24
- ;  movups  [esp+8],xmm0
- ;  movlps  [esp],xmm1
- ;  pop     eax ebx edx
-
 
    lodsd
    xchg    eax,edx
@@ -912,19 +644,6 @@ end if
    movups  xmm3,[ebx+esi]   ; .p2t
    movups  xmm4,[edx+esi]   ; .p3t
    movaps  xmm2,xmm6
- ;  cmp     .tri_norm, dword 0
- ;  jne     @f
- ;  movaps  xmm0,xmm6
- ;  movaps  xmm7,xmm6
- ;  orps    xmm7,xmm3
- ;  orps    xmm7,xmm4
- ;  andps   xmm0,xmm3
- ;  andps   xmm0,xmm3
- ;  xorps   xmm0,xmm7
- ;  movmskps eax,xmm0
- ;  cmp      eax,.tri_norm
- ;  jne      .fff
- @@:
 
    maxps   xmm2,xmm3
    maxps   xmm2,xmm4
@@ -942,31 +661,7 @@ end if
    or       eax,eax
    jnz      .chck
  .fff:
-   ; two tris per round?
-   ; think about it..
- if 0
-   movaps  xmm0,xmm4
-   movaps  xmm7,xmm1
-   cmpltps xmm4,xmm2
-   cmpltps xmm0,xmm3
-   cmpltps xmm7,xmm2
-   cmpltps xmm1,xmm3
 
-   cmpltps xmm2,.vertEd1
-   cmpltps xmm3,.vertEd2
-   xorps   xmm0,xmm4
-   xorps   xmm1,xmm7
-   xorps   xmm2,xmm3
-   orps    xmm0,xmm1
-
-   movmskps eax,xmm0
-   and      eax,111b
-   cmp      eax,111b
-   je       .chck
-   movmskps eax,xmm2
-   and      eax,111b
-   jnz      .chck
- end if
    inc     .triCnt
  .end_l_tri:
    pop      esi
@@ -975,7 +670,7 @@ end if
    inc      .tri_cnt
    mov      edx,.tri_cnt
    cmp      edx,.triangles_count_var
-;   loop    .nx_tri
+ ;  loop    .nx_ed
    jnz     .nx_tri
  .nx_loop_end:
    pop      esi
@@ -1003,8 +698,15 @@ end if
 ;  xchg    esi,edi
    movups  xmm0,[edi]
    movups  xmm1,[edi]
+ ;  movaps  xmm3,.indexEd1
+ ;  movaps  xmm4,.indexEd2
+ ;  shufps  xmm3,xmm3,0
+ ;  shufps  xmm4,xmm4,01010101b
+
    pcmpeqd xmm0,.indexEd1
    pcmpeqd xmm1,.indexEd2
+;   movaps  .indexEd1,xmm3
+;   movaps  .indexEd2,xmm4
    orps    xmm1,xmm0
 ;  xchg    esi,edi
    cld
@@ -1020,8 +722,23 @@ end if
    movups   .p2t,xmm3
    movups   .p3t,xmm4
 
+;   movaps  xmm6,.vertEd1 ;,xmm2
+;   movaps  xmm1,.vertEd2 ;,xmm1
+;   subps   xmm6,xmm1
+;   movaps  xmm0,xmm6
+;   mulps   xmm6,xmm6
+;   haddps  xmm6,xmm6
+;   haddps  xmm6,xmm6
+;   sqrtps  xmm6,xmm6
+;   movss   .EdLen,xmm6
+;   rcpps   xmm5,xmm6
+;   mulps   xmm0,xmm5
+;   andps   xmm0,[zero_hgst]
+;   movaps  .normEd,xmm0
+
    movaps   xmm0,.normEd
    movaps   xmm1,.vertEd2
+
    movss    xmm6,.EdLen
    mov      eax,1
    call     .intersect_tri
@@ -1147,6 +864,8 @@ end if
    pop     ebp
 ret
 
+;=============================================================
+;=============================================================
 ;=============================================================
 
 remove_non_tri:

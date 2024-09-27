@@ -50,34 +50,34 @@ calc_tensor:
    movaps   xmm2,xmm0
    movaps   xmm3,xmm0
    movaps   xmm4,xmm0
-if Ext = sse3
-   xorps    xmm5,xmm5
-   mulps    xmm0,.x11
-   mulps    xmm1,.x12
-   mulps    xmm2,.x13
-   mulps    xmm3,.x14
-   haddps   xmm1,xmm1
-   haddps   xmm2,xmm2
-   haddps   xmm3,xmm3
-   haddps   xmm0,xmm0
-   haddps   xmm1,xmm1
-   haddps   xmm2,xmm2
-   haddps   xmm3,xmm3
-   haddps   xmm0,xmm0
-   movlhps  xmm0,xmm5
-   movlhps  xmm1,xmm5
-   movlhps  xmm2,xmm5
-   movlhps  xmm3,xmm5
-   shufps   xmm0,xmm0,11111100b
-   shufps   xmm1,xmm1,11110011b
-   shufps   xmm2,xmm2,11001111b
-   shufps   xmm3,xmm3,00111111b
-   orps     xmm1,xmm0
-   orps     xmm3,xmm2
-   orps     xmm3,xmm1
-   movaps   .f11,xmm3
-
-else if Ext = sse4
+;if (Ext = sse3)
+;   xorps    xmm5,xmm5
+;   mulps    xmm0,.x11
+;   mulps    xmm1,.x12
+;   mulps    xmm2,.x13
+;   mulps    xmm3,.x14
+;   haddps   xmm1,xmm1
+;   haddps   xmm2,xmm2
+;   haddps   xmm3,xmm3
+;   haddps   xmm0,xmm0
+;   haddps   xmm1,xmm1
+;   haddps   xmm2,xmm2
+;   haddps   xmm3,xmm3
+;   haddps   xmm0,xmm0
+;   movlhps  xmm0,xmm5
+;   movlhps  xmm1,xmm5
+;   movlhps  xmm2,xmm5
+;   movlhps  xmm3,xmm5
+;   shufps   xmm0,xmm0,11111100b
+;   shufps   xmm1,xmm1,11110011b
+;   shufps   xmm2,xmm2,11001111b
+;   shufps   xmm3,xmm3,00111111b
+;   orps     xmm1,xmm0
+;   orps     xmm3,xmm2
+;   orps     xmm3,xmm1
+;   movaps   .f11,xmm3
+;ei
+if Ext = sse4
    dpps     xmm0,.x11,11110001b
    dpps     xmm1,.x12,11110010b
    dpps     xmm2,.x13,11110100b
@@ -86,9 +86,7 @@ else if Ext = sse4
    orps     xmm3,xmm2
    orps     xmm3,xmm1
    movaps   .f11,xmm3
-
-else if Ext = sse2
-
+else if (Ext = sse2) | (Ext = sse3)
    mulps    xmm0,.x11
    mulps    xmm1,.x12
    mulps    xmm2,.x13
@@ -101,7 +99,6 @@ else if Ext = sse2
    shufps   xmm5,xmm5,10110001b
    addps    xmm0,xmm5
    shufps   xmm0,xmm0,11111000b
-
    movaps   xmm5,xmm3
    movhlps  xmm5,xmm2
    movlhps  xmm2,xmm3
@@ -109,17 +106,9 @@ else if Ext = sse2
    movaps   xmm5,xmm2
    shufps   xmm5,xmm5,11111101b
    addps    xmm2,xmm5
- ;  shufps   xmm2,xmm2,10000000b
    shufps   xmm2,xmm2,11111000b
    movlhps  xmm0,xmm2
-
- ;  xorps    xmm5,xmm5
- ;  movlhps  xmm0,xmm5
- ;  movhlps  xmm2,xmm5
- ;  orps     xmm2,xmm0
    movaps   .f11,xmm0
-
-
 end if
 
 ret
@@ -624,7 +613,7 @@ ret
     pop     ebp
 ret
 ;==========================================================
-draw_bezier_derives1:
+draw_bezier_derives:
   ; esi - source  derives nodes
   ; ebx - source derv indexes (rectangles)
   ; edi - screen buffer
@@ -714,43 +703,35 @@ ret
 draw_bezier_bars:
 ; in:
 ;  esi - ptr to derives vertices list
-;  ebx - ptr to derives indexes (16 pro one rectangle)
-;  ecx - number of surfaces
+;  ecx - number of nodes
 ;  globals - screen_ptr
    push     ebp
    mov      ebp,esp
    .ym4     equ dword[ebp-4]
-   shl      ecx,4
+   .cnt     equ dword[ebp-8]
+
    movzx    edx,[xres_var]
    movzx    edi,[yres_var]
    sub      edx,4
    sub      edi,4
    push     edi
-   xorps    xmm0,xmm0
- .oop:
    push     ecx
-   movzx    eax,word[ebx]
-   movzx    ecx,word[ebx]
-   imul     eax,12
-   add      eax,esi
-   movlps   xmm0,[eax]
-   push     ebx
-   push     edx
-   push     esi
+   xor      ecx,ecx
+  @@:
+   push     esi edx ebx ecx
+   ; esx = ptr to verts
+   movlps   xmm0,[esi]
    mov      esi,.ym4
    mov      eax,0x00ffff00
- ;  ecx - edge index; signature
- ;  xmm0 - coordinates
- ;  eax - color
- ;  edx  - xresm4
- ;  esi  - yresm4
-   call     bar_edge ; edit.inc
-   pop      esi
-   pop      edx
-   pop      ebx
-   add      ebx,2
-   pop      ecx
-   loop     .oop
+   call     bar_edge
+
+   pop      ecx ebx edx esi
+   add      esi,12
+   inc      ecx
+   cmp      ecx,.cnt
+   jnz      @b
+
+  .end:
    mov      esp,ebp
    pop      ebp
 ret

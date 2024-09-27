@@ -34,6 +34,9 @@ stencil_tri:
 .x_res  equ word[ebp-70]
 .y_res  equ [ebp-72]
 .cal_line equ dword[ebp-76]
+.xmax     equ [ebp-80]
+.xmin     equ [ebp-84]
+.ymax     equ [ebp-88]
 .ymin     equ [ebp-92]   ; ymin ymax xmin xmax
 
         push    ebp
@@ -135,9 +138,13 @@ stencil_tri:
         sar     ebx,ROUND2
         sar     eax,ROUND2
         movups  xmm5,.ymin
+;        cmp     ecx,.ymin
+;        jl      .skpS1
+;        cmp     ecx,.ymax  ;.y_res
+;        jge     .skpS1
 
         call    .cal_line  ;stencil_line
-
+;      .skpS1:
         popad
         add     eax,.dx13
         add     ebx,.dx12
@@ -172,8 +179,14 @@ stencil_tri:
         mov     esi,.s_buff
         movups  xmm5,.ymin
 
-        call    .cal_line  ;stencil_line
+ ;       cmp     ecx,.ymin
+ ;       jl      .skpS2
+ ;       cmp     ecx,.ymax  ;.y_res
+ ;       jge     .skpS2
 
+
+        call    .cal_line  ;stencil_line
+ ;     .skpS2:
         popad
 
         add     eax,.dx13

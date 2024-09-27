@@ -86,10 +86,10 @@ fur_real_phong_line_z:
 
         movlps   .fx2,xmm3
         movlps   .fx1,xmm5
-        cmp      ax,.x_max
-        jge      .end_rp_line
-        cmp      bx,.x_min
-        jle      .end_rp_line
+     ;   cmp      ax,.x_max
+     ;   jge      .end_rp_line
+     ;   cmp      bx,.x_min
+     ;   jle      .end_rp_line
 
         pcmpeqd  xmm2,xmm2        ; generate some constans
         psrldq   xmm2,4           ; 25 bytes

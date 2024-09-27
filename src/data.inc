@@ -101,7 +101,9 @@ shd_model_addr:
 ; dw  sh_model.rc    -  sh_model
 
     inner_vert_ptr       dd 0
-    chunks_ptr           dd 0
+    chunks_ptr           dd 0   ; list of words corresponding to triangles_ptr list
+                                ; every word = No. of chunk apropriate tri
+                                ; is member
     edges_intersect_ptr  dd 0
     curr_chunk           dd -1
     edges_d_count        dd 0     ; edge double/single
@@ -519,6 +521,29 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
     dw 1,256, 511,511, 511,1
+  if 0
+    cube_pts:
+    db  1,  1, -1
+    db  1,  -1, -1
+    db  -1, -1, -1
+    db  -1,  1, -1
+
+    db  1, 1, 1
+    db  1, -1, 1
+    db  -1, -1, 1
+    db  -1, 1, 1
+
+    cube_tris:
+    db 2, 0, 1, 0, 2, 3   ; back
+    db 4, 6, 5, 6, 4, 7   ; front
+    db 0, 4, 1, 5, 4, 1   ; up
+    db 3, 2, 7, 7, 6, 2   ; bottom
+
+    db 0, 4, 3, 4, 3, 7   ; right side
+    db 0, 1, 2, 0, 2, 3   ; back
+  end if
+
+
 
     font_table:
     file 'font8x16.bmp'
@@ -612,7 +637,7 @@ menu_jmp_table_ptr:
    dw 0  ;buttons.nx40        - buttons
    dw buttons.nx41            - buttons
    dw buttons.nx42            - buttons
-   dw 0  ;buttons.nx43            - buttons
+   dw 0 ;buttons.nx43            - buttons
    dw buttons.nx44            - buttons
    dw buttons.nx45            - buttons
    dw buttons.nx46            - buttons
@@ -1099,8 +1124,8 @@ speed_flag     db 0                ; flag
                dw 182              ; y1
                dw 340              ; x2
                dw 200              ; y2
-               db 'Z rdu care',0   ; label
-               db 2                ; max flag  + 1 , if = 255, no flag
+               db 'Z&chu care',0   ; label
+               db 3                ; max flag  + 1 , if = 255, no flag
    Z_care_flag db 1                ; flag
                dd of_on_f          ; offset to flags description
                dw 34               ; button number
@@ -1183,7 +1208,7 @@ speed_flag     db 0                ; flag
                     dw 85               ; x2
                     dw 320              ; y2
                     db 'Chun opers',0   ; label
-                    db 6                ; max flag  + 1 , if = 255, no flag
+                    db 7                ; max flag  + 1 , if = 255, no flag
     chunks_o_flag   db 0                ; flag
                     dd chu_oper_f       ; offset to flags description
                     dw 40               ; button number
@@ -1466,7 +1491,7 @@ speed_flag     db 0                ; flag
                     dw 340              ; x2
                     dw 320              ; y2
                     db 'FFD       ',0   ; label
-     maxffd         db 4                ; max flag  + 1 , if = 255, no flag
+     maxffd         db 5                ; max flag  + 1 , if = 255, no flag
      ffd_flag       db 0                ; flag
                     dd ffd_f            ; offset to flags description
                     dw 60               ; button number
@@ -1574,14 +1599,15 @@ chu_oper_f:
    db  'invr',0
    db  'tess',0
    db  'mirr',0
-   db  '    ',0
    db  'del ',0
-
+   db  'geom',0
+   db  'merg',0
 ffd_f:
      db 'off ',0
      db 'patc',0
      db 'vol.',0
      db 'spli',0
+     db 'twis',0
 blank_f:
      db '    ',0
      db '    ',0
@@ -1677,6 +1703,7 @@ on_of_f:
 of_on_f:
      db 'off ',0
      db 'on  ',0
+     db 'chun',0
 bumps_f:
      db 'rand',0
      db 'tex ',0
@@ -1688,6 +1715,39 @@ tex_f:
 run_st_f:
     db  'stop',0
     db  'run ',0
+ if 0
+    jpeg:
+    file 'img.bin'
+ ;   rd 1000
+    ; zz order
+    zigzag:
+     db  0,   1,   5,  6,   14,  15,  27,  28
+     db  2,   4,   7,  13,  16,  26,  29,  42
+     db  3,   8,  12,  17,  25,  30,  41,  43
+     db  9,   11, 18,  24,  31,  40,  44,  53
+     db  10,  19, 23,  32,  39,  45,  52,  54
+     db  20,  22, 33,  38,  46,  51,  55,  60
+     db  21,  34, 37,  47,  50,  56,  59,  61
+     db  35,  36, 48,  49,  57,  58,  62,  63
+
+
+  ;  rd 1000
+    ; quantization values
+
+    q:
+    db 16, 11, 10, 16, 24, 40, 51, 61
+    db 12, 12, 14, 19, 26, 58, 60, 55
+    db 14, 13, 16, 24, 40, 57, 69, 56
+    db 14, 17, 22, 29, 51, 87, 80, 62
+    db 18, 22, 37, 56, 68, 109, 103, 77
+    db 24, 35, 55, 64, 81, 104, 113, 92
+    db 49, 64, 78, 87, 103, 121, 120, 101
+    db 72, 92, 95, 98, 112, 100, 103, 99
+
+
+  ;  rd 1000
+  end if
+
 
     Def_Derv_flag         db 0
     custom_obj_angle      dd 0
@@ -1699,8 +1759,8 @@ run_st_f:
 
     min_work_x:     dw 6         ; \
     min_work_y      dw 6         ; |> dont change order
-    max_work_x:     dw 2000      ; |
-    max_work_y      dw 2000      ; /
+    max_work_x:     dw 4000      ; |
+    max_work_y      dw 2200      ; /
 
 
 
@@ -1944,7 +2004,6 @@ run_st_f:
     hwnd             dd ?
     hdc              dd ?
 
-
     bmi              BITMAPINFOHEADER
     Mbmi             BITMAPINFOHEADER  ; menu scroll pipe
     Pbmi             BITMAPINFOHEADER  ; prompt
@@ -1954,10 +2013,15 @@ run_st_f:
     bezier3_nodes: rb 65535
     bezier3_tris:  rb 65535
   ; fog_seeds     rb (128 * 128 * 64)   + 128
+        idct       rb 16 * 256
+ ;   rd 10000
+    block          rb 16 * 256
+    idc_lookup     rq 8 * 8
+ ;   rd 10000
 
-    fog_matrices:  rb 8 * 4 * 10
-    agregated_fog: rb 8 * 4 + 20
-    fog_tex:       rd 32 * 8 + 20
+  ;  fog_matrices:  rb 8 * 4 * 10
+  ;  agregated_fog: rb 8 * 4 + 20
+  ;  fog_tex:       rd 32 * 8 + 20
   align 16
   ; claud_tex     rb 256 * 256 * 4
     bump_map       rb TEX_X * TEX_Y

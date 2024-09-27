@@ -89,13 +89,14 @@ sin_cos:
       subps     xmm7,xmm6
       xorps     xmm3,[sign_mask]
       add       ecx,2
-      cmp       ecx,30
+      cmp       ecx,80
       jb        @b
       movaps    xmm0,xmm7
  ;    xmm0 - sinx cosx atanx atany  4 dwords float
       popad
 
 ret
+
 ;------
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
@@ -110,7 +111,6 @@ make_rotation_matrix:
      shufps   xmm6,xmm6,11110101b    ;   .cx
      movhlps  xmm5,xmm7              ;   .sy
      shufps   xmm4,xmm4,11111111b    ;   .cy
-;     movlps   xmm3,.sinz
      movaps   xmm2,xmm3
      shufps   xmm2,xmm2,01010001b    ; cz sz
      shufps   xmm7,xmm7,0

@@ -6,47 +6,40 @@ write_text1:
 ;   esi - pointer to ASCIIZ string to display
 ;   edi - pointer to screen buffer
 ;   edx - char width
- .x	       equ word   [ebp-2]
- .y	       equ word   [ebp-4]
+ .x            equ word   [ebp-2]
+ .y            equ word   [ebp-4]
  .chr_tab_ptr  equ dword  [ebp-8]
  .xres_m       equ word   [ebp-10]
  .yres_m       equ word   [ebp-12]
- .ascii_string_ptr equ dword  [ebp-16]
+ .ascii_string_ptr equ dword [ebp-16]
  .m_screen_ptr equ dword  [ebp-20]
  .fact_char    equ dword  [ebp-24]
  .CHAR_X       equ  8
  .CHAR_Y       equ  16
  .CHAR_LN_X    equ  128
  .CHAR_LN_Y    equ  256
-
-
       pushad
       mov    ebp, esp
-
       push   eax
-
       mov    eax,font_tab2 + 62
       cmp    [menu_data+8],word 20
       cmovne edx,[i9]
-      cmovne ebx,eax	 ; small font cause
-
+      cmovne ebx,eax     ; small font cause
       push   ebx
       push   ecx
       push   esi
       push   edi
       push   edx
-
       cld
    .decode:
       lodsb
-
       mov    ebx,eax
       not    eax
       and    eax,0x0000000f
       and    ebx,0x000000f0
       imul   ebx,.fact_char
       add    eax,ebx
-      add    eax,.chr_tab_ptr	; eax -> cur position in chr table
+      add    eax,.chr_tab_ptr   ; eax -> cur position in chr table
 
       movzx  ebx,.y
       movzx  ecx,.xres_m
@@ -73,52 +66,42 @@ write_text1:
       movzx  ecx,.xres_m
       shl    ecx,2
 
-      add    ebx,ecx	   ; .xres_m menu buffer width*4 in dwords
-      add    eax,16	   ; 16 chr_tab width  (in bytes)
+      add    ebx,ecx       ; .xres_m menu buffer width*4 in dwords
+      add    eax,16        ; 16 chr_tab width  (in bytes)
       pop    ecx
       loop   .loop1
-      add    .x,8	  ; 8 points of the screen
+      add    .x,8         ; 8 points of the screen
       cmp    [esi],byte 0
       jne    .decode  ; next char ?
-
       mov   esp,ebp
       popad
 ret
-
+;====================================================================
 write_frame:
-    ; xmm1  -  buffer ptr
-    ; xmm2  -  width
-    ; xmm3  -  color
+    ; xm4  =  lo->hi width, color, buffer ptr
     ; eax  -  x2 shl 16 + x1
     ; ebx  -  y2 shl 16 + y1
     ; xmm6 -  min x, min y
     ; xmm7 -  max x, max y
-
-     .ymn  equ	[ebp-4]
-     .xmn  equ	[ebp-8]
-     .ymx  equ	[ebp-12]
-     .xmx  equ	[ebp-16]
-     .max  equ	[ebp-20]
-     .min  equ	[ebp-24]
-     .dx   equ	[ebp-28]
-     .dy   equ	[ebp-32]
-     .ptr  equ	[ebp-36]
-     .col  equ	[ebp-40]
+     .ymn  equ  [ebp-4]
+     .xmn  equ  [ebp-8]
+     .ymx  equ  [ebp-12]
+     .xmx  equ  [ebp-16]
+     .max  equ  [ebp-20]
+     .min  equ  [ebp-24]
+     .dx   equ  [ebp-28]
+     .dy   equ  [ebp-32]
+     .ptr  equ  [ebp-36]
+     .col  equ  [ebp-40]
      .width equ [ebp-44]
-
      push      ebp
      mov       ebp,esp
      sub       esp,50
-
-     movd     .ptr,xmm1
-     movd     .col,xmm3
-     movd     .width,xmm2
-
-     xorps      xmm0,xmm0
-     movd      xmm3,eax   ; x
-     movd      xmm2,ebx   ; y
-     movlhps   xmm3,xmm2
-     shufps    xmm3,xmm3,11111000b
+     movups   .width,xmm4
+     xorps     xmm0,xmm0
+     push      ebx eax
+     movlps    xmm3,[esp]
+     add       esp,8
      pshuflw   xmm3,xmm3,10001101b
      movaps    xmm2,xmm3
      shufps    xmm2,xmm2,11111101b
@@ -130,7 +113,7 @@ write_frame:
      packssdw  xmm6,xmm6
      pcmpgtw   xmm4,xmm7
      pcmpgtw   xmm5,xmm6
-     xorps      xmm4,xmm5
+     xorps     xmm4,xmm5
      pmovmskb  edx,xmm4
      and       edx,1111b
      cmp       edx,1111b
@@ -160,31 +143,27 @@ write_frame:
 
      mov       eax,.col
      rep       stosd
-
      mov       ecx,.ymx
      sub       ecx,.ymn
      mov       .dy,ecx
+     dec       esi
      shl       esi,2
+     cld
    @@:
-     mov       [edi],eax
+     stosd
      add       edi,esi
      loop      @b
-
      mov       ecx,.dx
      std
      rep       stosd
-     cld
-
      mov       ecx,.dy
     @@:
-     mov       [edi],eax
+     stosd
      sub       edi,esi
      loop      @b
-
-
+     cld
   .end:
-
-     mov   esp,ebp
-     pop   ebp
+     mov       esp,ebp
+     pop       ebp
 
 ret

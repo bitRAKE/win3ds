@@ -77,21 +77,21 @@ r_phg_bf_line_z:
    ;     cmp      cx,.y_max
    ;     jge      .end_line
 
-        cmp      eax,ebx
+    ;    cmp      eax,ebx
    ;     je       .end_line
-        jl       @f
-        xchg     eax,ebx
-        movaps   xmm7,xmm0
-        movaps   xmm4,xmm3
-        movaps   xmm0,xmm1
-        movaps   xmm1,xmm7
-        movaps   xmm3,xmm5
-        movaps   xmm5,xmm4
-   @@:
-        cmp      ax,.x_max
-        jge      .end_line
-        cmp      bx,.x_min
-        jle      .end_line
+    ;    jl       @f
+    ;    xchg     eax,ebx
+    ;    movaps   xmm7,xmm0
+    ;    movaps   xmm4,xmm3
+    ;    movaps   xmm0,xmm1
+    ;    movaps   xmm1,xmm7
+    ;    movaps   xmm3,xmm5
+    ;    movaps   xmm5,xmm4
+   ;@@:
+    ;    cmp      ax,.x_max
+    ;    jge      .end_line
+    ;    cmp      bx,.x_min
+    ;    jle      .end_line
         movaps   .x_res,xmm6
         mov      ecx,.tex_x4
         shr      ecx,2
@@ -176,13 +176,13 @@ r_phg_bf_line_z:
         xorps    xmm5,xmm5
         movhlps  xmm7,xmm2
         movss    [esi],xmm7
-        movaps   xmm7,.n1  ;xmm0
+        movaps   xmm7,.n1   ; xmm0
         addps    xmm7,xmm4
-        mulps    xmm7,xmm7 ; normalize
+        mulps    xmm7,xmm7  ; normalize
         haddps   xmm7,xmm7
         haddps   xmm7,xmm7
         rsqrtps  xmm7,xmm7
-        mulps    xmm7,.n1   ;xmm0
+        mulps    xmm7,.n1   ; xmm0
         movaps   .cnv,xmm7
 
         movaps   xmm6,xmm2
@@ -306,11 +306,12 @@ ret
  ;     out: xm7: r, g, b, as 32 bit floats
  ;
  ; uses:  xm7,6,3,4,1
-
+        push      eax
         punpcklbw xmm7,xmm6
        ; xm7: r1, r3, g1, g3, b1, b3, 00, 00 :: r2, r4, g2, g4, b2, b4, 00, 00  as bytes
         movhlps   xmm6,xmm7
         punpcklbw xmm7,xmm6
+        mov       eax,1.0
        ; xm7: r1, r2, r3, r4, g1, g2, g3, g4, b1, b2, b3, b4 00, 00, 00, 00 as bytes
         movaps    xmm6,xmm7
         movhlps   xmm4,xmm7
@@ -318,6 +319,7 @@ ret
 
         xorps     xmm3,xmm3
         punpcklbw xmm7,xmm3
+        push      eax eax
         punpcklbw xmm6,xmm3
         punpcklbw xmm4,xmm3
         punpcklwd xmm7,xmm3
@@ -325,7 +327,7 @@ ret
         punpcklwd xmm4,xmm3
 
      ; calc w .........
-        movlps   xmm3,[the_one]  ;  broadcasted dword 1.0
+        movlps   xmm3,[esp]  ;  broadcasted dword 1.0
         cvtdq2ps  xmm7,xmm7
      ;   movaps   xmm1,.xf
         subps    xmm3,xmm1 ;[xf]
@@ -336,19 +338,25 @@ ret
         shufps   xmm3,xmm3,10001000b
         shufps   xmm1,xmm1,11110101b
         mulps    xmm3,xmm1
-
-        mulps    xmm7,xmm3
-        mulps    xmm6,xmm3
-        mulps    xmm4,xmm3
-        haddps   xmm7,xmm7  ; r
-        haddps   xmm6,xmm6  ; g
-        haddps   xmm4,xmm4  ; b
-        haddps   xmm7,xmm7  ; r
-        haddps   xmm6,xmm6  ; g
-        haddps   xmm4,xmm4  ; b
-        movlhps  xmm7,xmm6
-        shufps   xmm7,xmm7,11101000b
-        movlhps  xmm7,xmm4
+        add      esp,8
+        dpps     xmm7,xmm3,11110001b
+        dpps     xmm6,xmm3,11110010b
+        dpps     xmm4,xmm3,11110100b
+        orps     xmm7,xmm6
+        pop      eax
+        orps     xmm7,xmm4
+    ;    mulps    xmm7,xmm3
+    ;    mulps    xmm6,xmm3
+    ;    mulps    xmm4,xmm3
+    ;    haddps   xmm7,xmm7  ; r
+    ;    haddps   xmm6,xmm6  ; g
+    ;    haddps   xmm4,xmm4  ; b
+    ;    haddps   xmm7,xmm7  ; r
+    ;    haddps   xmm6,xmm6  ; g
+    ;    haddps   xmm4,xmm4  ; b
+    ;    movlhps  xmm7,xmm6
+    ;    shufps   xmm7,xmm7,11101000b
+    ;    movlhps  xmm7,xmm4
 ret
 ;=========================================================================
 if 0
@@ -587,6 +595,7 @@ r_phg_bf_line_z_avx:
         pop      ebp
 
 ret
+
 ;============================================================
 bi_filter_avx2:
  ;     in: xm7 - first pack r1g1b1XXr2g2b2XX as bytex
