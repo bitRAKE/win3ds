@@ -8,7 +8,7 @@ horizontal_tex_grd_line:
 ; or Gouraud only horizontal line
 ; in tex cause bilinear filtering implamented
 ;
-; input:  - galss tex horizontal line calling convention
+; input:  - glass tex horizontal line calling convention
 ;
 ;    xmm0 - normal vector 1 ; col1 - floats
 ;    xmm1 - normal vect 2   ; col2 - floats
@@ -17,12 +17,12 @@ horizontal_tex_grd_line:
 ;    xmm2 - lo -> hi y_min, y_max, x_min, x_max
 ;           as dword integers
 
-;    eax - x1
-;    ebx - x2
-;    ecx - y
-;    edi - screen buffer
-;    esi - stencil buffer filled with dd floats
-;    edx - texture pointer (handle)
+;    eax  - x1
+;    ebx  - x2
+;    ecx  - y
+;    edi  - screen buffer
+;    esi  - stencil buffer filled with dd floats
+;    edx  - texture pointer (handle)
 ;    xmm6 - lo -> hi dword x_res, tex_shift, tex_x * 4,
 ;          tex size as dword integers
 
@@ -69,61 +69,57 @@ horizontal_tex_grd_line:
     .tex_y1  equ      [ebp-76]
 
     .y_min   equ      [ebp-84]
-    ;.bi_fil  equ [ebp-84]
+    ; .bi_fil  equ [ebp-84]
     .y_max   equ dword[ebp-80]
     .y       equ dword[ebp-88]
     .tex_ptr equ dword[ebp-92]
-    .tex_size      equ dword[ebp-96]
-    .correct_texf  equ dword[ebp-104]
-    .x_res     equ [ebp-124]
-    .tex_shift equ [ebp-120]
-    .tex_x4    equ [ebp-116]
-    .tex_size  equ [ebp-112]
-    .the_one   equ [ebp]
+    .tex_size     equ dword[ebp-96]
+    .correct_texf equ dword[ebp-104]
+    .x_res        equ [ebp-124]
+    .tex_shift    equ [ebp-120]
+    .tex_x4       equ [ebp-116]
+    .tex_size     equ [ebp-112]
+    .the_one      equ [ebp]
 
-        push    ebp
-        mov     ebp,esp
-        and     ebp,-16
-        sub     ebp,16
-        sub     esp,170
-        mov     .y,ecx
-        movlps  .the_one,xmm7
-        mov     .tex_ptr,edx
-        movlps  .y_min,xmm2
-        movups  .x_res,xmm6
-        mov     .x1,ax
-        mov     .x2,bx
-      ;  or      bx,bx
-      ;  jle     .quit_l
-      ;  cmp     ax,.x_res
-      ;  jge     .quit_l
-        movups  .r1,xmm0
-        movups  .tex_y1,xmm4
-        sub      ebx,eax
-        subps    xmm1,xmm0
-        cvtsi2ss xmm3,ebx
-        movhlps  xmm5,xmm4
-        shufps   xmm3,xmm3,0
-        subps    xmm5,xmm4
-        rcpps    xmm3,xmm3
-        mulps    xmm5,xmm3
-        mulps    xmm1,xmm3
-        movups   .dr,xmm1
-        movlps   .dtex_y,xmm5
-        xor      edx,edx
-        cmp      .x1,dx
-        jge      @f
-        movsx    eax,.x1
-        neg      eax
-        cvtsi2ss xmm2,eax
-        shufps   xmm2,xmm2,0
-        mulps    xmm1,xmm2     ; * delta
-        addps    xmm0,xmm1     ; + x1
-        movups  .r1,xmm0
-        mulps    xmm5,xmm2
-        addps    xmm4,xmm5
-        movlps   .tex_y1,xmm4
-        and      .x1,dx        ; zero x1
+        push      ebp
+        mov       ebp,esp
+        and       ebp,-16
+        sub       ebp,16
+        sub       esp,170
+        mov       .y,ecx
+        movlps    .the_one,xmm7
+        mov       .tex_ptr,edx
+        movlps    .y_min,xmm2
+        movups    .x_res,xmm6
+        mov       .x1,ax
+        mov       .x2,bx
+        movups    .r1,xmm0
+        movups    .tex_y1,xmm4
+        sub       ebx,eax
+        subps     xmm1,xmm0
+        cvtsi2ss  xmm3,ebx
+        movhlps   xmm5,xmm4
+        shufps    xmm3,xmm3,0
+        subps     xmm5,xmm4
+        rcpps     xmm3,xmm3
+        mulps     xmm5,xmm3
+        mulps     xmm1,xmm3
+        movups    .dr,xmm1
+        movlps    .dtex_y,xmm5
+        xor       edx,edx
+        cmp       .x1,dx
+        jge       @f
+        movsx     eax,.x1
+        neg       eax
+        cvtsi2ss  xmm2,eax
+        shufps    xmm2,xmm2,0
+        mulps     xmm1,xmm2     ; * delta
+        addps     xmm0,xmm1     ; + x1
+        movups    .r1,xmm0
+        mulps     xmm5,xmm2
+        addps     xmm4,xmm5
+        movlps    .tex_y1,xmm4
+        and       .x1,dx        ; zero x1
       @@:
         mov       ax,.x2
         mov       edx,.x_res ;
@@ -227,16 +223,16 @@ horizontal_tex_grd_line:
         pop        ecx
         add        edi,4
         add        esi,4
-        movups     xmm1,.dr
-        addps      xmm5,xmm4
-        addps      xmm0,xmm1
+        movups    xmm1,.dr
+        addps     xmm5,xmm4
+        addps     xmm0,xmm1
         ; loop       .ddraw
-        dec        ecx
-        jnz        .ddraw
+        dec       ecx
+        jnz       .ddraw
   .quit_l:
-        add        esp,170
+        add       esp,170
        ; mov        esp,ebp
-        pop        ebp
+        pop       ebp
 ret     ; horizontal line
 ;=====================================================================================
 bi_fil2:

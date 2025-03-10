@@ -1,6 +1,7 @@
-; load formats: ply, 3ds, asc, md2
+; load formats: ply, 3ds, asc, md2, lwo
 ; read triangles and points
 ; read tp     in : esi = ptr to data
+;                  ebx = file size
 ;             out: eax = vertices count
 ;                  ebx = tris count
 ; read format in : eax = vertices numbe
@@ -8,10 +9,174 @@
 ;                  esi = ptr to data
 ;                  edi = ptr to tris list
 ;                  edx = ptr to verts list
-;
+;                  ecx = file size
+;                  xmm0 = 'b' = big endian
+read_lwo_tp:
+   ; in:
+   ;     esi = ptr to data
+   ;     ebx = file size
+   ; out:
+   ;     eax = points count
+   ;     ebx = tris count
+   cld
+   add   ebx,esi
+   sub   ebx,6
+   lodsd
+   cmp   eax,'FORM'
+   jne   .fail
+  @@:
+   cmp   esi,ebx
+   jnb   .fail
+   lodsb
+   cmp   al,'P'
+   jne   @b
+   dec   esi
+   lodsd
+   cmp   eax,'PNTS'
+   je    @f
+   sub   esi,3
+   jmp   @b
+  @@:
+   lodsd
+   bswap eax
+   mov   edi,eax
+   xor   edx,edx
+   mov   ecx,12
+   idiv  ecx
+   push  eax      ; pts count
+   add   esi,edi
+   sub   esi,8
+  @@:
+   cmp   esi,ebx
+   jnb   .fail
+   lodsb
+   cmp   al,'P'
+   jne   @b
+   dec   esi
+   lodsd
+   cmp   eax,'POLS'
+   je    @f
+   sub   esi,3
+   jmp   @b
+  @@:
+   lodsd
+   bswap eax
+   mov   ecx,10
+   xor   edx,edx
+   idiv  ecx
+   xchg  ebx,eax  ; faces cnt
+   pop   eax
+   xor   ecx,ecx
+   ret
+ .fail:
+   mov   cl,'f'
+ret
+;==========================================================
+read_lwo:
+   ; in:
+   ;    eax = vertices number
+   ;    ebx = tirs number
+   ;    esi = ptr to data
+   ;    edi = ptr to tris list
+   ;    edx = ptr to verts list
+   ;    ecx = file size
+   push  ebp
+   mov   ebp,esp
+   .tc     equ [ebp-4]
+   .pc     equ [ebp-8]
+   .t_ptr  equ [ebp-12]
+   .p_ptr  equ [ebp-16]
+   .start  equ [ebp-20]
+   .file_size equ [ebp-24]
+   .endd      equ [ebp-28]
+
+   push  ebx eax edi edx esi ecx
+
+   cld
+   add   ecx,esi
+   sub   ecx,6
+   push  ecx
+;   mov   .endd,ecx
+   lodsd
+   cmp   eax,'FORM'
+   jne   .fail
+  @@:
+   cmp   esi,ecx
+   jnb   .fail
+   lodsb
+   cmp   al,'P'
+   jne   @b
+   dec   esi
+   lodsd
+   cmp   eax,'PNTS'
+   je    @f
+   sub   esi,3
+   jmp   @b
+ @@:
+   cmp   esi,.endd
+   jnb   .fail
+   lodsd
+   mov   ecx,.pc
+   lea   ecx,[ecx*3]
+   mov   edi,edx   ; p_ptr
+   cld
+  @@:
+   cmp   esi,.endd
+   jnb   .fail
+   lodsd
+   bswap eax
+   stosd
+   loop  @b
+
+   sub    esi,8
+  @@:
+   cmp    esi,.endd   ;ecx
+   jnb    .fail
+   lodsb
+   cmp    al,'P'
+   dec    esi
+   lodsd
+   cmp    eax,'POLS'
+   je     @f
+   sub    esi,2
+   jmp    @b
+  @@:
+   lodsd
+ ;  int3
+   mov    ecx,.tc
+   mov    edi,.t_ptr
+ @@:
+   cmp    esi,.endd
+   jnb    .fail
+   lodsw
+   xchg   ah,al
+   cmp    ax,3
+   jne    .fail
+   xor    eax,eax
+   lodsw
+   xchg   ah,al
+   stosd
+   lodsw
+   xchg   ah,al
+   stosd
+   lodsw
+   xchg   ah,al
+   stosd
+   lodsw
+   loop   @b
+
+   xor    ecx,ecx
+   jmp    .en
+ .fail:
+   mov    cl,'f'
+ .en:
+   mov    esp,ebp
+   pop    ebp
+ret
+;========================================================
 read_md2_tp:
    ; in:
-   ; esi = ptr to data
+   ;     esi = ptr to data
    ; out:
    ;     eax = points count
    ;     ebx = tris count
@@ -33,11 +198,11 @@ ret
 ;=======================================================
 read_md2:
    ; in:
-   ; eax = vertices number
-   ; ebx = tirs number
-   ; esi = ptr to data
-   ; edi = ptr to tris list
-   ; edx = ptr to verts list
+   ;    eax = vertices number
+   ;    ebx = tirs number
+   ;    esi = ptr to data
+   ;    edi = ptr to tris list
+   ;    edx = ptr to verts list
    .tc     equ [ebp-4]
    .pc     equ [ebp-8]
    .t_ptr  equ [ebp-12]
@@ -46,16 +211,16 @@ read_md2:
 
    push    ebp
    mov     ebp,esp
-   sub     esp,20
+;   sub     esp,20
+   push    ebx eax edi edx esi  ; ecx
    cld
-   mov    .pc,eax
-   mov    .tc,ebx
-   mov    .t_ptr,edi
-   mov    .p_ptr,edx
-   mov    .start,esi
+;   mov    .pc,eax
+;   mov    .tc,ebx
+;   mov    .t_ptr,edi
+;   mov    .p_ptr,edx
+;   mov    .start,esi
 
    add     esi,64-12
-
    mov     ecx,.tc
    lodsd
    push    esi
@@ -100,9 +265,8 @@ read_md2:
    add       esi,4
    loop      @b
 
-
-   mov     esp,ebp
-   pop     ebp
+   mov       esp,ebp
+   pop       ebp
 ret
 
 ;=========================================================================
@@ -110,12 +274,10 @@ ret
 read_ply_tp:
    ; in:
    ; esi = ptr to data
-   ; can be implemented
-   ;     1. big endian version
    ; out:
    ;     eax = points count
    ;     ebx = tris count
-
+   ;     cl  = 'b' means big endian
    .tc     equ [ebp-4]
    .pc     equ [ebp-8]
    .endian equ byte[ebp-12]
@@ -204,14 +366,12 @@ ret
 ;==================================================================
 read_ply:
    ; in:
-   ; eax = vertices number
-   ; ebx = tirs number
-   ; esi = ptr to data
-   ; edi = ptr to tris list
-   ; edx = ptr to verts list
-   ; cl = 'b' means big endian
-   ; can be implemented
-   ;     1. big endian version
+   ;    eax = vertices number
+   ;    ebx = tirs number
+   ;    esi = ptr to data
+   ;    edi = ptr to tris list
+   ;    edx = ptr to verts list
+   ;    xmm0 = byte 'b' means big endian
 
    .tc     equ [ebp-4]
    .pc     equ [ebp-8]
@@ -221,13 +381,15 @@ read_ply:
 
    push    ebp
    mov     ebp,esp
+   push    ebx eax edi edx esi
    sub     esp,20
- ;  mov     .endian,'l'
+   movd    ecx,xmm0
+   mov     .endian,cl
+   cmp     cl,'b'
+   je      @f
+   mov     .endian,'l'
+  @@:
    cld
-   mov    .pc,eax
-   mov    .tc,ebx
-   mov    .t_ptr,edi
-   mov    .p_ptr,edx
   @@:
    inc     esi
    cmp     [esi],dword 'ader'
@@ -235,24 +397,24 @@ read_ply:
    add     esi,5
 
    mov     edi,.p_ptr
-   mov     ecx,.pc  ;[points_count_var]
+   mov     ecx,.pc
    lea     ecx,[ecx*3]
-   cld
-;   cmp     .endian,'b'
-;   je      @f
-   rep     movsd
-;   jmp     .le1
-; @@:
-;   lodsd
-;   bswap   eax
-;   stosd
-;   loop    @b
-; .le1:
 
+   cld
+   cmp     .endian,'b'
+   je      @f
+   rep     movsd
+   jmp     .le1
+ @@:
+   lodsd
+   bswap   eax
+   stosd
+   loop    @b
+ .le1:
    mov     edi,.t_ptr
-   mov     ecx,.tc  ;[triangles_count_var]
-;   cmp     .endian,'b'
-;   je      .be1
+   mov     ecx,.tc
+   cmp     .endian,'b'
+   je      .be1
   @@:
    lodsb
    movsd
@@ -261,18 +423,21 @@ read_ply:
    loop    @b
    jmp     .le2
 
-;  .be1:
-;   lodsb
-;   lodsd
-;   bswap   eax
-;   stosb
-;   lodsd
-;   bswap   eax
-;   stosb
-;   lodsd
-;   bswap   eax
-;   stosb
-;   loop   .be1
+ .be1:
+   lodsb
+ .be11:
+   lodsd
+   bswap   eax
+   stosd
+   lodsd
+   bswap   eax
+   stosd
+   lodsd
+   bswap   eax
+   stosd
+   lodsd
+   loop   .be11
+
   .le2:
 ; end success
 ;   mov     dl,'s'
@@ -297,15 +462,15 @@ read_3ds_tp:
                 mov  ebp,esp
                 sub  esp,32
 
-             .tri_count  equ [ebp-4]
-             .vert_count equ [ebp-8]
-             .FileSize   equ [ebp-12]
-             .EndFile    equ [ebp-16]
-             .fe         equ [ebp-16]
-             .chunks_c   equ dword[ebp-20]
-             .rch        equ dword[ebp-24]
-             .fem2       equ dword[ebp-28]
-             .fem1       equ dword[ebp-32]
+               .tri_count  equ [ebp-4]
+               .vert_count equ [ebp-8]
+               .FileSize   equ [ebp-12]
+               .EndFile    equ [ebp-16]
+               .fe         equ [ebp-16]
+               .chunks_c   equ dword[ebp-20]
+               .rch        equ dword[ebp-24]
+               .fem2       equ dword[ebp-28]
+               .fem1       equ dword[ebp-32]
 
                 xor      eax,eax
                 mov     .rch,edx
@@ -445,12 +610,13 @@ read_from_file:
                ; esi = ptr to data
                ; edi = ptr to tris list
                ; edx = ptr to verts list
-               ;; this procedure coded orginally by Madis Kalme
+               ;; This procedure coded orginally by Madis Kalme
                ;; Thanks a lot Madis!!!
                ;; I extend it to work with objects above 65536 vertices
                 push         ebp
                 mov          ebp,esp
                 sub          esp,44
+
              .triangles_p equ [ebp-4]
              .vert_p      equ [ebp-8]
              .file        equ [ebp-12]
@@ -458,9 +624,9 @@ read_from_file:
              .fe          equ [ebp-16]    ; alias
              .vert_cnt    equ [ebp-20]
              .tri_cnt     equ [ebp-24]
-             .cur_ch      equ dword[ebp-28]
+             .cur_ch      equ [ebp-28]
              .cur_chp     equ dword[ebp-32]
-             .cccnt       equ dword[ebp-36]
+             .cccnt       equ [ebp-36]
              .fem2        equ dword[ebp-40]
              .fem1        equ dword[ebp-44]
 
@@ -563,10 +729,9 @@ read_from_file:
                 movzx    ecx,word[esi+6]
                 add      .tri_cnt,ecx
                 add      esi,8
-                movss    xmm1,.cccnt  ;eax
+                movlps   xmm1,.cccnt  ;eax
                 shufps   xmm1,xmm1,0
-                movss    xmm5,.cur_ch
-                pshuflw  xmm5,xmm5,01000100b
+                movlps   xmm5,.cur_ch
                 shufps   xmm5,xmm5,0
              @@:
              .two:
@@ -574,15 +739,16 @@ read_from_file:
                 movlps    xmm0,[esi]
                 punpcklwd xmm0,xmm3 ;[the_zero]
                 paddd     xmm0,xmm1
+
                 movlps    [edi],xmm0
-                shufps    xmm0,xmm0,00000010b
+                movhlps   xmm0,xmm0
                 movss     [edi+8],xmm0
                 add       edi,12
                 add       esi,8
 
              @@:
                 loop      .two
-                inc       .cur_ch
+                inc       dword .cur_ch
                 add       .cccnt,edx
                 jmp       .find4k
              .ex1:
@@ -609,7 +775,7 @@ read_asc_tp:
     .vc   equ [ebp-8]   ;  verts number/count
 
     mov   eax,esi
- .find_vert:
+  .find_vert:
     cmp   dword[eax],'Vert'
     je    @f
     inc   eax
@@ -685,12 +851,13 @@ read_asc:
    .t_ptr   equ [ebp-12]
    .p_ptr   equ [ebp-16]
 
+;    push     ebx eax edi edx
     mov     .pc,eax
     mov     .tc,ebx
     mov     .t_ptr,edi
     mov     .p_ptr,edx
     mov     eax,esi
- .find_vert:
+  .find_vert:
     cmp     dword[eax],'Vert'
     je      @f
     inc     eax
@@ -700,29 +867,6 @@ read_asc:
     cmp     dword[eax],'ices'
     jne     .find_vert
     add     eax,4
-  @@:
-;    inc     eax
-if 0
-    cmp     byte[eax],'0'           ; search end of ascii number of vertices string
-    jb      @b
-    cmp     byte[eax],'9'
-    ja      @b
-;    eax - start ascii number
-  @@:
-    inc     eax
-    cmp     byte[eax],'0'
-    jb      .convert1
-    cmp     byte[eax],'9'
-    ja      .convert1
-    jmp     @b
-  .convert1:
-    dec     eax
-    mov     ebx,eax
-    push    eax
-;    call   ascii_to_integer
-;    mov    [points_count_var],edx
-    pop     eax
-end if
   @@:
     inc     eax
     cmp     dword[eax],'Face'
@@ -746,10 +890,6 @@ end if
   .convert2:
     dec     eax
     mov     ebx,eax
-    push    eax
-;    call  ascii_to_integer
-;    mov   [triangles_count_var],edx
-    pop     eax
   @@:
     inc     eax
     cmp     dword[eax],'Vert'
@@ -757,7 +897,7 @@ end if
     inc     eax
     mov     edi,.p_ptr
     xor     ebx,ebx
-   .decode_vertices:
+  .decode_vertices:
     push    ebx
   @@:
     inc     eax
@@ -781,43 +921,40 @@ end if
     jb      @b
     cmp     byte[eax],'9'
     ja      @b
-.readF: ; read float
-    mov    esi,eax
-    push   eax
-    push   ecx
+  .readF: ; read float
+    mov     esi,eax
+    push    eax
+    push    ecx
+    call    atof   ; eax - desired dword float
+    stosd
+    pop     ecx
+    pop     eax
+  ;  movss  [edi],xmm7
+  ;  add    edi,4
 
-    stdcall    atof   ; st0 - desired dword float
-
-    pop    ecx
-    pop    eax
-
-    fstp   dword[edi]
-    add    edi,4
-
-    pop    ecx
-    inc    ecx
-    cmp    ecx,3
-    jne    .decode_coord
-    pop    ebx
-    inc    ebx
-    cmp    ebx,.pc
-    jne    .decode_vertices
-    mov    esi,eax
-   @@:
-    inc    esi
-    cmp    dword[esi],'Face'
-    jne    @b
-    xor    edx,edx
-    mov    edi,.t_ptr
+    pop     ecx
+    inc     ecx
+    cmp     ecx,3
+    jne     .decode_coord
+    pop     ebx
+    inc     ebx
+    cmp     ebx,.pc
+    jne     .decode_vertices
+    mov     esi,eax
+  @@:
+    inc     esi
+    cmp     dword[esi],'Face'
+    jne     @b
+    xor     edx,edx
+    mov     edi,.t_ptr
     cld
- .decode_face:
-
-    push  edx
-   @@:
-    inc   esi
-    cmp   dword[esi],'Face'
-    jne   @b
- @@:
+  .decode_face:
+    push    edx
+  @@:
+    inc     esi
+    cmp     dword[esi],'Face'
+    jne     @b
+  @@:
     inc   esi
     cmp   byte[esi],'0'    ; face number start
     jb    @b
@@ -832,7 +969,7 @@ end if
     jmp   @b
   @@:
     xor   ecx,ecx
- .next_vertex_number:
+  .next_vertex_number:
 
     push  ecx
   @@:
@@ -856,11 +993,9 @@ end if
     push  esi
     call  ascii_to_integer
     mov   eax,edx
-
     stosd
     pop   esi
     add   esi,2
-
     pop   ecx
     inc   ecx
     cmp   ecx,3
@@ -869,7 +1004,6 @@ end if
     inc   edx
     cmp   edx,.tc
     jne   .decode_face
-
     mov   esp,ebp
     pop   ebp
 ret

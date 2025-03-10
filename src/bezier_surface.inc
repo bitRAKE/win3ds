@@ -78,6 +78,7 @@ calc_tensor:
 ;   movaps   .f11,xmm3
 ;ei
 if Ext = sse4
+
    dpps     xmm0,.x11,11110001b
    dpps     xmm1,.x12,11110010b
    dpps     xmm2,.x13,11110100b

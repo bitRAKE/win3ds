@@ -91,7 +91,7 @@ stencil_slices_line:
      movaps    xmm1,xmm2
      movups    xmm3,[edi]
      cmpltps   xmm1,xmm3
-     pmovmskb   eax,xmm1
+     pmovmskb  eax,xmm1
      cmp       eax,0xffff
      jnz       @f
      shufps    xmm3,xmm3,10010000b
@@ -131,14 +131,14 @@ ret
      movaps    xmm2,[sli_cnt_const]
      shr       ecx,1
      jnc       @f
-     movd      xmm0,[edi]
+     movlps    xmm0,[edi]
      paddusb   xmm0,xmm2
      movd      eax,xmm0
      mov       [edi],al
      inc       edi
      jecxz     .scl_l_quit
    @@:
-     movd      xmm0,[edi]
+     movlps    xmm0,[edi]
      paddusb   xmm0,xmm2
      movd      eax,xmm0
      mov       [edi],ax

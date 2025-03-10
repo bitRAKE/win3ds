@@ -87,10 +87,6 @@ glass_tex_line_sl:
         movaps    .x_res,xmm6
         mov       .y,ecx
         movaps    .y_min,xmm2
-;        cmp       eax,.x_max
-;        jge       .end_line
-;        cmp       ebx,.x_min
-;        jle       .end_line
         pcmpeqd   xmm6,xmm6
         mov       ecx,.tex_x4
         psrld     xmm6,24
@@ -99,13 +95,15 @@ glass_tex_line_sl:
         dec       ecx
         movaps    .mask_255f,xmm6
         mulps     xmm6,xmm6
-        push      dword 0.13
-        movaps   .word_max_f,xmm6
+
+
+        movaps    .word_max_f,xmm6
         cvtsi2ss  xmm6,ecx
         mov       .s_fact,slices_factor1
-        movlps    xmm7,[esp]
+        mov       ecx,0.13
+        shufps    xmm6,xmm6,0
+        movd      xmm7,ecx
         shufps    xmm7,xmm7,0
-        pop       ecx
 
         mov       .lx1,eax
         mov       .lx2,ebx
@@ -134,8 +132,6 @@ glass_tex_line_sl:
         addps     xmm3,xmm5   ; .tx1
         addps     xmm0,xmm1   ; .n1
         mov       eax,.x_min
-    ;   movaps    .tx1,xmm5
-    ;   movaps    .n1,xmm1
         mov       dword .lx1,eax
       @@:
         movaps    .tx1,xmm3
@@ -157,7 +153,6 @@ glass_tex_line_sl:
         movaps    xmm2,.tx1
    .ddraw:
         pcmpeqd   xmm1,xmm1
-  ;     movaps    .tx1,xmm2
         push      ecx
         xorps     xmm5,xmm5
         movaps    xmm7,.n1
@@ -197,12 +192,12 @@ glass_tex_line_sl:
         mulps     xmm4,[eax+48]
         andps     xmm4,xmm2
     ; .no_reflective:
-    ;   pcmpeqd   xmm1,xmm1
+
         xorps     xmm2,xmm1
         mulps     xmm0,[eax+16]
         andps     xmm0,xmm2
         addps     xmm4,xmm0
-     ; .skp:
+
         addps     xmm4,[eax+32]
         maxps     xmm5,xmm4
         add       eax,64
@@ -236,13 +231,13 @@ glass_tex_line_sl:
         mulps     xmm5,[ebx]
         minps     xmm5,.word_max_f
         cvtps2dq  xmm5,xmm5
-        psrld     xmm5,8
+        psrld     xmm5,7
         movd      xmm6,[edi]
         packssdw  xmm5,xmm5
         packuswb  xmm5,xmm5
         paddusb   xmm5,xmm6
         movd      [edi],xmm5
-     .skip:
+
         pop       ecx
         add       edi,4
         add       esi,4*4

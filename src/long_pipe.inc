@@ -1,7 +1,37 @@
 ; Calculating Bspline/Bezier/Catmull Rom/Hermite curves procedures
 ; implementation in Fasm by macgub
 ; web    : http://macgub.co.pl
-
+call_l_pipe:
+                ; calculate long pipe
+                mov      esi,[long_pipe_vert_ptr]
+                mov      ecx,[long_pipe_segs_c]
+                cmp      [lpcurve_tp],0   ; bspline or bezier long pipe ?
+                je       @f
+                lea      ecx,[ecx*3]
+             @@:
+                ; calc long pipe
+                imul     ecx,[long_pipe_one_seg_c]
+                mov      eax,9      ; rotary count per one turn
+                movzx    edx,[tolerancy_flag]
+                imul     edx,6
+                cvtsi2ss xmm0,edx   ; radius according approximation tolerancy flag
+                mov      ebx,[triangles_ptr]
+                mov      edi,[points_r_ptr]
+                ; in:  esi  - ptr to curve vertices - middle points of pipe
+                ;      ecx  - curve vertices count
+                ;      eax  - rotary steps count as integer
+                ;      xmm0 - radius, lowest dword float
+                ;      ebx  - ptr to triangles list
+                ;      edi  - ptr to pipe vertices
+                ; out: ecx  - triangles count
+                ;      ebx  - vertices count
+                call     do_long_pipe
+                mov      [triangles_count_var],ecx
+                mov      [points_count_var],ebx
+                mov      eax,'firs'
+                call     calc_combo     ; no mem work  !!
+ret
+;============================================================
 init_def_derv:
 ; Attempt for making deformation derives
 ; (using splines) - to easier navigate
@@ -88,7 +118,7 @@ init_def_derv:
     mov       esi,.list
     mov       edi,.list2
     mov       ecx,.v_cnt
-    call      sort_hybrid1
+    call      sort_hybrid
 
     mov       esi,.list
     mov       edi,.der_ptr
@@ -188,7 +218,7 @@ init_long_pipe_derives:
   @@:
     shr      dword .cnt,1
     push     dword 3.141592653
-    movss    xmm0,[esp]
+    movlps   xmm0,[esp]
     add      esp,4
     cvtpi2ps xmm1,.cnt
     divps    xmm0,xmm1
@@ -592,14 +622,13 @@ calc_Bspline:
 ret
 ;===========================================================================
 calc_Rom_Catm_spline:
-;calc_Bspline:
 ; in  ebx - derives: dword float x1,y1,z1,x2,y2,z2
 ;                                x3,y3,z3,x4,y4,z4
 ;     esi - aligned t1,t2,t3,t4
 ; out edi - points (vertices) as dword float
 ;           x1,y1,z1 x 16
 ;  in sec cause:
-;     if eax  = 'of' calc only factors
+;     if eax  = 'of' calc only factors  => its not used anywhere
 ;  out sec cause:
 ;        xmm0 = a1 b1 c1 d1 as 4 floats
   push    ebp
@@ -615,7 +644,7 @@ calc_Rom_Catm_spline:
      ; b = 3t^3 - 5t^2 + 2t
      ; c = -3t^3 + 4t^2 + t
      ; d = t^3
-  mov      .mark,eax
+;  mov      .mark,eax
   movaps   xmm0,[esi]
   movaps   xmm1,xmm0
   movaps   xmm2,xmm0     ; xm2 = t
@@ -648,15 +677,22 @@ calc_Rom_Catm_spline:
   addps    xmm4,[esi]
   mulps    xmm4,xmm7
   movaps   .c1,xmm4
-  cmp      dword .mark,'of'  ;    - only factors
-  je       .f2
+;  cmp      dword .mark,'of'  ;    - only factors
+;  je       .f2
 
   call     crv
-  jmp      .end
- .f2:
-  push     dword .d1 dword .c1 dword .b1 dword .a1
-  movups   xmm0,[esp]
-  add      esp,16
+;  jmp      .end
+; .f2:
+
+;  push     dword .d1 dword .c1 dword .b1 dword .a1
+;  movups   xmm1,[esp]
+;  add      esp,16
+; ; movlps   xmm0,.a1
+; ; movhps   xmm0,.b1
+; ; movlps   xmm1,.c1
+; ; movhps   xmm1,.d2
+; ; shufps   xmm1,xmm0,10001000b
+; ; movaps   xmm0,xmm1
  .end:
   add      esp,84
   pop      ebp
@@ -704,9 +740,9 @@ calc_Bezier_curve:
       movaps   .c1,xmm0
       mulps    xmm1,[esi]
       movaps   .d1,xmm1
-      call    crv
-      add     esp,80
-      pop     ebp
+      call     crv
+      add      esp,80
+      pop      ebp
 ret
 ;=========================================================
 crv:
@@ -795,7 +831,8 @@ draw_long_pipe_derv_lines:
 ;    eax - screen width
 ; derives list must be scaled and translated into screen coords
 ;    edx = marker if 'add' => add value in xmm1, to index in xmm3
-     pushad
+
+     push      ebp
      mov       ebp,esp
      sub       esp,56
 
@@ -820,8 +857,8 @@ draw_long_pipe_derv_lines:
      xorps      xmm6,xmm6
      movd       xmm7,[xres_vard]
      punpcklwd  xmm7,xmm6
-     movlps      .xres,xmm7
-     mov       .tex_ptr,dword 0x0000ff00
+     movlps     .xres,xmm7
+     mov        .tex_ptr,dword 0x0000ff00
      mov        .cnt,eax
   .aagain:
      push       ecx
@@ -829,9 +866,6 @@ draw_long_pipe_derv_lines:
      movlps     xmm0,[esi]
      mov        eax,.index
      movhps     xmm0,[esi+12]
-;     cmp        eax,.cnt
-;     xorps      xmm2,xmm2
-;     movlps     .add_val
 
      cvtps2dq   xmm0,xmm0
      sub        esp,16
@@ -839,7 +873,7 @@ draw_long_pipe_derv_lines:
      pop        eax ebx ecx edx
      xorps      xmm6,xmm6
      movups     xmm5,.width
-     movlps      xmm7,.xres
+     movlps     xmm7,.xres
      mov        edi,plain_horizontal
      call       line_grd_tex
      pop        esi
@@ -847,7 +881,8 @@ draw_long_pipe_derv_lines:
      add        esi,12
      loop       .aagain
      mov        esp,ebp
-     popad
+     pop        ebp
+
 
 ret
 ;======================================================================
@@ -874,20 +909,20 @@ rotate_long_pipe_derv:
      ; rotate bezier surf. nodes
      mov      edi,long_pipe_derv_rotated
      mov      ecx,[lpipe_derv_size]
-     push     ecx
+  ;   push     ecx
      mov      ebx,.mxs
      call     rotary
      ; after rotary -> esi edi = src and dst ends
-     pop      ecx
-     mov      ebx,.mxs
-     call     rotary
+  ;   pop      ecx
+  ;   mov      ebx,.mxs   ; perhaps spli deform call
+  ;   call     rotary
 
      mov      ecx,[lpipe_derv_size]
      add      ecx,ecx
      movups   xmm3,[xxadd]
      cvtdq2ps xmm3,xmm3
      andps    xmm3,[zero_hgst]
-     mov      ebx,long_pipe_derv_rotated ;bssurface_derives_rotated
+     mov      ebx,long_pipe_derv_rotated
    @@:
      movups   xmm1,[ebx]
      addps    xmm1,xmm3
@@ -945,7 +980,7 @@ do_long_pipe:
      mov       .normalize,normalize_vector
      movzx     edx,[lpipe_flag]
      mov       .flag,dl   ; object with wall based on rotated spline
-   .ff:
+ ;  .ff:
      mov       .curve_vert_c,ecx
      mov       .tri_list,ebx
      mov       .rot_steps_c,eax
@@ -966,56 +1001,86 @@ do_long_pipe:
      movups    .vert3,xmm0
      cmp       dl,3
      jne       .loop2
-     shufps    xmm0,xmm0,11111011b
+     movlps    xmm0,[NextMxadd]
+     xorps     xmm1,xmm1
+     mov       eax,(BXRES/2) shl 16 + (BXRES/2)
+     punpcklwd xmm0,xmm1
+     movd      xmm2,eax
+     punpcklwd xmm2,xmm1
+     psubd     xmm0,xmm2
+     cvtdq2ps  xmm0,xmm0
+     movhps    xmm0,[the_one]
+;     shufps    xmm0,xmm0,11000100b
      movups    .vert2,xmm0
+     lea       edi,.vert2
+     call      .normalize ;_vector
    .loop2:
      mov       esi,.xesi
      movups    xmm1,[esi]
      cmp       .flag,3
      je        .po_tr
-   ;  xorps     xmm0,xmm0
-   ;  or        eax,-1
-   ;  cvtsi2ss  xmm0,eax
-   ;  shufps    xmm0,xmm0,11001111b
-   ;  movups    .vert2,xmm0
-   ;  movaps    xmm2,xmm1
-   ;  movhlps   xmm3,xmm1
-   ;  shufps    xmm2,xmm2,11100001b
-   ;  maxps     xmm2,xmm1
-   ;  ucomiss   xmm2,xmm3        ; i am not sure if this
-   ;  jnb       .f2              ; pipe is more smooth...
-   ;  shufps    xmm0,xmm0,11111011b
-   ;  movups    .vert2,xmm0
-   ;.f2:
-     lea      ebx,.vert1
+     ; xorps     xmm0,xmm0
+     ; or        eax,-1
+     ; cvtsi2ss  xmm0,eax
+     ; shufps    xmm0,xmm0,11001111b
+     ; movups    .vert2,xmm0
+     ; movaps    xmm2,xmm1
+     ; movhlps   xmm3,xmm1
+     ; shufps    xmm2,xmm2,11100001b
+     ; maxps     xmm2,xmm1
+     ; ucomiss   xmm2,xmm3        ; i am not sure if this
+     ; jnb       .f2              ; pipe is more smooth...
+     ; shufps    xmm0,xmm0,11111011b
+     ; movups    .vert2,xmm0
+     ;.f2:
+
+
      mov      esi,.xesi
      lea      edi,[esi+12]
-     call     make_vector_r
+     movups   xmm0,[edi]
+     movups   xmm1,[esi]
+     movups   xmm3,[esi+24]
+     movaps   xmm2,xmm0
+     subps    xmm0,xmm1
+     movups   .vert1,xmm0
+     subps    xmm2,xmm3
+     movups   .vert2,xmm2
+
+
      lea      edi,.vert1
-     call     .normalize  ;_vector
-     lea      ebx,.vert2
-     mov      esi,.xesi
-     lea      edi,[esi+12]
-     add      esi,24
-     call     make_vector_r
+     call     .normalize
+
      lea      edi,.vert2
-     call     .normalize ;_vector
-     lea      esi,.vert1
-     lea      edi,.vert3
-     lea      ebx,.radius_vec
-     call     cross_product
+     call     .normalize
+
+     movups   xmm0,.vert3
+     movups   xmm1,.vert1
+     call     cross_reg
      lea      edi,.radius_vec
+     movups   [edi],xmm0
+
+ ;    lea      esi,.vert1
+ ;    lea      edi,.vert3
+ ;    lea      ebx,.radius_vec
+ ;    call     cross_product
+
      call     .normalize  ;_vector
-     lea      esi,.vert2
-     lea      edi,.radius_vec
-     lea      ebx,.vert1
-     call     cross_product
+ ;    lea      esi,.vert2
+ ;    lea      edi,.radius_vec
+ ;    lea      ebx,.vert1
+ ;    call     cross_product
+
+     movups   xmm0,.vert2
+     movups   xmm1,.radius_vec
+     call     cross_reg
      lea      edi,.vert1
-     call     .normalize  ;_vector
-     movss    xmm1,.radius
+     movups   [edi],xmm0
+
+     call     .normalize
+     movlps   xmm1,.radius
      movups   xmm2,.vert1
      shufps   xmm1,xmm1,0
-     mulps    xmm1,xmm2 ;.vert2
+     mulps    xmm1,xmm2
    .po_tr:
      movaps   .point_to_rot,xmm1
      xor      ebx,ebx
@@ -1096,7 +1161,7 @@ do_long_pipe:
      add    .counter,2
      add    esi,24
      pop    ecx
-     loop    .oop
+     loop   .oop
      mov    ecx,.counter
      mov    ebx,.vert_cnt
 

@@ -1,6 +1,14 @@
 ;***************************************
 ;* procs_c.inc file. Some procedures  **
 ;***************************************
+;; procs_c.inc procedures list:
+;;  Bputpixel
+;;  create_noise
+;;  do_font
+;;  NextMdraw_all
+;;  norm_aligned_lv
+;;  normalize_plane_equation
+;;  write info
 if 0
 do_font:
   ; Attempt for making fonts

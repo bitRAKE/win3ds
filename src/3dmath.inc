@@ -1,7 +1,7 @@
+;include 'labs.inc' line by profiling purposes
 make_matrixx:
 ; in:     eax, ebx, edx  - rot params;
 ; out:    edi - ptr to  desired matrix
-
     push        ebp
     mov         ebp,esp
     sub         esp,28
@@ -13,7 +13,6 @@ make_matrixx:
     .angles     equ [ebp-44]
     .angles2    equ [ebp-40]
     .angles3    equ [ebp-36]
-
     mov         dword .pi,3.1415926
     movzx       edx,dl ;0xff
     movzx       ebx,bl ;0xff
@@ -58,15 +57,18 @@ sin_cos:
       ; atan x = x - x^3/3  + x^5/5  -  ...
       pushad
       movaps    xmm7,xmm0
+      pcmpeqd   xmm5,xmm5
       movhps    xmm7,[the_one]
       shufps    xmm7,xmm7,01001000b ; xm7 = lo -> hi  x, 1.0, x, y
       xorps     xmm3,xmm3
       mov       ecx,3
       mulps     xmm0,xmm0           ; x^2
+      pslld     xmm5,31
       movaps    xmm1,xmm7
       shufps    xmm0,xmm0,0
-      ; xm7 lo - hi   x, 1.0, x, y
-      ; xm1 lo - hi   x, 1.0, x, y
+      ; xm7 lo - hi x,   1.0, x,   y
+      ; xm1 lo - hi x,   1.0, x,   y
+      ; xm0 lo - hi x^2, x^2, x^2, x^2
       mov       edx,1
      @@:
       mulps     xmm1,xmm0           ; lo - hi x^3  x^2
@@ -81,29 +83,25 @@ sin_cos:
       add       esp,16
       shufps    xmm4,xmm4,00001001b
       shufps    xmm2,xmm2,11110100b
-      mulps     xmm4,xmm2
+      mulps     xmm4,xmm2           ; lo -> hi = 3*2, 1*2
       rcpps     xmm4,xmm4
       mulps     xmm1,xmm4           ; x^2/2!      |   x^4/4!
       movaps    xmm6,xmm1
       xorps     xmm6,xmm3           ; -x^3/3!     |   x^5/5!
       subps     xmm7,xmm6
-      xorps     xmm3,[sign_mask]
+      xorps     xmm3,xmm5 ;[sign_mask]
       add       ecx,2
-      cmp       ecx,80
+      cmp       ecx,100
       jb        @b
       movaps    xmm0,xmm7
  ;    xmm0 - sinx cosx atanx atany  4 dwords float
       popad
-
 ret
-
 ;------
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
-
     ; xm1 - l->h  sinx, cosx
     ; xm0 - l->h  sinz, cosz siny cosy
-
      movaps   xmm3,xmm1 ;.sinx
      movaps   xmm7,xmm0
      movaps   xmm6,xmm0
@@ -115,45 +113,36 @@ make_rotation_matrix:
      shufps   xmm2,xmm2,01010001b    ; cz sz
      shufps   xmm7,xmm7,0
      shufps   xmm5,xmm5,0
-
      movaps    xmm0,xmm4 ;.cy cy
      mulps     xmm0,xmm2 ; cz sz
      xorps     xmm1,xmm1
      subps     xmm1,xmm5
      movlhps   xmm0,xmm1
      movups    [edi],xmm0
-
      movaps    xmm0,xmm7 ;dword .sinx
      mulps     xmm0,xmm2 ;.cosz
-
      mulps     xmm0,xmm5 ;dword .siny
      movaps    xmm1,xmm6 ;.cosx
      mulps     xmm1,xmm3 ;.sinz
-
      addsubps  xmm0,xmm1
      movlps    [edi+12],xmm0
-
      movaps   xmm1,xmm6 ;.cosx
      mulps    xmm1,xmm5 ;dword .siny
      mulps    xmm1,xmm3 ;.sinz
      movaps   xmm0,xmm7 ;dword .sinx
      mulps    xmm0,xmm2 ;.cosz
      subps    xmm1,xmm0
-
      mulps    xmm2,xmm6
      mulps    xmm2,xmm5
      mulps    xmm3,xmm7
      addps    xmm2,xmm3
-
      mulps    xmm7,xmm4
      movlhps  xmm7,xmm2
      mulps    xmm6,xmm4
      movlhps  xmm6,xmm1
      shufps   xmm7,xmm6,00101000b
      movups   [edi+20],xmm7
-
 ret
-
 ; 3d point - triple integer word coordinate
 ; vector   - triple float dword coordinate
 ;----------------------in: --------------------------------
@@ -161,22 +150,19 @@ ret
 ;------------------------ edi - pointer to 2nd 3d point ---
 ;------------------------ ebx - pointer to result vector --
 ;---------------------- out : none ------------------------
-make_vector_r:
-        movups xmm0,[edi]
-        movups xmm1,[esi]
-        subps  xmm0,xmm1
-        movhlps xmm1,xmm0
-        movlps [ebx],xmm0
-        movss  [ebx+8],xmm1
-ret
-
+;make_vector:
+;        movups xmm0,[edi]
+;        movups xmm1,[esi]
+;        subps  xmm0,xmm1
+;        movhlps xmm1,xmm0
+;        movlps [ebx],xmm0
+;        movss  [ebx+8],xmm1
+;ret
 reverse_mx_3x3:
 ; esi - source matrix
 ; edi - desired reversed matrix
-
 ;  push  ebp
 ;  mov   ebp,esp
-
   movups  xmm0,[esi]
   movups  xmm1,[esi+12]
   movaps  xmm5,xmm1
@@ -192,7 +178,6 @@ reverse_mx_3x3:
   haddps  xmm0,xmm0
   haddps  xmm0,xmm0
   movups  xmm6,[esi+24]
-
   shufps  xmm5,xmm5,11000110b    ; 20 16 12
   shufps  xmm6,xmm6,11100001b    ; 28 24 32
   mulps   xmm4,xmm5
@@ -203,7 +188,6 @@ reverse_mx_3x3:
   subps   xmm0,xmm4
   rcpps   xmm0,xmm0
   shufps  xmm0,xmm0,0
-
   movups  xmm4,[esi+4]
   movups  xmm1,[esi+16]          ; x1 - 16 20 24 28
   movhps  xmm1,[esi+28]          ; x1 - 16 20 28 32
@@ -213,7 +197,6 @@ reverse_mx_3x3:
   shufps  xmm2,xmm2,10110001b    ; x2 - 32 28 8 4
   mulps   xmm2,xmm1
   hsubps  xmm2,xmm2
-
   shufps  xmm5,xmm5,11110001b
   movups  xmm6,[esi+12]
   movaps  xmm3,xmm6
@@ -226,7 +209,6 @@ reverse_mx_3x3:
   movlhps xmm2,xmm4
   mulps   xmm2,xmm0
   movups  [edi],xmm2
-
   movups  xmm4,[esi]
   movups  xmm5,[esi+24]
   movaps  xmm1,xmm3
@@ -240,7 +222,6 @@ reverse_mx_3x3:
   movlhps xmm5,xmm3
   mulps   xmm4,xmm5
   hsubps  xmm4,xmm4
-
   shufps  xmm1,xmm1,10110100b  ; 12 16  4 0
   shufps  xmm2,xmm2,01000001b  ; 28 24 24 28
   mulps   xmm1,xmm2
@@ -248,54 +229,49 @@ reverse_mx_3x3:
   movlhps xmm4,xmm1
   mulps   xmm4,xmm0
   movups  [edi+16],xmm4
-
   shufps  xmm7,xmm7,11110001b
   mulps   xmm7,xmm6
   hsubps  xmm7,xmm7
   mulps   xmm7,xmm0
   movss   [edi+32],xmm7
-
 ;  mov  esp,ebp
 ;  pop  ebp
 ret
-
 ;---------------------- in: -------------------------------
 ;--------------------------- esi - pointer to 1st vector --
 ;--------------------------- edi - pointer to 2nd vector --
 ;--------------------------- ebx - pointer to result vector
 ;---------------------- out : none
-cross_product:
-      movups  xmm0,[esi]
-      movups  xmm1,[esi]
-      movups  xmm2,[edi]
-      movups  xmm3,[edi]
-      shufps  xmm0,xmm0,00001001b
-      shufps  xmm1,xmm1,00010010b
-      shufps  xmm2,xmm2,00010010b
-      shufps  xmm3,xmm3,00001001b
-      mulps   xmm0,xmm2
-      mulps   xmm1,xmm3
-      subps   xmm0,xmm1
-      movhlps xmm1,xmm0
-      movlps  [ebx],xmm0
-      movss   [ebx+8],xmm1
-ret
-
-cross_aligned:
-      movaps  xmm0,[esi]
-      movaps  xmm2,[edi]
-      movaps  xmm1,xmm0
-      movaps  xmm3,xmm2
-      shufps  xmm0,xmm0,00001001b
-      shufps  xmm1,xmm1,00010010b
-      shufps  xmm2,xmm2,00010010b
-      shufps  xmm3,xmm3,00001001b
-      mulps   xmm0,xmm2
-      mulps   xmm1,xmm3
-      subps   xmm0,xmm1
-      movaps  [ebx],xmm0
-ret
-
+;cross_product:
+;      movups  xmm0,[esi]
+;      movups  xmm1,[esi]
+;      movups  xmm2,[edi]
+;      movups  xmm3,[edi]
+;      shufps  xmm0,xmm0,00001001b
+;      shufps  xmm1,xmm1,00010010b
+;      shufps  xmm2,xmm2,00010010b
+;      shufps  xmm3,xmm3,00001001b
+;      mulps   xmm0,xmm2
+;      mulps   xmm1,xmm3
+;      subps   xmm0,xmm1
+;      movhlps xmm1,xmm0
+;      movlps  [ebx],xmm0
+;      movss   [ebx+8],xmm1
+;ret
+;cross_aligne:
+;      movaps  xmm0,[esi]
+;      movaps  xmm2,[edi]
+;      movaps  xmm1,xmm0
+;      movaps  xmm3,xmm2
+;      shufps  xmm0,xmm0,00001001b
+;      shufps  xmm1,xmm1,00010010b
+;      shufps  xmm2,xmm2,00010010b
+;      shufps  xmm3,xmm3,00001001b
+;      mulps   xmm0,xmm2
+;      mulps   xmm1,xmm3
+;      subps   xmm0,xmm1
+;      movaps  [ebx],xmm0
+;ret
 cross_reg:
 ; src1 - xmm0
 ; src2 - xmm1
@@ -333,22 +309,29 @@ normalize_vector:
   movhlps xmm1,xmm1
   movss   [edi+8],xmm1
 ret
+;norm_reg:
+; in, out: xmm0 = vect to norm
+; changes: xm1
+;  andps   xmm0,[zero_hgst]
+;  movaps  xmm1,xmm0
+;  mulps   xmm0,xmm0
+;  haddps  xmm0,xmm0
+;  haddps  xmm0,xmm0
+;  rsqrtps xmm0,xmm0
+;  mulps   xmm0,xmm1
 ;------------------in: -------------------------
 ;------------------ esi - pointer to 1st vector
 ;------------------ edi - pointer to 2nd vector
 ;------------------out:
 ;------------------ xmm0 - broadcasted dot-product
-dot_product1:
-
+dot_product:
         movups  xmm0,[esi]
         movups  xmm1,[edi]
         andps   xmm0,[zero_hgst]
         mulps   xmm0,xmm1
         haddps  xmm0,xmm0
         haddps  xmm0,xmm0
-
 ret
-
 rotary:
 ;   Copyright (C) 1999-2001  Brian Paul
 ;---------------------
@@ -356,8 +339,6 @@ rotary:
 ;       edi - ptr to rotated points(normals)
 ;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;       ecx - number of points(normals)
-
-
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+12]
     movups   xmm6,[ebx+24]
@@ -365,7 +346,6 @@ rotary:
     movlps   xmm0,[esi]     ; movlps - shorter than movss
     movlps   xmm2,[esi+4]   ;
     movaps   xmm1,xmm0      ;
-
     shufps   xmm0,xmm0,0
     shufps   xmm1,xmm1,01010101b
     shufps   xmm2,xmm2,01010101b
@@ -381,7 +361,6 @@ rotary:
     add      edi,12
     loop     .again
 ret
-
 mul_matrix4x4:
 ;  in:  esi - ptr to points
 ;       edi - ptr to multiplied points
@@ -401,21 +380,16 @@ mul_matrix4x4:
     mulps    xmm0,xmm4
     mulps    xmm1,xmm5
     mulps    xmm2,xmm6
-
     addps    xmm0,xmm1
     addps    xmm0,xmm2
     addps    xmm0,xmm7
-
     movlps   [edi],xmm0
     movhlps  xmm0,xmm0
     movss    [edi+8],xmm0
-
     add      esi,12
     add      edi,12
     loop      .aagain1
 ret
-
-
 ;----------------------------------------------
 ;  esi - pointer to 3x3 matrix
 ;  ebx - ptr to scale
@@ -432,4 +406,3 @@ add_scale_to_matrix:
      movups  [esi+16],xmm1
      movlps  [esi+32],xmm2
 ret
-

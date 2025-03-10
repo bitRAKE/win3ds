@@ -47,6 +47,7 @@ glass_tex_tri:
   .1_nv   equ [ebp+96]
   .2_nv   equ [ebp+80]
   .3_nv   equ [ebp+64]
+
   .z3     equ [ebp+56]
   .z2     equ [ebp+52]
   .z1     equ [ebp+48]
@@ -93,46 +94,47 @@ glass_tex_tri:
   .cty2   equ [ebp-140]
   .ctx2   equ [ebp-144]
 
-; .x_res  equ [ebp-148]
-  .ty3    equ [ebp-152]
-  .tx3    equ [ebp-156]
-  .ty2    equ [ebp-160]
-  .tx2    equ [ebp-164]
-  .ty1    equ [ebp-168]
-  .tx1    equ [ebp-172]
+
+ ; .ty3    equ [ebp-152]
+ ; .tx3    equ [ebp-156]
+ ; .ty2    equ [ebp-160]
+ ; .tx2    equ [ebp-164]
+ ; .ty1    equ [ebp-168]
+ ; .tx1    equ [ebp-172]
 
   .txX_ptr equ [ebp-176]
-  ;;.First_xres  equ [ebp-(176+48)]
-  ;;.First_xresd equ [edx+44]
-  .First_xres  equ [ebp-48] ; like .cnv curr value
-  .x_res     equ [ebp+64]
-  .tex_shift equ dword[ebp+68]
-  .tex_x4    equ dword[ebp+72]
-  .tex_size  equ dword[ebp+76]
+
+  .First_xres  equ [ebp-48]      ; like .cnv curr value,
+  .call2       equ [ebp+96]      ; like 1_nv
+  .tex_ptr2    equ [ebp+100]     ; ..=..
+  .x_res       equ [ebp+64]      ; like 3_nv
+  .tex_shift   equ dword[ebp+68] ; ..=..
+  .tex_x4      equ dword[ebp+72]
+  .tex_size    equ dword[ebp+76] ; ..=..
 
   .cz1d   equ [edx+56]
   .cty1d  equ [edx+52]
   .ctx1d  equ [edx+48]
 
-;  .tmpx1  equ [edx+44]
 
   .cz2d   equ [edx+40]
   .cty2d  equ [edx+36]
   .ctx2d  equ [edx+32]
 
-  .sample equ [edx+47]
-  .ty3d   equ [ebp+24]
-  .tx3d   equ [ebp+20]
-  .ty2d   equ [ebp+16]
-  .tx2d   equ [ebp+12]
-  .ty1d   equ [ebp+8]
+  .ty3d   equ [edx+24]
+  .tx3d   equ [edx+20]
+  .ty2d   equ [edx+16]
+  .tx2d   equ [edx+12]
+  .ty1d   equ [edx+8]
   .tx1d   equ [edx+4]
   .txX_ptrd equ [edx]
 
+       mov      .txX_ptr,edx
+       lea      edx,.txX_ptr
        movss    .l_ptr,xmm7
        movups   .First_xres,xmm7   ; texture params
 
-    .sort3:                   ; sort triangle coordinates...
+    .sort3:                        ; sort triangle coordinates...
        cmp      ax,bx
        jle      .sort1
        xchg     eax,ebx
@@ -154,8 +156,8 @@ glass_tex_tri:
        movaps   xmm2,xmm7
        jmp     .sort3
      .sort2:
-       movups  .tx1,xmm6
-       movlps  .tx3,xmm3
+       movups  .tx1d,xmm6
+       movlps  .tx3d,xmm3
        movaps  .z1,xmm4
        mov     .y1,eax
        mov     .y2,ebx
@@ -182,7 +184,7 @@ glass_tex_tri:
        movaps   .2_nv,xmm1
        movaps   .3_nv,xmm2
 
-       mov      .txX_ptr,edx
+
        movups   xmm1,.hlp
        movups   xmm3,.y3
        xorps    xmm0,xmm0
@@ -222,8 +224,8 @@ glass_tex_tri:
        subps    xmm7,.1_nv
        mulps    xmm7,xmm6
        movaps   .dn12,xmm7
-       movlps   xmm7,.tx2
-       movlps   xmm5,.tx1
+       movlps   xmm7,.tx2d
+       movlps   xmm5,.tx1d
        movhps   xmm7,.z2
        movhps   xmm5,.z1
        subps    xmm7,xmm5
@@ -235,7 +237,7 @@ glass_tex_tri:
        subps    xmm7,.1_nv
        mulps    xmm7,xmm6
        movaps   .dn13,xmm7
-       movlps   xmm7,.tx3
+       movlps   xmm7,.tx3d
        movhps   xmm7,.z3
        subps    xmm7,xmm5
        mulps    xmm7,xmm6
@@ -246,24 +248,20 @@ glass_tex_tri:
        subps    xmm7,.2_nv
        mulps    xmm7,xmm6
        movaps   .dn23,xmm7
-       movlps   xmm7,.tx3
-       movlps   xmm5,.tx2
+       movlps   xmm7,.tx3d
+       movlps   xmm5,.tx2d
        movhps   xmm7,.z3
        movhps   xmm5,.z2
        subps    xmm7,xmm5
        mulps    xmm7,xmm6
        movaps   .dtx23,xmm7
-       
 
-
-       lea      edx,.txX_ptr
+     ;  lea      edx,.txX_ptr
        movups   xmm7,.First_xres
        movups   .x_res,xmm7
        movzx    ebx,word [xres_var]
-       mov     .x_res,ebx
-       movsx    eax,word .x1
-       shl      eax,ROUND2
-       mov      ebx,eax
+       mov      .x_res,ebx
+
        movlps   xmm0,.z1
        movlps   xmm3,.tx1d
        movss    .cz1d,xmm0
@@ -275,26 +273,48 @@ glass_tex_tri:
        movaps   .cnv2,xmm0
        movaps    xmm1,xmm0
        movaps    xmm5,xmm3
-       
+       mov       eax,.txX_ptrd
+       mov       .tex_ptr2,eax
+       mov       ebx,.l_ptr
+       mov       .call2,ebx
+
+;       mov      ecx,.dx13
+;       cmp      ecx,.dx12
+;       jl       @f
+;       movaps   xmm7,.dn13      ;
+;       movaps   xmm4,.dn12      ;  with this code
+;       movaps   .dn12,xmm7      ;  there is no need sort coords
+;       movaps   .dn13,xmm4      ;  pro every iteraion of first calling loop
+;       movaps   xmm7,.dtx13     ;
+;       movaps   xmm4,.dtx12     ;
+;       movaps   .dtx12,xmm7     ;
+;       movaps   .dtx13,xmm4     ;
+;       movlps   xmm7,.dx13      ;
+;       movlps   xmm4,.dx12      ;
+;       movss    .dx12,xmm7      ;
+;       movss    .dx13,xmm4      ;
+;     @@:
+
+       movsx    eax,word .x1
+       shl      eax,ROUND2
+       mov      ebx,eax
+
        ; mov     edx,.dx13
        ; cmp     edx,.dx12
        ; jg      .second_cause
-       ; lea      edx,.tx_ptr
+       ; lea     edx,.tx_ptr
        movsx     ecx,word .y1
        cmp       cx,.y2
        jge      .rpt_loop1_end
     .rpt_loop1:
        pushad
-      ; lea      edx,.txX_ptr
        sar      ebx,ROUND2
        sar      eax,ROUND2
-
-
-       mov      edx,.txX_ptrd
-       cmp      ecx,.y_min
-       jl       .skp1
-       cmp      ecx,.y_max
-       jge      .skp1
+        mov      edx,.txX_ptrd
+        cmp      ecx,.y_min
+        jl       .skp1
+        cmp      ecx,.y_max
+        jge      .skp1
        cmp      eax,ebx
        je       .skp1
        jl       .ho1
@@ -307,13 +327,23 @@ glass_tex_tri:
        movaps   xmm5,xmm7
      .ho1:
        cmp       eax,.x_max
-       jge       .skp1
-       cmp       ebx,.x_min
-       jle       .skp1
+       jge        .skp1
+        cmp       ebx,.x_min
+        jle       .skp1
+       movups   xmm2,.y_min
+    ;   push     eax ebx
+    ;   push     ecx ecx
 
-       movaps   xmm2,.y_min
+    ;   movups   xmm6,[esp]
+    ;   pcmpgtd  xmm6,xmm2
+    ;   movmskps edx,xmm6
+    ;   add      esp,16
+    ;   cmp      edx,0101b
+    ;   jne      .skp1
        movups   xmm6,.x_res
-       call     .l_ptr
+
+    ;   mov      edx,.tex_ptr2   ;.txX_ptr
+       call     dword .call2    ; .l_ptr
      .skp1:
        popad
        movaps   xmm0,.cnv1
@@ -333,105 +363,35 @@ glass_tex_tri:
        inc      ecx
        cmp      cx,.y2
        jl       .rpt_loop1
+
    .rpt_loop1_end:
+       mov      bx,.y3
        movsx    ecx,word .y2
-       cmp      cx,.y3
+       cmp      cx,bx
        jge      .rpt_loop2_end
+       mov      .y2,bx
+       mov      ebx,.dx23
+       mov      .dx12,ebx
        movsx    ebx,word .x2               ; eax - cur x1
+
        shl      ebx,ROUND2                 ; ebx - cur x2
        push     dword .z2
        pop      dword .cz2
-       movlps   xmm1,.tx2
-       movlps   .ctx2,xmm1
+
+       movaps   xmm3,.dn23
+       movaps   xmm5,.dtx23
        movaps   xmm1,.2_nv
+       movaps   xmm0,.cnv1
+       movlps   xmm6,.tx2d
+       movaps   .dn12,xmm3
+       movaps   .dtx12,xmm5
        movaps   .cnv2,xmm1
-       movaps   xmm0,.cnv1
-       movaps   xmm3,.ctx1
-       movaps   xmm5,.ctx2
-     .rpt_loop2:
-       pushad
-       sar      ebx,ROUND2
-       sar      eax,ROUND2
-       
-     ;  movd     xmm4,ecx
-     ;  movlps   xmm2,.y_max
-     ;  movaps   xmm7,xmm4
-     ;  pcmpgtd  xmm4,.y_min
-     ;  pcmpgtd  xmm7,xmm2
-     ;  pxor     xmm7,xmm4
-     ;  movmskps edx,xmm7  
-     ;  and         edx,1b
-     ;  jz          .skp2
-   if 0
-       push     eax eax ebx ebx
-       movups   xmm4,[esp]
-       movlps   xmm7,.x_min
-       movlhps  xmm7,xmm7    
-       pcmpgtd  xmm4,xmm7
-       movaps   xmm7,xmm4
-       movaps   xmm2,xmm4
-       psrldq   xmm7,4
-       xorps    xmm4,xmm7
-       
-       andps    xmm2,xmm7
-       movhlps  xmm7,xmm2
-       xorps    xmm7,xmm2
-       add          esp,16
-       pmovmskb edx,xmm4
-       and      dh,dl
-       and      dh,1111b
-       jz      .skp2
-   end if   
-       cmp      ecx,.y_min
-       jl       .skp2
-       cmp      ecx,.y_max
-       jge      .skp2
+       movlps   .ctx2d,xmm6
 
-       cmp      eax,ebx
-       je       .skp2
-       cmp      eax,ebx
-       jl       .ho2
-       xchg     eax,ebx
-       movaps   xmm4,xmm0
-       movaps   xmm7,xmm3
-       movaps   xmm0,xmm1
-       movaps   xmm3,xmm5
-       movaps   xmm1,xmm4
-       movaps   xmm5,xmm7
-     .ho2:
-       mov      edx,.txX_ptrd
-    ;   movaps   .cnv1,xmm0
-    ;   movaps   .cnv2,xmm1
-    ;   movaps   .ctx1d,xmm3
-    ;   movaps   .ctx2d,xmm5  
-       cmp       eax,.x_max
-       jge       .skp2
-       cmp       ebx,.x_min
-       jle       .skp2
-
-       movaps   xmm2,.y_min
-       movups   xmm6,.x_res
-       call     .l_ptr
-     .skp2:
-       popad
-       movaps   xmm0,.cnv1
-       movaps   xmm1,.cnv2
        movaps   xmm3,.ctx1d
        movaps   xmm5,.ctx2d
-       addps    xmm0,.dn13
-       addps    xmm1,.dn23
-       addps    xmm3,.dtx13
-       addps    xmm5,.dtx23
-       add      eax,.dx13
-       add      ebx,.dx23
-       movaps   .cnv1,xmm0
-       movaps   .cnv2,xmm1
-       movaps   .ctx1d,xmm3
-       movaps   .ctx2d,xmm5
-       inc      ecx
-       cmp      cx,.y3
-       jl       .rpt_loop2
-    .second_cause:  ;dx13 > dx12
+
+       jmp      .rpt_loop1
     .rpt_loop2_end:
       add       esp,350
       pop       ebp
@@ -491,6 +451,8 @@ glass_tex_line:
         .cty            equ [ebp-44]
         .ctx            equ [ebp-48]
 
+        .draw_flag      equ [ebp-121]
+        .rph_bump_flag  equ [ebp-120]
         ; .the_one      equ [ebp-64]
         .aproxG         equ [ebp-80]
         .mask_255f      equ [ebp-96]
@@ -499,22 +461,22 @@ glass_tex_line:
         .shd_mark       equ word [ebp+36] ;
         .stencil_ptr    equ dword[ebp+32] ;
         .tx_ptr         equ [ebp-116]
-        .x_res     equ [ebp-64]
-        .tex_shift equ [ebp-60]
-        .tex_x4    equ [ebp-56]
-        .tex_size  equ [ebp-52]
+        .x_res          equ [ebp-64]
+        .tex_shift      equ [ebp-60]
+        .tex_x4         equ [ebp-56]
+        .tex_size       equ [ebp-52]
 
         mov       .y,ecx
         packssdw  xmm2,xmm2
+        mov       .tx_ptr,edx
         movlps    .y_min,xmm2
         movaps    .x_res,xmm6
-        mov       .tx_ptr,edx
 
-      ;  cmp       ax,.x_max
-      ;  jge       .end_line
-      ;  cmp       bx,.x_min
-      ;  jle       .end_line
+        mov       dh,[rph_bump_flag]
+        mov       dl,[draw_flag]
+
         push      ecx
+        mov       .draw_flag,dx
         mov       ecx,.tex_x4
         shr       ecx,2
         dec       ecx
@@ -573,10 +535,10 @@ glass_tex_line:
         add       edi,eax
         add       esi,eax
         xorps     xmm7,xmm7
-;       movd      xmm0,[xres_vard]
-;       punpcklwd xmm0,xmm7
-;       cvtdq2ps  xmm0,xmm0
-;       mov       ecx,.lx2
+        ; movd      xmm0,[xres_vard]
+        ; punpcklwd xmm0,xmm7
+        ; cvtdq2ps  xmm0,xmm0
+        ; mov       ecx,.lx2
         sub       ecx,.lx1
         movaps    xmm2,.tx1
         cld
@@ -593,9 +555,8 @@ glass_tex_line:
         movd      ebx,xmm6
         and       bx,10000b
         mov       .shd_mark,bx   ; mark if front  - 4th bit
-     .no_shd_m:
         xorps     xmm4,xmm4
-        cmp       [rph_bump_flag],byte 0
+        cmp       .rph_bump_flag,byte 0
         je        @f
         call      calc_r_phg_bumps
       @@:
@@ -651,7 +612,7 @@ glass_tex_line:
         jnz       .again_col
         pop       ecx
         minps     xmm5,.mask_255f
-        cmp       [draw_flag],17
+        cmp       .draw_flag,byte 17
         jne       @f
         cvtps2dq  xmm5,xmm5
         jmp       .glass
@@ -676,12 +637,12 @@ glass_tex_line:
         cvtps2dq  xmm5,xmm5
         psrld     xmm5,8
       .glass:
-        movd      xmm6,[edi]
+        movlps    xmm6,[edi]
         packssdw  xmm5,xmm5
         packuswb  xmm5,xmm5
         paddusb   xmm5,xmm6
-        movd      [edi],xmm5
-     .skip:
+        movss     [edi],xmm5
+
         pop       ecx
         add       edi,4
         add       esi,4
@@ -692,7 +653,7 @@ glass_tex_line:
         movaps    .n1,xmm0
         dec       ecx
         jnz       .ddraw
-  .end_line:
+
         add       esp,(256+32)
         pop       ebp
 
@@ -701,25 +662,27 @@ ret
 ;procedure need sse4 + extension
 calc_r_phg_bumps:
         push      esi
+        push      edi
+        mov       edi,tex_m2
         movaps    xmm6,xmm2
-        minps     xmm6,[tex_m2]  ;    float  TEX_X-2,TEX_Y-2
-        maxps     xmm6,[f2x4]
+        minps     xmm6,[edi]    ; tex_m2 ;    float  TEX_X-2,TEX_Y-2
+        maxps     xmm6,[edi+16] ; f2x4
         cvttps2dq xmm7,xmm6
 
         cvtdq2ps  xmm4,xmm7
         subps     xmm6,xmm4
-        movlps    .xf,xmm6       ; CAREFULL WITH xf DEFINITION !!!!!
+        movlps    .xf,xmm6      ; CAREFULL WITH xf DEFINITION !!!!!
         sub       esp,8
         movlps    [esp],xmm7
         pop       eax ebx
         shl       ebx,TEX_SHIFT
         add       eax,ebx
-       ; float xf = frac x ; fractional part
-       ; float yf = frac y
-        movlps    xmm3,[the_one]  ;  broadcasted dword 1.0
+        ; float xf = frac x ; fractional part
+        ; float yf = frac y
+        movlps    xmm3,[edi+32] ; the_one ;  broadcasted dword 1.0
         subps     xmm3,.xf
-        movhps    xmm3,.xf  ; xmm3 - lo-> 1.0-xf, 1.0-yf
-                            ; xmm3 - hi-> xf, yf
+        movhps    xmm3,.xf      ; xmm3 - lo-> 1.0-xf, 1.0-yf
+                                ; xmm3 - hi-> xf, yf
         ; w1 = (1.0 - xf) * (1.0 - yf) ; weight
         ; w2 = (xf) * (1.0 - yf)
         ; w3 = (1.0 - xf) * (yf)
@@ -734,12 +697,12 @@ calc_r_phg_bumps:
         ;    p3 = (xd,yd + 1)
         ;    p4 = (xd + 1,yd + 1)
         mov       ebx,bump_map
-        movd      xmm7,ebx  ;.bump_ptr
+        movd      xmm7,ebx      ; .bump_ptr
         movd      xmm1,eax
         shufps    xmm7,xmm7,0
         shufps    xmm1,xmm1,0
-        paddd     xmm1,[bump_consts2]   ; bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
-        andps     xmm1,[bump_trunc]
+        paddd     xmm1,[edi+48] ; bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
+        andps     xmm1,[edi+64] ; bump_trunc
         paddd     xmm7,xmm1
         sub       esp,16
         movups    [esp],xmm7
@@ -752,12 +715,12 @@ calc_r_phg_bumps:
         pop       esi
         lodsd
         pop       esi
-        movd      xmm6,eax                  ;      a1
-;                                           ;     b@c3
-        ror       ebx,16                    ;     4d56
-        lodsw                               ;      78
+        movd      xmm6,eax   ;      a1
+                             ;     b@c3
+        ror       ebx,16     ;     4d56
+        lodsw                ;      78
         mov       bx,ax
-        ror       ebx,16                    ; @ - actual pix/bump
+        ror       ebx,16     ; @ - actual pix/bump
         movd      xmm4,ebx
                           ;  xmm1 =  b@c3
                           ;  xmm6 =  4d56
@@ -773,7 +736,7 @@ calc_r_phg_bumps:
         movaps   xmm1,xmm4
         ; xm1 = xm4 lo->hi =   ; a178b@c34d56
                                ; 0123456789
-        pshufb   xmm4,[b_shf1]  ; 4 5 8 9 0 1 5 6
+        pshufb   xmm4,[edi+80] ; b_shf1 ; 4 5 8 9 0 1 5 6
         movhlps  xmm1,xmm4
         psubb    xmm4,xmm1
         shufps   xmm6,xmm4,11101101b
@@ -785,6 +748,7 @@ calc_r_phg_bumps:
         dpps     xmm6,xmm3,11110010b
         ; sub x,y =  p1*w1 + p2*w2 + p3*w3 + p4*w4
         orps     xmm4,xmm6
-        mulps    xmm4,[norm_dev]      ; calc deviation
+        mulps    xmm4,[edi+96]  ; norm_dev     ; calc deviation
+        pop      edi
         pop      esi
 ret

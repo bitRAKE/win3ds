@@ -28,6 +28,7 @@ glass_tex_line_sl_var:
 ;    xmm2 - lo -> hi y_min, y_max, x_min, x_max
 ;           as dword integers
 ;    xmm4 - unused now
+;    mm0  - col
 ;    eax  - x1
 ;    ebx  - x2
 ;    ecx  - y
@@ -47,7 +48,6 @@ glass_tex_line_sl_var:
    sub   ebp,128
 
   .gtsvl_n1     equ [ebp-16]
-; .gtsvl_n2     equ [ebp-32]
   .x_res        equ [ebp-32]
   .tex_shift    equ [ebp-28]
   .tex_x4       equ [ebp-24]
@@ -75,29 +75,24 @@ glass_tex_line_sl_var:
   .gtsvl_x2     equ [ebp-108]
   .gtsvl_cnv    equ [ebp-112]
 
-; .gtsvl_z1     equ [ebp-120]
-; .gtsvl_ty1    equ [ebp-124]
-; .gtsvl_tx1    equ [ebp-128]
 
-  .gtsvl_cz     equ [ebp+8]
-  .gtsvl_cty    equ [ebp+4]
-  .gtsvl_ctx    equ [ebp]
 
-; .gtsvl_z2     equ [ebp+24]
-; .gtsvl_ty2    equ [ebp+20]
-; .gtsvl_tx2    equ [ebp+16]
+  .gtsvl_ctx      equ [ebp]
+  .gtsvl_cty      equ [ebp+4]
+  .gtsvl_cz       equ [ebp+8]
 
-  .gtsvl_tx_ptr     equ [ebp+44]
-  .gtsvl_cnt_ptr    equ dword[ebp+24]
-  .gtsvl_ptrs_ptr   equ dword[ebp+36]
-  .gtsvl_sl_c       equ dword[ebp+32]
-  .mask_255f        equ [ebp+48]
-  .aprox            equ [ebp+64]
-  .word_max_f       equ [ebp+80]
-  .the_one          equ qword[ebp+96]
-  .gtsvl_screen     equ [ebp+104]
-  .gtsvl_zbuff      equ [ebp+108]
-  .tex_m2           equ [ebp+112]
+  .gtsvl_cnt_ptr  equ dword[ebp+24]
+  .gtsvl_ptrs_ptr equ dword[ebp+36]
+  .gtsvl_sl_c     equ dword[ebp+32]
+
+  .gtsvl_tx_ptr   equ [ebp+44]
+  .mask_255f      equ [ebp+48]
+  .aprox          equ [ebp+64]
+  .word_max_f     equ [ebp+80]
+  .the_one        equ qword[ebp+96]
+  .gtsvl_screen   equ [ebp+104]
+  .gtsvl_zbuff    equ [ebp+108]
+  .tex_m2         equ [ebp+112]
 
 
         mov      .gtsvl_tx_ptr,edx
@@ -106,15 +101,9 @@ glass_tex_line_sl_var:
 
         mov      edx,[slices_counter_ptr]
         mov      .gtsvl_cnt_ptr,edx
-;        cmp      eax,.gtsvl_x_max
-;        jge      .end_line
-;        cmp      ebx,.gtsvl_x_min
-;        jle      .end_line
         movaps   xmm2,[aprox]
         movaps   xmm7,[mask_255f]
-     ;   movaps   .gtsvl_n1,xmm0
         mov      .gtsvl_x1,eax
-     ;   mov     .gtsvl_x2,ebx
         mov      ecx,ebx
         movaps   .x_res,xmm6
         mov      .gtsvl_ptrs_ptr,esi
@@ -127,9 +116,7 @@ glass_tex_line_sl_var:
         shufps   xmm6,xmm6,0
         movaps   .tex_m2,xmm6
         mulps    xmm7,xmm7
-   ;     movaps   xmm2,[the_one]
         movaps   .word_max_f,xmm7
-   ;     movlps   .the_one,xmm2
         sub      ebx,eax
         cvtsi2ss xmm7,ebx
         rcpss    xmm7,xmm7
@@ -152,9 +139,6 @@ glass_tex_line_sl_var:
         mulps    xmm1,xmm7
         addps    xmm3,xmm5 ;.gtsvl_tx1
         addps    xmm0,xmm1 ;.gtsvl_n1
-  ;      mov      eax,edx ;.gtsvl_x_min
-  ;      movaps   .gtsvl_tx1,xmm5
-  ;      movaps   .gtsvl_n1,xmm1
         mov      dword .gtsvl_x1,edx ;eax
       @@:
         mov      eax, .gtsvl_x_max
@@ -176,24 +160,13 @@ glass_tex_line_sl_var:
         movaps   xmm2,xmm3 ;.gtsvl_tx1
         ; movaps   .gtsvl_tx1,xmm3
    .ddraw:
- ;       xorps     xmm1,xmm1
         push      ecx
         ; variable slices
         mov       ecx,.gtsvl_cnt_ptr
-        movzx     ecx,byte[ecx]
-        or        ecx,ecx
-        jz        .skip
+        movzx     eax,byte[ecx]
         mov       edx,[esi]
-        or        edx,edx
+        or        eax,edx
         jz        .skip
- ;       push      ecx
- ;       push      edx
- ;       movlps    xmm7,[esp]     ; + about 17 bytes more
- ;       add       esp,8          ; but less branches
- ;       cmpeqps   xmm7,xmm1
- ;       movmskps  eax,xmm7
- ;       and       eax,11b
- ;       jnz       .skip
         pcmpeqd   xmm1,xmm1
         movaps    xmm3,xmm2
         shufps    xmm3,xmm3,10101010b
@@ -218,6 +191,7 @@ glass_tex_line_sl_var:
         shl       eax,4
         or        ebx,eax
         bsf       eax,ebx
+
         mov       .gtsvl_sl_c,eax
         ; normal
         xorps     xmm5,xmm5
@@ -292,8 +266,15 @@ glass_tex_line_sl_var:
         mulps     xmm5,[eax]
      .final:
         minps     xmm5,.word_max_f
+        movq2dq   xmm0,mm0
+
+        pmovzxbd  xmm0,xmm0
+        psrld     xmm0,1
         cvtps2dq  xmm5,xmm5
-        psrld     xmm5,8
+
+        pmulld    xmm5,xmm0
+        psrld     xmm5,15
+
         movlps    xmm6,[edi]
         packssdw  xmm5,xmm5
         packuswb  xmm5,xmm5

@@ -99,7 +99,6 @@ shd_model_addr:
   dw  sh_model.dp    -  sh_model
   dw  sh_model.fr    -  sh_model
 ; dw  sh_model.rc    -  sh_model
-
     inner_vert_ptr       dd 0
     chunks_ptr           dd 0   ; list of words corresponding to triangles_ptr list
                                 ; every word = No. of chunk apropriate tri
@@ -112,11 +111,10 @@ shd_model_addr:
     isSSE42              db 0
 
     chunks_count         dd 0
-    convert_muler:
-    dd 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000
+;   crytic_flag          dw 0
     XYZpartices:
     db 'X','Y','Z'
-    peeling_particle dd 0.1
+    peeling_particle dd  0.1
     tex_x_div2f:     dd  0.5
     tex_y_div2f      dd  0.5
     tex_x_div2:      dd  TEX_X / 2
@@ -128,8 +126,9 @@ shd_model_addr:
     env_const        dd  1.05
     two_pi           dd  6.2831853
     pi               dd  3.14
-    dot_max:         dd  1.0
-    dot_min:         dd  0.0
+
+  ;  dot_max:         dd  1.0
+  ;  dot_min:         dd  0.0
     displac_div      dd  5800 ;* 3 ; displacement divisior
     rand_seed        dd  0x1f1f1f1f  ;0x128ef7a  ;f2a6daf2
 
@@ -143,13 +142,23 @@ shd_model_addr:
     .en:           db '.asc',0
     Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
     .en:           db '.bin',0
+    wav_file_name  db 'soundd '
+                   db '.wav',0
+    mod_file_name  db 'soundd '
+                   db '.mod',0
+ ;   jpg_file_name  db 'scr_so '
+ ;                  db '.jpg',0
 
-  save_procs:
-    dd     save3ds
-    dd     write_stl
-    dd     write_ply
-    dd     write_asc
-    dd     save_chunks_file
+
+    save_procs:
+     dd     save3ds
+     dd     write_stl
+     dd     write_ply
+     dd     write_asc
+     dd     save_chunks_file
+     dd     save_wav
+     dd     save_mod
+   ;  dd     SaveJpgFile
     object_cnt     db 'A'
     plane_equation:
      .A dd 0.5
@@ -190,7 +199,7 @@ shd_model_addr:
     do_submit          db 0
     greatest_chunk     dd 0
     piD128:
-    one_deg            dd   0.024543692
+    one_deg            dd 0.024543692
     main_rotary:       dd 0, 0, 0
     all_lights_size    dw lightsend-lights
   align 16
@@ -222,12 +231,13 @@ shd_model_addr:
               dd 0.0
 
   lights_aligned:
-    .light_vect  dd   0.1, 0.1, -1.0, 0.0
-    .light_c_o:                     ;   +16
+  ;  .light_vect
+                 dd   0.1, 0.1, -1.0, 0.0
+  ;  .light_c_o:                     ;   +16
                  dd   50.0, 49.0, 44.0, 0.0
-    .light_c_min:                   ;   +32
+  ;  .light_c_min:                   ;   +32
                  dd   30.0, 41.0, 30.0, 0.0
-    .light_c_max:                   ;   +48
+  ;  .light_c_max:                   ;   +48
                  dd   235.0, 235.0, 5.0, 1.0
 
        dd   -0.5,-0.5,-1.0, 0.0
@@ -279,9 +289,8 @@ word_max_f:
 mask_65535f:
        times 4 dd 65535.0
 one_hgst_dd:
-           dd 0.0, 0.0, 0.0, 1.0
-f2x4:
-           dd 2.0, 2.0, 2.0, 2.0
+       dd 0.0, 0.0, 0.0, 1.0
+
 
 ;zero_lowest:
 ;           dd 0x0, 0xffffffff, 0xffffffff, 0xffffffff
@@ -304,8 +313,6 @@ f500x3:    dd 500.0, 500.0, 500.0, 0.0
 
 z_minus_mask:
               dd 0,0,0x80000000,0
-tex_m2:
-              dd 4 dup 510.0
 f255d:
 mask_255f:
 correct_tex_x4f:
@@ -314,9 +321,7 @@ correct_texf:
 f3:
 const3:
               dd 4 dup 3.0
-the_one:
-const1:
-              dd 4 dup 1.0
+
 const4:
               dd  4.0, 4.0, 4.0, 4.0
 margin3fur:
@@ -336,12 +341,20 @@ aabb:     ; axis aligned bounding box vars
   .cn7:     dd 1.0,-1.0,-1.0,0
   .cn8:     dd -1.0,-1.0,-1.0,0
 end if
-
-            bump_consts2:   dd -TEX_Y,-1,TEX_Y-1,TEX_Y*2
-            bump_trunc:     dd  4 dup  TEXTURE_SIZE
-            b_shf1:         db  4, 5, 8, 9, 0, 1, 5, 6
-            b_shf2:         db  6, 7, 10, 11, 9, 10, 2, 3
-            shuf_bifil:     db  0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
+  tex_m2:                                        ; \
+    dd 4 dup 510.0                               ; |
+  f2x4:                                          ; |
+    dd 2.0, 2.0, 2.0, 2.0                        ; |> dont xchg
+  the_one:                                       ; |  order
+  const1:                                        ; |  (real bump)
+    dd 4 dup 1.0                                 ; |  (3glass_tex.inc file)
+  bump_consts2:   dd  -TEX_Y,-1,TEX_Y-1,TEX_Y*2  ; |
+  bump_trunc:     dd  4 dup  TEXTURE_SIZE        ; |
+  b_shf1:         db  4, 5, 8, 9, 0, 1, 5, 6     ; |
+  b_shf2:         db  6, 7, 10, 11, 9, 10, 2, 3  ; |
+  norm_dev:       dd  4 dup 0.0043               ; |
+  norm_dev2:      dd  2 dup 0.0043               ; /
+  shuf_bifil:     db  0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
 align 16
 margin:     dd 3 dup 0.03
             dd 0
@@ -349,14 +362,13 @@ eps:
 epsilon:    dd 4 dup 0.000001
 eps2:       dd 4 dup 0.000002
 epsilon1:   dd 4 dup 0.002
-norm_dev:   dd 2 dup 0.0043
-norm_dev2:  dd 2 dup 0.0043
 epsilon2    dd 10.0
 
 eps_inter:              ;  \
-            dd 0.000001 ;  |  dont change order
+            dd 0.0001   ;  |  dont change order
 epsminus:   dd -0.0001  ;  |
-epsone      dd 1.0001   ;  /
+epsone      dd 1.0001   ;  |
+one         dd 1.0      ;  /
 eps3        dd 0.0001
     tspoon_nodes:
 include 'tspoon_nodes.txt'
@@ -390,15 +402,14 @@ lp_lenght             dd 0
                     dw   15,99,17,0
     light_c_max:
     p_light_max:
-                    dw   255,255,5,0 ; +28
+                    dw   235,255,5,0 ; +28
     shiness:
                     dw   5           ; +36
     LIGHT_SIZE = ($-lights)
-
         dd   -0.3,0.3,-1.0         ;   +12
         dw   1,255,1,0             ;   +20
         dw   1,1,1,0               ;   +28
-        dw   255,255,255,0
+        dw   200,255,255,0
         dw   5                     ;   +36
 
         dd   0.3,-0.3,-1.0
@@ -412,6 +423,7 @@ filter     TCHAR   '3d Studio objects (*.3ds)',0,'*.3ds',0,\
                    '3d Studio objects (*.asc)',0,'*.asc',0,\
                    'Stanford binary objects (*.ply)',0,'*.ply',0,\
                    'md2 objects (*.md2)',0,'*.md2',0,\
+                   'lwo objects (*.lwo)',0,'*.lwo',0,\
                    'All files (*.*)',0,'*.*',0,0
 
 
@@ -425,18 +437,19 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
 ; Sanctssimi Cordis Christi section |+++++++++++++++++++++++++++++
       hrt_points:
       ;cordis
-      dw 125,175,0, 175,175,0, 212,212,0, 250,175,0, 300,175,0, 325,200,0, 325,250,0
-      dw 300,300,0, 212,350,0, 125,300,0, 100,250,0, 100,200,0,175,250,-20,250,250,-20
+      db 63,87,10, 87,87,10, 106,106,10, 125,87,10, 150,87,10, 162,100,10, 160,125,10
+      db 150,150,10, 106,175,10, 62,150,10, 50,125,10, 50,100,10,87,125,0,125,125,0
       ;crux
-      dw 175,125,0, 200,125,0, 200,100,0, 225,100,0, 225,125,0, 250,125,0, 250,150,0
-      dw 225,150,0, 225,200,0, 200,200,0, 200,150,0, 175,150,0
+      db 87,67,11,  100,67,11, 100,56,11,  112,56,11,   112,67,11, 125,67,11
+      db 125,75,11, 112,75,11, 112,100,11, 100,100,11, 100,75,11, 87,75,11
+
       ;cordis next layer
-      dw 125,175,20, 175,175,20, 212,212,20, 250,175,20, 300,175,20, 325,200,20
-      dw 325,250,20, 300,300,20, 212,350,20, 125,300,20, 100,250,20, 100,200,20
-      dw 175,250,40, 250,250,40
-      ;crux
-      dw 175,125,20, 200,125,20, 200,100,20, 225,100,20, 225,125,20, 250,125,20
-      dw 250,150,20, 225,150,20, 225,200,20, 200,200,20, 200,150,20, 175,150,20
+      db 63,87,20, 87,87,20, 106,106,20, 125,87,20, 150,87,20, 162,100,20, 160,125,20
+      db 150,150,20, 106,175,20, 62,150,20, 50,125,20, 50,100,20, 87,125,30,125,125,30
+      ;crux nx l
+      db 87, 67,19,  100,67,19,  100,56,19,    112,56,19,    112,67,19,   125,67,19
+      db 125,75,19,  112,75,19,  112,100,19,   100,100,19,   100,75,19,   87,75,19
+
      if 0
       fire_points:
       dw 66 ,79,-1
@@ -459,7 +472,7 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
       dw 56 ,23,19
       fire_points_count =  ($-fire_points)/6
     end if
-      hrt_points_count  =  ($-hrt_points)/6
+      hrt_points_count  =  ($-hrt_points)/3
       hrt_triangles:
       db 1,0,12, 2,1,12, 9,8,12, 10,9,12, 11,10,12, 0,11,12, 12,13,2, 13,12,8, 3,2,13
       db 4,3,13, 5,4,13, 6,5,13, 7,6,13, 8,7,13
@@ -505,9 +518,8 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
       hrt_triangles_count = (($-hrt_triangles)/3)
       ;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-
       ;tetrahedron
-          tetra_points_r:
+    tetra_points_r:
       dd -1.0, -1.0, 1.0
       dd  1.0, -1.0, 1.0
       dd  0.0,  1.0, 0.0
@@ -543,29 +555,18 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
     db 0, 1, 2, 0, 2, 3   ; back
   end if
 
-
-
     font_table:
     file 'font8x16.bmp'
     font_tab2:
     file 'font8X9.bmp'
        ; horizontal line info for first stage
        ; triangles render routines
+                                                          ; \
+    shll     dd  stencil_line                             ;  dont
+    cssl     dd  stencil_slices_line ;counter_slices_line ;  xchg
+    shal     dd  shadow_line                              ;  order
+    sli_var  dd  st_sl_var_line                           ; /
 
-;    hgrdt    dd  horizontal_tex_grd_line
-;    blt      dd  bump_tex_line_z; 8
-;    sshl     dd  stencil_slices_line
-    shll     dd  stencil_line
-    cssl     dd  stencil_slices_line ;counter_slices_line
-    shal     dd  shadow_line
-    sli_var  dd  st_sl_var_line              ;   \
-;    shdl     dd  ray_shd_l                   ;    \
-;    furl     dd  fur_real_phong_line_z       ;    |
-;    gtsv     dd  glass_tex_line_sl_var       ;    |
-;    gtsl     dd  glass_tex_line_sl           ;    |  dont change order
-;    gltl     dd  glass_tex_line              ;    |
-;    bilf     dd  r_phg_bf_line_z             ;    /
-    ;bifi_avx dd r_phg_bf_line_z_avx
     render_opts:
                    ; renedring options each render mode - 1 byte
                    ; sec byte - threads count
@@ -616,7 +617,7 @@ menu_jmp_table_ptr:
    dw buttons.nx19            - buttons
    dw buttons.nx20            - buttons
    dw buttons.nx21            - buttons
-   dw 0  ;buttons.nx22        - buttons
+   dw buttons.nx22          - buttons
    dw 0  ;buttons.nx23        - buttons
    dw 0  ;buttons.nx24        - buttons
    dw 0  ;buttons.nx25        - buttons
@@ -637,7 +638,7 @@ menu_jmp_table_ptr:
    dw 0  ;buttons.nx40        - buttons
    dw buttons.nx41            - buttons
    dw buttons.nx42            - buttons
-   dw 0 ;buttons.nx43            - buttons
+   dw buttons.nx43            - buttons
    dw buttons.nx44            - buttons
    dw buttons.nx45            - buttons
    dw buttons.nx46            - buttons
@@ -661,12 +662,10 @@ menu_jmp_table_ptr:
    dw buttons.nx64            - buttons
    dw 0 ;buttons.nx65            - buttons
    dw buttons.nx66            - buttons
-
 menu_button_number  dw 0
 
 menu_data:
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 2                ; x1
                dw 2                ; y1
                dw 85               ; x2
@@ -674,14 +673,14 @@ menu_data:
                db 'rotary    ',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   rotary_flag  db 0                ; flag
-               dd axl_f            ; offset to flags description
+               dw axl_f - flags_caption           ; offset to flags description
                dw 1                ; button number
                db VK_F12           ; key 1
                db 0                ; key 2 if '0' - none
 
  .op   =  ($ - menu_data)
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 22               ; y1
                dw 85               ; x2
@@ -689,12 +688,12 @@ menu_data:
                db 'mot. blur ',0
                db 2
    blur_flag   db 1
-               dd on_of_f
+               dw on_of_f - flags_caption
                dw 2
                db VK_F1
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 42               ; y1
                dw 85               ; x2
@@ -702,12 +701,12 @@ menu_data:
                db 'zoom in   ',0
                db 2
                db 0
-               dd -1              ; if 0xffffffff - no flag desc
+               dw -1               ; if 0xffff - no flag desc
                dw 3
                db VK_F3
                db VK_ADD
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 62               ; y1
                dw 85               ; x2
@@ -715,13 +714,13 @@ menu_data:
                db 'zoom out  ',0
                db 2
                db 0
-               dd -1
+               dw -1
                dw 4
                db VK_F4
                db VK_SUBTRACT
 
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 82               ; y1
                dw 85               ; x2
@@ -729,12 +728,12 @@ menu_data:
                db 'tex. mapp.',0
                db 4
     map_flag   db 0
-               dd tex_map_f
+               dw tex_map_f  - flags_caption
                dw 5
                db VK_F5
                db 0
 
-               dw 0
+               db 0
                dw 2
                dw 102
                dw 85
@@ -742,38 +741,38 @@ menu_data:
                db 'ran. light',0
                db 2
        rd_flag db 0
-               dd -1
+               dw -1
                dw 6
                db VK_TAB
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
-               dw 122               ; y1
+               dw 122              ; y1
                dw 85               ; x2
                dw 140
                db 'dr. model ',0
      max_draw  db 22 ; max val changed if non sse4
      draw_flag db 0 ;15  ; - only nodes (vertices) dbg
-               dd -1
+               dw -1
                dw 7
                db VK_SPACE
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
-               dw 142               ; y1
+               dw 142              ; y1
                dw 85               ; x2
                dw 160
                db 'bumps     ',0
                db 2
      bump_flag db 0
-               dd bumps_f
+               dw bumps_f - flags_caption
                dw 8
                db VK_F6
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 162              ; y1
                dw 85               ; x2
@@ -781,26 +780,25 @@ menu_data:
                db 'texture   ',0
                db 4
      tex_flag  db 0
-               dd tex_f
+               dw tex_f - flags_caption
                dw 9
                db VK_F7
                db 0
 
-
-               dw 0
+               db 0
                dw 2                ; x1
                dw 182              ; y1
                dw 85               ; x2
                dw 200
                db 'save obj. ',0
-               db 5
+               db 8
     save_flag  db 0
-               dd sav_f
+               dw sav_f - flags_caption
                dw 10
                db VK_F8
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 202              ; y1
                dw 85               ; x2
@@ -808,12 +806,12 @@ menu_data:
                db 'process   ',0   ; label
                db 255              ; max flag  + 1 , if = 255, no flag
   process_flag db 0                ; flag
-               dd -1               ; offset to flags description
-               dw 11              ; button number
+               dw -1               ; offset to flags description
+               dw 11               ; button number
                db 0 ;0x4e
                db 0
 
-               dw 0
+               db 0
                dw 2                ; x1
                dw 222              ; y1
                dw 85               ; x2
@@ -821,13 +819,13 @@ menu_data:
                db 'culling   ',0
                db 2
   culling_flag db 1
-               dd on_of_f
+               dw on_of_f  - flags_caption
                dw 12
                db VK_F9
                db 0
 
 
-               dw 0
+               db 0
                dw 130             ; x1
                dw 2               ; y1
                dw 212             ; x2
@@ -835,12 +833,12 @@ menu_data:
                db 'do displ. ',0  ; displacement
                db 2
                db 0
-               dd -1
+               dw -1
                dw 13
                db 0x44             ; D
                db 0
 
-               dw 0
+               db 0
                dw 130              ; x1
                dw 22               ; y1
                dw 212              ; x2
@@ -848,12 +846,12 @@ menu_data:
                db 'do triang.',0
                db 2
                db 0
-               dd -1
+               dw -1
                dw 14
                db 0x54             ; T
                db 0
 
-               dw 0
+               db 0
                dw 130               ; x1
                dw 42                ; y1
                dw 212               ; x2
@@ -861,13 +859,13 @@ menu_data:
                db 'cur object',0
                db 3  ; 6
       hrt_flag db 0
-               dd cur_obj_f
+               dw cur_obj_f  - flags_caption
                dw 15
                db VK_F2
                db 0
 
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 62               ; y1
                dw 212              ; x2
@@ -875,14 +873,12 @@ menu_data:
                db 'rand. shd.',0   ; label
                db 255              ; max flag  + 1 , if = 255, no flag
     xchg_flag  db 0                ; flag
-               dd -1               ; offset to flags description
+               dw -1               ; offset to flags description
                dw 16               ; button number
                db 0x55             ; key 1
                db 0                ; key 2 if '0' - none
 
-
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 82               ; y1
                dw 212              ; x2
@@ -890,13 +886,12 @@ menu_data:
                db 'edit mesh.',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
     edit_flag  db 0                ; flag
-               dd edit_f           ; offset to flags description
+               dw edit_f - flags_caption      ; offset to flags description
                dw 17               ; button number
                db 0x56             ; key 1    'V'
                db 0                ; key 2 if '0' - none
 
-
-               dw 0
+               db 0
                dw 130                ; x1
                dw 102                ; y1
                dw 212                ; x2
@@ -904,12 +899,12 @@ menu_data:
                db 'set t.area',0
                db 2
  set_tri_area  db 1
-               dd on_of_f          ; if 0xffffffff - no flag desc
+               dw on_of_f - flags_caption         ; if 0xffffffff - no flag desc
                dw 18
-               db 0x57             ; W
+               db 0x57              ; W
                db 0
 
-               dw 0           ; set displacement transparent color
+               db 0           ; set displacement transparent color
                dw 130         ; x1
                dw 122         ; y1
                dw 212         ; x2
@@ -917,12 +912,12 @@ menu_data:
                db 'set t. col',0
                db 2
  disp_col_flag  db 0
-               dd displac_f   ; if 0xffffffff - no flag desc
+               dw displac_f - flags_caption  ; if 0xffffffff - no flag desc
                dw 19
                db 0x43
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 142              ; y1
                dw 212              ; x2
@@ -930,13 +925,12 @@ menu_data:
                db 'dsp factor',0   ; label
                db 12               ; max flag  + 1 , if = 255, no flag
  disp_fac_flag db 0                ; flag
-               dd approx_toler_f   ; offset to flags description
+               dw approx_toler_f - flags_caption  ; offset to flags description
                dw 20               ; button number
                db 0x46             ; key 1    'F'
                db 0                ; key 2 if '0' - none
 
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 162              ; y1
                dw 212              ; x2
@@ -944,12 +938,12 @@ menu_data:
                db 'bezier sr.',0   ; label
                db 6                ; max flag  + 1 , if = 255, no flag
   bezier_flag  db 0                ; flag
-               dd bezier_f         ; offset to flags description
+               dw bezier_f - flags_caption  ; offset to flags description
                dw 21               ; button number
                db 0x42             ; 'B'
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 182              ; y1
                dw 212              ; x2
@@ -957,12 +951,12 @@ menu_data:
                db 'set ap tol',0   ; label
                db 12               ; max flag  + 1 , if = 255, no flag
 tolerancy_flag db 1                ; flag
-               dd approx_toler_f   ; offset to flags description
+               dw approx_toler_f - flags_caption  ; offset to flags description
                dw 22               ; button number
                db 0x41             ;   'A'
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 202              ; y1
                dw 212              ; x2
@@ -970,16 +964,12 @@ tolerancy_flag db 1                ; flag
                db 'b.der.edit',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
 derive_flag    db 0                ; flag
-               dd of_on_f          ; offset to flags description
+               dw of_on_f - flags_caption   ; offset to flags description
                dw 23               ; button number
                db 0x45             ;   'e'
                db 0
 
-
-
-
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 130              ; x1
                dw 222              ; y1
                dw 212              ; x2
@@ -992,12 +982,12 @@ td_wp_flag     db 0                ; triangulation & displacement flag
                                    ; if set on 'whol' all vertices are
                                    ; in triangulation and displacement
                                    ; process affected
-               dd t_and_d_f        ; offset to flags description
+               dw t_and_d_f - flags_caption       ; offset to flags description
                dw 24               ; button number
                db 0                ;
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 2                ; y1
                dw 340              ; x2
@@ -1005,13 +995,12 @@ td_wp_flag     db 0                ; triangulation & displacement flag
                db 'speed     ',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
 speed_flag     db 0                ; flag
-               dd speed_f          ; offset to flags description
+               dw speed_f - flags_caption   ; offset to flags description
                dw 25               ; button number
                db 0x53             ;   'S'
                db 0
 
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 22               ; y1
                dw 340              ; x2
@@ -1019,14 +1008,12 @@ speed_flag     db 0                ; flag
                db 'Rm unu ver',0   ; label
                db 2                ; max flag  + 1 , if = 255, no flag
                db 0                ; flag
-               dd -1               ; offset to flags description
+               dw -1               ; offset to flags description
                dw 26               ; button number
                db 19  ;0x48             ;   ''
                db 0
 
-
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 42               ; y1
                dw 340              ; x2
@@ -1034,12 +1021,12 @@ speed_flag     db 0                ; flag
                db 'Lpipe/SplW',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lpipe_flag   db 0                ; flag
-               dd lpipe_f          ; offset to flags description
+               dw lpipe_f - flags_caption         ; offset to flags description
                dw 27               ; button number
                db 0x50             ;   'P'
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 62               ; y1
                dw 340              ; x2
@@ -1047,14 +1034,12 @@ speed_flag     db 0                ; flag
                db 'Crv seg Cn',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lpsegs_flag  db 2                ; flag
-               dd lp_segs_f        ; offset to flags description
+               dw lp_segs_f - flags_caption ; offset to flags description
                dw 28               ; button number
                db 0x49             ;   ''
                db 0
 
-
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 82               ; y1
                dw 340              ; x2
@@ -1062,12 +1047,12 @@ speed_flag     db 0                ; flag
                db 'Curve type',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lpcurve_tp   db 0                ; flag
-               dd lp_cv_type_f     ; offset to flags description
+               dw lp_cv_type_f - flags_caption    ; offset to flags description
                dw 29               ; button number
                db 0x49             ;   ''
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 102              ; y1
                dw 340              ; x2
@@ -1075,12 +1060,12 @@ speed_flag     db 0                ; flag
                db 'Crv qualit',0   ; label
                db 4                ; max flag  + 1 , if = 255, no flag
   lp_quality   db 0                ; flag
-               dd lp_qual          ; offset to flags description
+               dw lp_qual - flags_caption  ; offset to flags description
                dw 30               ; button number
                db 0x49             ;   ''
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 122              ; y1
                dw 340              ; x2
@@ -1088,12 +1073,12 @@ speed_flag     db 0                ; flag
                db 'NextM edit',0   ; label   ; next mesh edit
                db 5               ; max flag  + 1 , if = 255, no flag
  NextMed_flag  db 0                ; flag
-               dd nx_ed_f          ; offset to flags description
+               dw nx_ed_f - flags_caption   ; offset to flags description
                dw 31               ; button number
                db 0x16             ;   ''
                db 72
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 142              ; y1
                dw 340              ; x2
@@ -1101,12 +1086,12 @@ speed_flag     db 0                ; flag
                db 'Rm red ver',0   ; label   ; next mesh edit
                db 255              ; max flag  + 1 , if = 255, no flag
                db 0                ; flag
-               dd -1               ; offset to flags description
+               dw -1               ; offset to flags description
                dw 32               ; button number
                db 0x51             ;   ''
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 162              ; y1
                dw 340              ; x2
@@ -1114,12 +1099,12 @@ speed_flag     db 0                ; flag
                db 'Draw norm.',0   ; label
                db 3                ; max flag  + 1 , if = 255, no flag
   normals_flag db 0                ; flag
-               dd normals_f        ; offset to flags description
+               dw normals_f - flags_caption  ; offset to flags description
                dw 33               ; button number
                db 0x4f             ; 'o'
                db 0
 
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 182              ; y1
                dw 340              ; x2
@@ -1127,15 +1112,12 @@ speed_flag     db 0                ; flag
                db 'Z&chu care',0   ; label
                db 3                ; max flag  + 1 , if = 255, no flag
    Z_care_flag db 1                ; flag
-               dd of_on_f          ; offset to flags description
+               dw of_on_f - flags_caption    ; offset to flags description
                dw 34               ; button number
                db 0x52             ;  'r'
                db 0
 
-
-
-
-               dw 0                ; mark if button chosen
+               db 0                ; mark if button chosen
                dw 258              ; x1
                dw 202              ; y1
                dw 340              ; x2
@@ -1143,13 +1125,12 @@ speed_flag     db 0                ; flag
                db 'Rm ins fac',0   ; label
                db 255              ; max flag  + 1 , if = 255, no flag
                db 0                ; flag
-               dd -1               ; offset to flags description
+               dw -1               ; offset to flags description
                dw 35               ; button number
                db 0x54
                db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 258              ; x1
                     dw 222              ; y1
                     dw 340              ; x2
@@ -1157,13 +1138,12 @@ speed_flag     db 0                ; flag
                     db 'Ma Coll Ed',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
   mark_coll_ed_flag db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    dw of_on_f  - flags_caption ;  offset to flags description
                     dw 36               ; button number
                     db 0x1e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 242              ; y1
                     dw 85               ; x2
@@ -1171,12 +1151,12 @@ speed_flag     db 0                ; flag
                     db 'Small tex ',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
    s_tex_flag       db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    dw of_on_f - flags_caption    ; offset to flags description
                     dw 37               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 262              ; y1
                     dw 85               ; x2
@@ -1184,12 +1164,12 @@ speed_flag     db 0                ; flag
                     db 'Sm ins edg',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 38               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 282              ; y1
                     dw 85               ; x2
@@ -1197,25 +1177,25 @@ speed_flag     db 0                ; flag
                     db 'Clip faces',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 39               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 302              ; y1
                     dw 85               ; x2
                     dw 320              ; y2
-                    db 'Chun opers',0   ; label
-                    db 7                ; max flag  + 1 , if = 255, no flag
+                    db 'Ch|T opers',0   ; label
+                    db 8                ; max flag  + 1 , if = 255, no flag
     chunks_o_flag   db 0                ; flag
-                    dd chu_oper_f       ; offset to flags description
+                    dw chu_oper_f - flags_caption ; offset to flags description
                     dw 40               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 322              ; y1
                     dw 85               ; x2
@@ -1223,12 +1203,12 @@ speed_flag     db 0                ; flag
                     db 'Crop front',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 41               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 342              ; y1
                     dw 85               ; x2
@@ -1236,44 +1216,38 @@ speed_flag     db 0                ; flag
                     db 'St Shadows',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
     stencil_s_flag  db 0                ; flag
-                    dd of_on_f         ; offset to flags description
+                    dw of_on_f  - flags_caption  ; offset to flags description
                     dw 42               ; button number
                     db 0x1e
                     db 0
 
-
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 362              ; y1
                     dw 85               ; x2
                     dw 380              ; y2
-                    db '          ',0   ; label
-                    db 255 ;                ; max flag  + 1 , if = 255, no flag
-    ray_ssd_flag    db 0                ; flag
-                    dd -1 ;of_on_f         ; offset to flags description
+                    db 'Sm ins ed2',0   ; label
+                    db 255 ;            ; max flag  + 1 , if = 255, no flag
+    sculpt_flag     db 0                ; flag
+                    dw -1 ;n_f - flags_caption       ; offset to flags description
                     dw 43               ; button number
                     db 0x1e
                     db 0
 
-
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 382              ; y1
                     dw 85               ; x2
                     dw 400              ; y2
                     db 'Tes TIV IE',0   ; label
-                    db 255               ; max flag  + 1 , if = 255, no flag
+                    db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 44               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 402              ; y1
                     dw 85               ; x2
@@ -1281,13 +1255,12 @@ speed_flag     db 0                ; flag
                     db 'Mark in vr',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
     inner_vert_flag db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    dw of_on_f - flags_caption    ; offset to flags description
                     dw 45               ; button number
                     db 0x1e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 2                ; x1
                     dw 422              ; y1
                     dw 85               ; x2
@@ -1295,29 +1268,25 @@ speed_flag     db 0                ; flag
                     db 'Rm TIV NIE',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 46               ; button number
                     db 0x1e
                     db 0
 
-
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
-                    dw 242               ; y1
+                    dw 242              ; y1
                     dw 212              ; x2
                     dw 260              ; y2
                     db 'Rm non tri',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 47               ; button number
                     db 0x1e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 262               ; y1
                     dw 212              ; x2
@@ -1325,13 +1294,13 @@ speed_flag     db 0                ; flag
                     db 'Rm cracks ',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 48               ; button number
                     db 0x1e
                     db 0
 
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 282              ; y1
                     dw 212              ; x2
@@ -1339,56 +1308,51 @@ speed_flag     db 0                ; flag
                     db 'Tes Wh/Tar',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
       tes_mod_flag  db 1                ; flag
-                    dd tes_f            ; offset to flags description
+                    dw tes_f - flags_caption      ; offset to flags description
                     dw 49               ; button number
                     db 0x1e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
-                    dw 302               ; y1
+                    dw 302              ; y1
                     dw 212              ; x2
                     dw 320              ; y2
                     db 'Show chunk',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
      show_ch_flag   db 0                ; flag
-                    dd of_on_f         ; offset to flags description
+                    dw of_on_f - flags_caption   ; offset to flags description
                     dw 50               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 322              ; y1
                     dw 212              ; x2
                     dw 340              ; y2
                     db 'tex +     ',0   ; label
-                    db 255                ; max flag  + 1 , if = 255, no flag
+                    db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1 ;of_on_f          ; offset to flags description
+                    dw -1 ;of_on_f          ; offset to flags description
                     dw 51               ; button number
                     db 0x1e
                     db 0
 
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
-                    dw 342               ; y1
+                    dw 342              ; y1
                     dw 212              ; x2
                     dw 360              ; y2
                     db 'tex -     ',0   ; label
-                    db 255                ; max flag  + 1 , if = 255, no flag
+                    db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1 ;of_on_f          ; offset to flags description
+                    dw -1 ;of_on_f      ; offset to flags description
                     dw 52               ; button number
                     db 0x1e
                     db 0
 
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 362              ; y1
                     dw 212              ; x2
@@ -1396,13 +1360,12 @@ speed_flag     db 0                ; flag
                     db 'fix norm V',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 53               ; button number
                     db 0x1e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 382              ; y1
                     dw 212              ; x2
@@ -1410,12 +1373,12 @@ speed_flag     db 0                ; flag
                     db 'make serie',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 54               ; button number
                     db 0x1e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 402              ; y1
                     dw 212              ; x2
@@ -1423,13 +1386,12 @@ speed_flag     db 0                ; flag
                     db 'sort chunk',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 55               ; button number
                     db 0 ;0x4e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 130              ; x1
                     dw 422              ; y1
                     dw 212              ; x2
@@ -1437,26 +1399,25 @@ speed_flag     db 0                ; flag
                     db 'Submit obj',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
        submit_flag  db 0                ; flag
-                    dd blank_f          ; offset to flags description
+                    dw blank_f - flags_caption    ; offset to flags description
                     dw 56               ; button number
                     db 0 ;0x4e
                     db 0
 
-
-                    dw 0                ; mark if button chosen
-                    dw 340 - 82           ; x1
+                    db 0                ; mark if button chosen
+                    dw 340 - 82         ; x1
                     dw 242              ; y1
                     dw 340              ; x2
                     dw 260              ; y2
                     db 'Zero Next ',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
        zero_Nx_flag db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 57               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 262              ; y1
                     dw 340              ; x2
@@ -1464,15 +1425,12 @@ speed_flag     db 0                ; flag
                     db 'run / stop',0
                     db 2
        ccounter_inc db 1
-                    dd run_st_f
+                    dw run_st_f - flags_caption
                     dw 58
                     db VK_F11
                     db 0
 
-
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 282              ; y1
                     dw 340              ; x2
@@ -1480,12 +1438,12 @@ speed_flag     db 0                ; flag
                     db 'Shadow    ',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
      shadow_flag    db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    dw of_on_f - flags_caption    ; offset to flags description
                     dw 59               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 302              ; y1
                     dw 340              ; x2
@@ -1493,14 +1451,12 @@ speed_flag     db 0                ; flag
                     db 'FFD       ',0   ; label
      maxffd         db 5                ; max flag  + 1 , if = 255, no flag
      ffd_flag       db 0                ; flag
-                    dd ffd_f            ; offset to flags description
+                    dw ffd_f  - flags_caption     ; offset to flags description
                     dw 60               ; button number
                     db 0 ;0x4e
                     db 0
 
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 322              ; y1
                     dw 340              ; x2
@@ -1508,12 +1464,12 @@ speed_flag     db 0                ; flag
                     db 'R Ph bumps',0   ; label
      max_rpbump     db 4                ; max flag  + 1 , if = 255, no flag
      rph_bump_flag  db 0                ; flag
-                    dd rphb_f           ; offset to flags description
+                    dw rphb_f  - flags_caption    ; offset to flags description
                     dw 61               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 342              ; y1
                     dw 340              ; x2
@@ -1521,12 +1477,12 @@ speed_flag     db 0                ; flag
                     db 'DoDefNxNor',0   ; label
                     db 255              ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1               ; offset to flags description
+                    dw -1               ; offset to flags description
                     dw 62               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 362              ; y1
                     dw 340              ; x2
@@ -1534,12 +1490,12 @@ speed_flag     db 0                ; flag
                     db 'Dr.ValencE',0   ; label
                     db 2                ; max flag  + 1 , if = 255, no flag
     valencEd_flag   db 0                ; flag
-                    dd of_on_f          ; offset to flags description
+                    dw of_on_f - flags_caption    ; offset to flags description
                     dw 63               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 382              ; y1
                     dw 340              ; x2
@@ -1547,14 +1503,12 @@ speed_flag     db 0                ; flag
                     db 'From tex  ',0   ; label
                     db 1                ; max flag  + 1 , if = 255, no flag
      from_tex_fla   db 0                ; flag
-                    dd -1  ;of_on_f     ; offset to flags description
+                    dw -1  ;of_on_f     ; offset to flags description
                     dw 64               ; button number
                     db 0 ;0x4e
                     db 0
 
-
-
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 402              ; y1
                     dw 340              ; x2
@@ -1562,12 +1516,12 @@ speed_flag     db 0                ; flag
                     db 'Opt object',0   ; label
                     db 3                ; max flag  + 1 , if = 255, no flag
     opt_mesh_flag   db 0                ; flag
-                    dd opt_m_f          ; offset to flags description
+                    dw opt_m_f - flags_caption    ; offset to flags description
                     dw 65               ; button number
                     db 0 ;0x4e
                     db 0
 
-                    dw 0                ; mark if button chosen
+                    db 0                ; mark if button chosen
                     dw 340 - 82         ; x1
                     dw 422              ; y1
                     dw 340              ; x2
@@ -1575,14 +1529,14 @@ speed_flag     db 0                ; flag
                     db 'process op',0   ; label
                     db 1                ; max flag  + 1 , if = 255, no flag
                     db 0                ; flag
-                    dd -1  ;of_on_f     ; offset to flags description
-                    dw 66               ; button number
+                    dw -1  ;of_on_f     ; offset to flags description          + 23
+                    dw 66               ; button number                        + 27
                     db 0 ;0x4e
                     db 0
 
-
-
                dw -1  ; <- end flag
+
+flags_caption:
 opt_m_f:
    db  'hole',0
    db  'geom',0
@@ -1593,15 +1547,18 @@ sav_f:
    db  'ply ',0
    db  'asc ',0
    db  'chun',0
-
+   db  'wav ',0
+   db  'mod ',0
+;   db  'jpeg',0
 chu_oper_f:
    db  'off ',0
-   db  'invr',0
-   db  'tess',0
-   db  'mirr',0
-   db  'del ',0
-   db  'geom',0
-   db  'merg',0
+   db  'Civr',0
+   db  'Ctes',0
+   db  'Cmir',0
+   db  'Cdel',0
+   db  'Cgeo',0
+   db  'Cmrg',0
+   db  'Trem',0
 ffd_f:
      db 'off ',0
      db 'patc',0
@@ -1638,8 +1595,8 @@ lp_segs_f:
 lpipe_f:
      db 'off ',0
      db 'edit',0
-     db 'calP',0
-     db 'calW',0
+     db 'pipe',0
+     db 'wall',0
 
 speed_f:
      db 'idle',0
@@ -1658,6 +1615,7 @@ bezier_f:
 rphb_f:
      db 'off  ',0
 lp_qual:
+;lp_segs_f:
 approx_toler_f:
 d_factor_f:
      db '1   ',0
@@ -1713,13 +1671,11 @@ tex_f:
      db 'mand',0
      db 'none',0
 run_st_f:
-    db  'stop',0
-    db  'run ',0
+     db  'stop',0
+     db  'run ',0
  if 0
     jpeg:
     file 'img.bin'
- ;   rd 1000
-    ; zz order
     zigzag:
      db  0,   1,   5,  6,   14,  15,  27,  28
      db  2,   4,   7,  13,  16,  26,  29,  42
@@ -1729,12 +1685,9 @@ run_st_f:
      db  20,  22, 33,  38,  46,  51,  55,  60
      db  21,  34, 37,  47,  50,  56,  59,  61
      db  35,  36, 48,  49,  57,  58,  62,  63
-
-
-  ;  rd 1000
+     db 0xff
     ; quantization values
-
-    q:
+   q:
     db 16, 11, 10, 16, 24, 40, 51, 61
     db 12, 12, 14, 19, 26, 58, 60, 55
     db 14, 13, 16, 24, 40, 57, 69, 56
@@ -1743,11 +1696,9 @@ run_st_f:
     db 24, 35, 55, 64, 81, 104, 113, 92
     db 49, 64, 78, 87, 103, 121, 120, 101
     db 72, 92, 95, 98, 112, 100, 103, 99
-
-
+    db 0xff
   ;  rd 1000
   end if
-
 
     Def_Derv_flag         db 0
     custom_obj_angle      dd 0
@@ -1756,14 +1707,10 @@ run_st_f:
     edit_tri_area         db 0
     displ_transparent_col dd 0x00ffffff
 
-
     min_work_x:     dw 6         ; \
     min_work_y      dw 6         ; |> dont change order
     max_work_x:     dw 4000      ; |
     max_work_y      dw 2200      ; /
-
-
-
 
   ed_bpatch:
     .derives_x_start: dw 0   ; bezier patch edition
@@ -1792,8 +1739,8 @@ run_st_f:
     wc       WNDCLASS 0,WindowProc,0,0,NULL,NULL,NULL,1,NULL,_class
 ;   ps       PAINTSTRUCT
 
-    long_pipe_derv_init2:
-       dd 1.2,0.0,0.0
+ ;   long_pipe_derv_init2:
+ ;      dd 1.2,0.0,0.0
     long_pipe_derv_init:
        dd 1.0,0.0,0.0
     long_pipe_derv:                   ; mem for control points of
@@ -1841,12 +1788,12 @@ run_st_f:
     bez_nodes_count      dw ?
 
 
-   align 16
+  align 16
     xxaddf:           rd 4
     thread_params:    rd 150
     thread_params_ch: rd 10
     ; params to threaded procs mem area
-    align 16
+  align 16
 
     ThreadMaskArray rd 64  ; dup 0
 
@@ -1866,7 +1813,6 @@ run_st_f:
     ThreadID13   dd ?
     ThreadID14   rd 51
 
-
     hthread0        rd 1
     hthread1        rd 1
     hthread2        rd 1
@@ -1883,7 +1829,7 @@ run_st_f:
     hthread13       rd 1
     hthread14       rd 51
 
-    ABI_regs:       rd 4   ; ebx esi edi
+ ;   ABI_regs:       rd 4   ; ebx esi edi
  ;  align16
  ;   Power           rd 20  ; 1! - 20!
 
@@ -1900,7 +1846,6 @@ run_st_f:
  ;  file_buff       dd ?
     edges_coll_count     dd ?
     inner_vert_number    dd ?
-
 
     edit_start_x    dw ?   ; \
     edit_start_y    dw ?   ; |> dont change order
@@ -1923,9 +1868,7 @@ run_st_f:
     stencil_shd_C_light_ptr dd ?       ;  |
     shd_stencil_mx_C        rb 36      ; /
 
-
-
-    front_tris_ptr                dd ?
+  ;  front_tris_ptr                dd ?
     ; pointers...
     new_tex_ptr                   dd ?
     furs_ptr:                     dd ?  ;,?,?,?
@@ -1936,8 +1879,6 @@ run_st_f:
 ;      .p_nr_ptr     = ptr_lab   + 8  ;-   points_normals_ptr
 ;      .pcv          = ptr_lab   + 12 ;-   points_count_var
 ;      .tcv          = ptr_lab   + 16 ;-   triangles_count_var
-
-
 
 
     triangles_normals_ptr         dd ?      ; \
@@ -1982,7 +1923,6 @@ run_st_f:
  ;   verts_normals_48_ptr          dd ?    ; inbetween 22 bits of fraction value
  ;   verts_normals_rot_48_ptr      dd ?    ; Stored is only Y and Y coeficient, Z should be calculated
                                            ; if its needed
-
   align 16
     matrix           rb 60
     matrix_scaled    rb 60
@@ -1998,7 +1938,7 @@ run_st_f:
     FileSize         dd ?
     FileNextSize     dd ?
     byteswritten     dd ?
-    hheap            dd ?
+;   hheap            dd ?
     pmem             dd ?
     pmemtex          dd ?
     hwnd             dd ?
@@ -2008,20 +1948,22 @@ run_st_f:
     Mbmi             BITMAPINFOHEADER  ; menu scroll pipe
     Pbmi             BITMAPINFOHEADER  ; prompt
     Wbmi             BITMAPINFOHEADER  ; Whole window
-    ascii_obj_cnt: rb 255
+  ; ascii_obj_cnt: rb 255
     noise_buff     rb 65536 * 2 + 1024
     bezier3_nodes: rb 65535
     bezier3_tris:  rb 65535
-  ; fog_seeds     rb (128 * 128 * 64)   + 128
-        idct       rb 16 * 256
- ;   rd 10000
-    block          rb 16 * 256
-    idc_lookup     rq 8 * 8
- ;   rd 10000
 
-  ;  fog_matrices:  rb 8 * 4 * 10
-  ;  agregated_fog: rb 8 * 4 + 20
-  ;  fog_tex:       rd 32 * 8 + 20
+   ; fog_seeds      rb (128 * 128 * 64)   + 128
+   ; idct           rb 512
+   ; rd 10000
+   ; block          rb 512
+   ; rd 10000
+   ; idc_lookup     rb 512 * 64
+   ; rd 10000
+
+  ; fog_matrices:  rb 8 * 4 * 10
+  ; agregated_fog: rb 8 * 4 + 20
+  ; fog_tex:       rd 32 * 8 + 20
   align 16
   ; claud_tex     rb 256 * 256 * 4
     bump_map       rb TEX_X * TEX_Y
@@ -2030,12 +1972,12 @@ run_st_f:
     color_map:     rd TEX_X * TEX_Y
     texmap         rd TEX_X * TEX_Y
     texmap_s       rd TEX_X_S * TEX_X_S
-  align 16
-    sav:           rw 300
+;  align 16
+  ;  sav:           rw 300
   align 16
     prompt_screen  rd PROMPTX * PROMPTY
     menu_screen    rd MXRES * MYRES
     Info_screen:
                    rd INFOX * INFOY
     Bbufferv:
-    rd BXRES*BYRES
+                   rd BXRES*BYRES

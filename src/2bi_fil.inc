@@ -12,14 +12,14 @@ r_phg_bf_line_z:
 ;    xmm5 = lo -> hi tx2, ty2, z2 coords as dwords float
 ;    xmm2 = lo -> hi y_min, y_max, x_min, x_max
 ;           as dword integers
-;    mm0 = col
-;    eax = x1
-;    ebx = x2
-;    ecx = y
-;    edi = screen buffer
-;    esi = z buffer filled with dd floats
-;    edx = texture pointer (handle)
-;    xmm6 - lo -> hi dword x_res, tex_shift, tex_x * 4,
+;    mm0  = color
+;    eax  = x1
+;    ebx  = x2
+;    ecx  = y
+;    edi  = screen buffer
+;    esi  = z buffer filled with dd floats
+;    edx  = texture pointer (handle)
+;    xmm6 = lo -> hi dword x_res, tex_shift, tex_x * 4,
 ;          tex size as dword integers
 
      push   ebp
@@ -72,26 +72,6 @@ r_phg_bf_line_z:
         mov      .y,ecx
         packssdw xmm2,xmm2
         movlps   .y_min,xmm2
-  ;      cmp      cx,.y_min
-   ;     jl       .end_line
-   ;     cmp      cx,.y_max
-   ;     jge      .end_line
-
-    ;    cmp      eax,ebx
-   ;     je       .end_line
-    ;    jl       @f
-    ;    xchg     eax,ebx
-    ;    movaps   xmm7,xmm0
-    ;    movaps   xmm4,xmm3
-    ;    movaps   xmm0,xmm1
-    ;    movaps   xmm1,xmm7
-    ;    movaps   xmm3,xmm5
-    ;    movaps   xmm5,xmm4
-   ;@@:
-    ;    cmp      ax,.x_max
-    ;    jge      .end_line
-    ;    cmp      bx,.x_min
-    ;    jle      .end_line
         movaps   .x_res,xmm6
         mov      ecx,.tex_x4
         shr      ecx,2
@@ -104,7 +84,7 @@ r_phg_bf_line_z:
         movaps   xmm7,[the_one]
         movlps   .the_one,xmm7
         movaps   .n1,xmm0
-   ;    movaps   .n2,xmm1
+
         mov      .lx1,eax
         mov      .lx2,ebx
 
@@ -161,38 +141,38 @@ r_phg_bf_line_z:
         sub       ecx,.lx1
         cld
    .ddraw:
-        movaps   xmm2,.tx1
-        push     ecx
-        movhlps  xmm7,xmm2
-        cmpnltss xmm7,dword[esi]
-        movd     eax,xmm7
-        or       eax,eax
-        jnz      .skip
-        xorps    xmm4,xmm4
-        cmp      [rph_bump_flag],0
-        je       @f
-        call     calc_r_phg_bumps
+        movaps    xmm2,.tx1
+        push      ecx
+        movhlps   xmm7,xmm2
+        cmpnltss  xmm7,dword[esi]
+        movd      eax,xmm7
+        or        eax,eax
+        jnz       .skip
+        xorps     xmm4,xmm4
+        cmp       [rph_bump_flag],0
+        je        @f
+        call      calc_r_phg_bumps
       @@:
-        xorps    xmm5,xmm5
-        movhlps  xmm7,xmm2
-        movss    [esi],xmm7
-        movaps   xmm7,.n1   ; xmm0
-        addps    xmm7,xmm4
-        mulps    xmm7,xmm7  ; normalize
-        haddps   xmm7,xmm7
-        haddps   xmm7,xmm7
-        rsqrtps  xmm7,xmm7
-        mulps    xmm7,.n1   ; xmm0
-        movaps   .cnv,xmm7
+        xorps     xmm5,xmm5
+        movhlps   xmm7,xmm2
+        movss     [esi],xmm7
+        movaps    xmm7,.n1   ; xmm0
+        addps     xmm7,xmm4
+        mulps     xmm7,xmm7  ; normalize
+        haddps    xmm7,xmm7
+        haddps    xmm7,xmm7
+        rsqrtps   xmm7,xmm7
+        mulps     xmm7,.n1   ; xmm0
+        movaps    .cnv,xmm7
 
-        movaps   xmm6,xmm2
-        minps    xmm6,.tex_m2  ;    float  TEX_X-2,TEX_Y-2
+        movaps    xmm6,xmm2
+        minps     xmm6,.tex_m2  ;    float  TEX_X-2,TEX_Y-2
         cvttps2dq xmm7,xmm6
-        cvtdq2ps xmm4,xmm7
-        subps    xmm6,xmm4
-        movlps   .xf,xmm6
-        xor      ecx,ecx
-        mov      eax,lights_aligned    ; global
+        cvtdq2ps  xmm4,xmm7
+        subps     xmm6,xmm4
+        movlps    .xf,xmm6
+        xor       ecx,ecx
+        mov       eax,lights_aligned    ; global
       .ag_l:
         push     ecx
         movaps   xmm2,.tx1
@@ -206,9 +186,7 @@ r_phg_bf_line_z:
         cmp      dword[ebx],-1
         je       .no_shd      ; light vector prependicular to screen
         push     esi edi
-;        mov      eax,.x_resr
         movhlps  xmm1,xmm2
-;        btr      eax,31
         mov      edi,.y
         imul     edi,.x_resr  ; reseted small texture bit
         add      edi,.lx1
@@ -225,7 +203,6 @@ r_phg_bf_line_z:
         or       ecx,ecx
         jnz      .in_shd
      .no_shd:
-        ;mov      eax,.z2
         xorps    xmm1,xmm1
         movaps   xmm0,[eax] ; calc multple lights
         mulps    xmm0,.cnv  ;.lv  ; last dword should be zeroed
@@ -308,11 +285,11 @@ ret
  ; uses:  xm7,6,3,4,1
         push      eax
         punpcklbw xmm7,xmm6
-       ; xm7: r1, r3, g1, g3, b1, b3, 00, 00 :: r2, r4, g2, g4, b2, b4, 00, 00  as bytes
+        ; xm7: r1, r3, g1, g3, b1, b3, 00, 00 :: r2, r4, g2, g4, b2, b4, 00, 00  as bytes
         movhlps   xmm6,xmm7
         punpcklbw xmm7,xmm6
         mov       eax,1.0
-       ; xm7: r1, r2, r3, r4, g1, g2, g3, g4, b1, b2, b3, b4 00, 00, 00, 00 as bytes
+        ; xm7: r1, r2, r3, r4, g1, g2, g3, g4, b1, b2, b3, b4 00, 00, 00, 00 as bytes
         movaps    xmm6,xmm7
         movhlps   xmm4,xmm7
         psrldq    xmm6,4
@@ -326,25 +303,25 @@ ret
         punpcklwd xmm6,xmm3
         punpcklwd xmm4,xmm3
 
-     ; calc w .........
-        movlps   xmm3,[esp]  ;  broadcasted dword 1.0
+        ; calc w .........
+        movlps    xmm3,[esp]  ;  broadcasted dword 1.0
         cvtdq2ps  xmm7,xmm7
-     ;   movaps   xmm1,.xf
-        subps    xmm3,xmm1 ;[xf]
-        cvtdq2ps xmm6,xmm6
-        movlhps  xmm3,xmm1 ;[xf]
-        cvtdq2ps xmm4,xmm4
-        movaps   xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
-        shufps   xmm3,xmm3,10001000b
-        shufps   xmm1,xmm1,11110101b
-        mulps    xmm3,xmm1
-        add      esp,8
-        dpps     xmm7,xmm3,11110001b
-        dpps     xmm6,xmm3,11110010b
-        dpps     xmm4,xmm3,11110100b
-        orps     xmm7,xmm6
-        pop      eax
-        orps     xmm7,xmm4
+        ; movaps   xmm1,.xf
+        subps     xmm3,xmm1 ;[xf]
+        cvtdq2ps  xmm6,xmm6
+        movlhps   xmm3,xmm1 ;[xf]
+        cvtdq2ps  xmm4,xmm4
+        movaps    xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
+        shufps    xmm3,xmm3,10001000b
+        shufps    xmm1,xmm1,11110101b
+        mulps     xmm3,xmm1
+        add       esp,8
+        dpps      xmm7,xmm3,11110001b
+        dpps      xmm6,xmm3,11110010b
+        dpps      xmm4,xmm3,11110100b
+        orps      xmm7,xmm6
+        pop       eax
+        orps      xmm7,xmm4
     ;    mulps    xmm7,xmm3
     ;    mulps    xmm6,xmm3
     ;    mulps    xmm4,xmm3

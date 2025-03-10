@@ -2,9 +2,9 @@
 draw_thread:        ; in: ebx - thread number; 0 - first thread
     push   ebp
     mov    ebp,esp
-    sub    esp,340
+    sub    esp,410
     and    ebp,-16
-    sub    ebp,128+16  ; to increase amount of short local variables adresses
+    sub    ebp,128+32  ; to increase amount of short local variables adresses
  ;   include "labs.inc"
 
    .x_min           equ word[ebp-2]
@@ -568,6 +568,6 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     add       esi,12
     loop      .again_vert
  .the_end:
-    add       esp,340
+    add       esp,410
     pop       ebp
 ret

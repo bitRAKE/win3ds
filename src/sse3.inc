@@ -123,7 +123,20 @@ macro dpps arg1,arg2,arg3
       end if
 }
 
+macro pcmpgdq arg1,arg2
+{
 
+      push     eax
+      pcmpeqd  arg1,arg2
+      movmskps eax,arg1
+      or       eax,11b
+      cmp      eax,11b
+      je       .yes_pcmeqdq
+      xorps    arg1,arg1
+    .yes_pcmeqdq:
+      pop      eax
+
+}
 macro popcnt   arg1,arg2
 {
 

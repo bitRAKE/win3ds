@@ -22,7 +22,7 @@ write_text1:
       mov    ebp, esp
       push   eax
       mov    eax,font_tab2 + 62
-      cmp    [menu_data+8],word 20
+      cmp    [menu_data+7],word 20
       cmovne edx,[i9]
       cmovne ebx,eax     ; small font cause
       push   ebx
@@ -73,7 +73,7 @@ write_text1:
       add    .x,8         ; 8 points of the screen
       cmp    [esi],byte 0
       jne    .decode  ; next char ?
-      mov   esp,ebp
+      mov    esp,ebp
       popad
 ret
 ;====================================================================
@@ -83,21 +83,21 @@ write_frame:
     ; ebx  -  y2 shl 16 + y1
     ; xmm6 -  min x, min y
     ; xmm7 -  max x, max y
-     .ymn  equ  [ebp-4]
-     .xmn  equ  [ebp-8]
-     .ymx  equ  [ebp-12]
-     .xmx  equ  [ebp-16]
-     .max  equ  [ebp-20]
-     .min  equ  [ebp-24]
-     .dx   equ  [ebp-28]
-     .dy   equ  [ebp-32]
-     .ptr  equ  [ebp-36]
-     .col  equ  [ebp-40]
-     .width equ [ebp-44]
+     .ymn   equ  [ebp-4]
+     .xmn   equ  [ebp-8]
+     .ymx   equ  [ebp-12]
+     .xmx   equ  [ebp-16]
+     .max   equ  [ebp-20]
+     .min   equ  [ebp-24]
+     .dx    equ  [ebp-28]
+     .dy    equ  [ebp-32]
+     .ptr   equ  [ebp-36]
+     .col   equ  [ebp-40]
+     .width equ  [ebp-44]
      push      ebp
      mov       ebp,esp
      sub       esp,50
-     movups   .width,xmm4
+     movups    .width,xmm4
      xorps     xmm0,xmm0
      push      ebx eax
      movlps    xmm3,[esp]
@@ -123,8 +123,8 @@ write_frame:
      pminsw    xmm2,xmm1
      punpcklwd xmm3,xmm0
      punpcklwd xmm2,xmm0
-     movlps      .xmn,xmm2
-     movlps      .xmx,xmm3
+     movlps    .xmn,xmm2
+     movlps    .xmx,xmm3
 
      mov       ecx,.xmx
      sub       ecx,.xmn

@@ -1,6 +1,6 @@
 ; tesselation related procs..
 ;============================================================
-triangulize_all_faces:     ;; tesselate tris
+triangulize_all_faces:    ;; tesselate tris
 ; if eax = 'tiv' - teslate tris with at last one edge
 ; that intersect other tri and at last one inner vertex
 ; if ebx = 'chun' - tesllate separate chunk, and ecx = chunk id number
@@ -41,10 +41,15 @@ triangulize_all_faces:     ;; tesselate tris
      push     ebp
      mov      ebp,esp
      sub      esp,150
+   ;  xor      eax,eax
+   ;  call     do_edges_list_ch
+
+
+
      mov      .chunkY,ebx
      mov      .chu_no,ecx
      cld
-     lea      esi,[points_count_var]  ; [triangles_normals_ptr]
+     lea      esi,[points_count_var]
      lea      edi,.points_count_var
      mov      ecx,8
      rep      movsd
@@ -59,7 +64,7 @@ triangulize_all_faces:     ;; tesselate tris
      je       .end_aa
      cmp      [inner_vert_ptr],ebx
      je       .end_aa
-  .anonym:
+   .anonym:
      mov      ebx,.edges_count
      shl      ebx,4
      add      ebx,60
@@ -76,12 +81,12 @@ triangulize_all_faces:     ;; tesselate tris
      mov      .ptr,eax
      mov      eax,.edges_count
      add      eax,.points_count_var
-     mov      .new_vcnt,eax    ; all vertices count
+     mov      .new_vcnt,eax      ; all vertices count
      add      eax,10
      shl      eax,2
      lea      eax,[eax*3]
      malloc   eax
-     mov      .new_vert_ptr,eax              ; new vertices and old vertices
+     mov      .new_vert_ptr,eax  ; new vertices and old vertices
 
      mov      eax,.triangles_count_var
      lea      eax,[eax*3]
@@ -94,7 +99,7 @@ triangulize_all_faces:     ;; tesselate tris
      mov      esi,.edges_ptr
      xor      ecx,ecx
      xorps    xmm0,xmm0
-  .anonym1:
+   .anonym1:
      mov      eax,ecx
      movsd
      stosd
@@ -106,19 +111,19 @@ triangulize_all_faces:     ;; tesselate tris
      ;sort pivot table           - sort by qsort !!
      mov       esi,.piv
      mov       edi,.piv2
-     mov       .endt,esi          ; calc end of  .piv
+     mov       .endt,esi         ; calc end of  .piv
      mov       ecx,.edges_count
      add       ecx,ecx
      mov       eax,ecx
      shl       eax,3
      add       .endt,eax
-     call      sort_hybrid1   ; sort.inc
+     call      sort_hybrid       ; sort.inc
      ;make _ptr list
      mov    esi,.piv
      mov    edi,.ptr
-  .bas:
+   .bas:
      mov    ebx,esi   ; base
-  .nob:               ; no base
+   .nob:              ; no base
      cmp    esi,.endt
      ja    .enn
      mov    eax,[esi]
@@ -135,13 +140,13 @@ triangulize_all_faces:     ;; tesselate tris
      cmp    esi,.endt
      jna    .nob
 
-  .enn:
+   .enn:
      mov      ecx,.points_count_var
      mov      esi,.points_r_ptr
      mov      edi,.new_vert_ptr ;eax
      mov      ebx,matrix_scaled
      cld
-     call     rotary                     ; for extra accurate
+     call     rotary              ; for extra accurate
      cvtdq2ps xmm3,[xxadd]
      andps    xmm3,[zero_hgst_dd]
      mov      ecx,.points_count_var
@@ -155,15 +160,15 @@ triangulize_all_faces:     ;; tesselate tris
      mov      edi,.points_count_var
      imul     edi,12
      add      edi,.new_vert_ptr
-     mov      esi,.edges_ptr              ; calc all new vertices
-     mov      ecx,.edges_count            ; every possible vert
-     mov      eax,0.5                     ; even if one chunk/selected fragment
-                                          ; tesselation  ...
-     movd     xmm0,eax                    ; Proc need correct edges list to properly
-     shufps   xmm0,xmm0,0                 ; work
+     mov      esi,.edges_ptr      ; calc all new vertices
+     mov      ecx,.edges_count    ; every possible vert
+     mov      eax,0.5             ; even if one chunk/selected fragment
+                                  ; tesselation  ...
+     movd     xmm0,eax            ; Proc need correct edges list to properly
+     shufps   xmm0,xmm0,0         ; work
      cld
      mov     edx,.new_vert_ptr
-  .calc_mid_vert:
+   .calc_mid_vert:
      lodsd
      xchg     eax,ebx
      lodsd
@@ -195,12 +200,12 @@ triangulize_all_faces:     ;; tesselate tris
      mov      .n_tri_cnt,esi
      mov      esi,.new_tri
      xor      ecx,ecx
-  .chck:
+   .chck:
      push     ecx
      mov      .tri_index,ecx
      push     esi
-     cmp      [tes_mod_flag],1  ; test if check  - 'in teslate area'
-     je       .in_area          ; no ?
+     cmp      [tes_mod_flag],1 ; test if check  - 'in teslate area'
+     je       .in_area         ; no ?
 
      mov      eax,[esi]
      mov      ebx,[esi+4]
@@ -233,7 +238,7 @@ triangulize_all_faces:     ;; tesselate tris
      and      eax,11b
      cmp      eax,11b
      je       .in_area
-  .chck_nx:
+   .chck_nx:
      pop      esi
      pop      ecx
      add      esi,12
@@ -241,8 +246,8 @@ triangulize_all_faces:     ;; tesselate tris
      cmp      ecx,.triangles_count_var
      jnz      .chck
      jmp      .fin1
-  .in_area:   ; whole tri in teslate area
-     cmp      .chunkY,'chun'  ; only one chunk tesselation ??
+   .in_area:   ; whole tri in teslate area
+     cmp      .chunkY,'chun' ; only one chunk tesselation ??
      jne      @f
      mov      eax,.tri_index
      add      eax,eax
@@ -250,14 +255,14 @@ triangulize_all_faces:     ;; tesselate tris
      movzx    eax,word[eax]
      cmp      eax,.chu_no
      jne      .chck_nx
-  @@:
+   @@:
      mov      eax,ecx
      cmp      .tiv,1
-     jne      .nxxx           ; tiv -  checking ??
-     movups   xmm1,[esi]      ; TIV - tri with at last one intersected edge and
-                              ; with at last one inner vertex
+     jne      .nxxx       ; tiv -  checking ??
+     movups   xmm1,[esi]  ; TIV - tri with at last one intersected edge and
+                          ; with at last one inner vertex
      mov      ecx,3
-  .back:
+   .back:
      movd     ebx,xmm1
      mov      edx,ebx
      shr      edx,3
@@ -280,40 +285,40 @@ triangulize_all_faces:     ;; tesselate tris
    .fwd:
      ; search for correct ed index
      movd      xmm7,esi
-     movups    xmm0,[esi]        ;  edges
+     movups    xmm0,[esi]      ; edges
      movups    xmm1,[esi]
      shufps    xmm1,xmm1,11001001b
-     movss     .endin,xmm1       ; end index
+     movss     .endin,xmm1     ; end index
      mov       ecx,3
    .in1a:
      mov      .cnt1,ecx
    .nxv:
-     movss    .endin,xmm1      ; end index
+     movss    .endin,xmm1  ; end index
      movd     eax,xmm0
-  ;  mov      eax,[esi]        ; esi - vert index
+  ;  mov      eax,[esi]    ; esi - vert index
      shl      eax,2
-     add      eax,.ptr         ; eax -  addr in pivot table
-                               ; ptr to all edges with this vert
+     add      eax,.ptr     ; eax -  addr in pivot table
+                           ; ptr to all edges with this vert
      mov      edi,[eax]
-  .pi:                         ; search for edge
-     mov      ebx,[edi+4]      ; ebx - ed index
+   .pi:                    ; search for edge
+     mov      ebx,[edi+4]  ; ebx - ed index
      shl      ebx,3
      add      ebx,.edges_ptr
      mov      ecx,2
-  .cm:
-     mov      edx,[ebx]        ; ebx - vert index
-     ;cmp      edx,[esi]       ; 1st index - first index is for sure
+   .cm:
+     mov      edx,[ebx]    ; ebx - vert index
+     ;cmp      edx,[esi]   ; 1st index - first index is for sure
      ;je       .ok1
-     cmp      edx,.endin   ;[esi+4]      ; 2cond
+     cmp      edx,.endin   ; [esi+4]      ; 2cond
      je       .ok1
-     ;cmp     edx,[esi+8]      ; 3dr
+     ;cmp     edx,[esi+8]  ; 3dr
      ;je      .ok1
      add      ebx,4
      loop     .cm
-     mov      ecx,[edi]        ; [edi] - vert index
+     mov      ecx,[edi]    ; [edi] - vert index
      add      edi,8
      cmp      ecx,[edi]
-     je       .pi              ; next pos in pivot table
+     je       .pi          ; next pos in pivot table
      jmp      .fin1
      int3  ;sth wrong
    .ok1:
@@ -339,7 +344,7 @@ triangulize_all_faces:     ;; tesselate tris
      jne      .yes_inters
      mov      ecx,3
      movups   xmm4,.index1
-  .bbbbb:
+   .bbbbb:
      movd     edx,xmm4
      sub      edx,eax
      mov      ebx,edx
@@ -351,7 +356,7 @@ triangulize_all_faces:     ;; tesselate tris
      psrldq   xmm4,4
      loop     .bbbbb
      jmp      .chck_nx
-  .yes_inters:
+   .yes_inters:
      mov      edi,.end_new_tri
      movd     esi,xmm7
      ; mov      eax,.tri_index
@@ -371,11 +376,11 @@ triangulize_all_faces:     ;; tesselate tris
      mov      eax,.index3
      stosd
      xchg     edi,esi
-     mov      eax,.index1         ;               x4
-     stosd                        ;              /  \
-     mov      eax,.index2         ;           in1 -- in3
-     stosd                        ;            / \  /  \
-     mov      eax,.index3         ;           x5-in2 - x6
+     mov      eax,.index1   ;        x4
+     stosd                  ;       /  \
+     mov      eax,.index2   ;    in1 -- in3
+     stosd                  ;     / \  /  \
+     mov      eax,.index3   ;    x5-in2 - x6
      stosd
      mov      eax,.index1
      stosd
@@ -392,14 +397,14 @@ triangulize_all_faces:     ;; tesselate tris
      mov      .end_new_tri,edi
      add      .n_tri_cnt,3
      jmp      .chck_nx
-  .fin1:
+   .fin1:
      ;reverse points_rotated to points_r
      xorps    xmm0,xmm0
      cvtdq2ps xmm3,[xxadd]
      movlhps  xmm3,xmm0
      mov      edi,.new_vert_ptr
-     mov      ecx,.new_vcnt    ; vert number
-  @@:
+     mov      ecx,.new_vcnt     ; vert number
+   @@:
      movlps   xmm0,[edi]
      subps    xmm0,xmm3
      movlps   [edi],xmm0
@@ -408,7 +413,7 @@ triangulize_all_faces:     ;; tesselate tris
      mov      esi,matrix_scaled
      lea      edi,.mx
      call     reverse_mx_3x3
-     mov      esi,.new_vert_ptr    ; reverse transform tri area
+     mov      esi,.new_vert_ptr ; reverse transform tri area
      lea      ebx,.mx
      mov      edi,esi
      mov      ecx,.new_vcnt
@@ -423,7 +428,7 @@ triangulize_all_faces:     ;; tesselate tris
      mov      ebx,.n_tri_cnt
      ;mov     [points_count_var],ecx
      add      ebx,[triangles_count_var]
-  .end_aa:
+   .end_aa:
      mov      esp,ebp
      pop      ebp
 ret
@@ -443,13 +448,13 @@ remove_unused_verticesB:
       push  ebp
       mov   ebp,esp
       sub   esp,40
-     .triangles_ptr           equ [ebp-4]
-     .points_ptr              equ [ebp-8]
-     .triangles_count         equ [ebp-12]
-     .points_count            equ dword[ebp-16]
-     .triangles_pivot         equ dword[ebp-20]
-     .triangles_pivot2        equ dword[ebp-24]
-     .end_tri_pivot           equ dword[ebp-28]
+     .triangles_ptr       equ [ebp-4]
+     .points_ptr          equ [ebp-8]
+     .triangles_count     equ [ebp-12]
+     .points_count        equ dword[ebp-16]
+     .triangles_pivot     equ dword[ebp-20]
+     .triangles_pivot2    equ dword[ebp-24]
+     .end_tri_pivot       equ dword[ebp-28]
 
       prompt   prompt_unused_vert
 
@@ -488,21 +493,21 @@ remove_unused_verticesB:
       stosd
       movsd
       stosd
-      add      eax,12     ; eax - addres to  tri
+      add      eax,12      ; eax - addres to  tri
       loop     @b
-      mov      ecx,.triangles_count ;.triangles_count
+      mov      ecx,.triangles_count
       lea      ecx,[ecx*3]
       mov      esi,.triangles_pivot
       mov      edi,.triangles_pivot2
-      call     sort_hybrid1
+      call     sort_hybrid
       ; search for distinct
       ; for all tris with old distinct index - xchg with new
       mov      esi,.triangles_pivot
-      xor      ecx,ecx    ; ecx - new index
+      xor      ecx,ecx     ; ecx - new index
       cld
-  .nx_index:
+   .nx_index:
       movd     xmm0,esi
-  @@:
+   @@:
       cmp      esi,.end_tri_pivot
       jae      .en
       lodsd
@@ -510,7 +515,7 @@ remove_unused_verticesB:
       cmp      esi,.end_tri_pivot
       jae      .en
       cmp      eax,[esi]
-      jne      .xchg_in     ; xchg indexes
+      jne      .xchg_in    ; xchg indexes
       cmp      esi,.end_tri_pivot
       jne      @b
    .nx_tri:
@@ -518,7 +523,7 @@ remove_unused_verticesB:
       jna      .nx_index
       jmp      .en
       ; I xchg EVERY index  to keep simplicity
-  .xchg_in:
+   .xchg_in:
       mov      edx,eax     ; edx curr 'old' index
       push     esi
       movd     esi,xmm0
@@ -550,31 +555,31 @@ remove_unused_verticesB:
       cmp      [eax],edx
       jne      @f
       mov      [eax],ecx  ;ecx curr 'new'  index
-    @@:
+   @@:
       cmp      [eax+4],edx
       jne      @f
       mov      [eax+4],ecx
-    @@:
+   @@:
       cmp      [eax+8],edx
       jne      @f
       mov      [eax+8],ecx
-    @@:            ; now I just putted new index - 'ecx' instedad old 'edx'
+   @@:            ; now I just putted new index - 'ecx' instedad old 'edx'
       jmp      .cure_old
 
-  .next2:
+   .next2:
       mov      esi,edx
       imul     esi,12
-      add      esi,.points_ptr         ; triangles_ptr
+      add      esi,.points_ptr
       mov      edi,ecx
       imul     edi,12
-      add      edi,.triangles_pivot2   ; .new_points
+      add      edi,.triangles_pivot2  ; .new_points
       movsd
       movsd
       movsd
       pop      esi
       inc      ecx
       jmp      .nx_tri
-    .en:
+   .en:
       mov      [points_count_var],ecx
       mfree    .triangles_pivot
       mfree    .points_ptr

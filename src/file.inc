@@ -353,8 +353,8 @@ open_file:
    push     ebp
    mov      ebp,esp
    sub      esp,80
-   movups  .File_ptr,xmm0
-   mov     .ofn,ecx
+   movups   .File_ptr,xmm0
+   mov      .ofn,ecx
    mov      ebx,.File_ptr
 ;   mfree    [ebx]
 
