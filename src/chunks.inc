@@ -22,6 +22,9 @@ mirror_chunk:
                 .new_vert   equ dword[ebp-32]
                 .new_tris   equ dword[ebp-36]
                 .mxx        equ [ebp-80]
+                cmp       eax,[chunks_count]
+                jg        .end
+
                 push      eax        ; cur ch
                 push      [points_count_var]
                 mov       esi,[chunks_ptr]
@@ -194,6 +197,7 @@ mirror_chunk:
                 call     rotary
                 push     .new_vert
                 pop      [points_r_ptr]
+              .end:
                 mov     esp,ebp
                 pop     ebp
                 ret
@@ -1001,7 +1005,7 @@ detect_chunks:
                 mov     ebx,[points_r_ptr]
                 mov     ecx,[triangles_count_var]
                 mov     edx,[points_count_var]
-                call    remove_unused_verticesB
+                call    remove_unused_vertices
                 mov     [points_count_var],ecx
                 prompt  prompt_det_chunks1 ; macro
                 mov     ebx,[triangles_count_var]
@@ -1074,7 +1078,7 @@ detect_chunks:
                 mov     ebx,[points_r_ptr]
                 mov     ecx,[triangles_count_var]
                 mov     edx,[points_count_var]
-                call    remove_unused_verticesB
+                call    remove_unused_vertices
                 mov     [points_count_var],ecx
                 mov     ecx,[triangles_count_var]
                 lea     ecx,[ecx*3]

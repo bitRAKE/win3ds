@@ -1,3 +1,190 @@
+if 0
+img_txt_bin:
+       .ptr       equ      [ebp-4]
+       .file_size equ dword[ebp-8]
+       .data_size equ dword[ebp-12]
+       .string    equ [ebp-70]
+       push      ebp
+       mov       ebp,esp
+       sub       esp,90
+      
+       malloc    90000
+       mov       .ptr,eax
+       mov       edi,eax
+       mov       esi,img_txt
+       mov       ecx,img_txt_size
+       int3
+       cld
+     .ll2:  
+       push      edi
+       lea       edi,.string
+     .ll:
+       lodsb
+       stosb
+       cmp       al,' '
+       je        .conv
+       loop      .ll
+       jmp       .en1
+     .conv:
+       mov       ebx,edi
+       sub       ebx,2
+       push      ecx esi
+       call      ascii_to_integer
+       pop       esi ecx
+       mov       eax,edx
+       pop       edi
+       stosb
+       loop      .ll2
+       jmp       .en
+     .en1:
+       pop       edi
+     .en:
+       int3
+       sub       edi,   .ptr
+       mov       edx,   .ptr
+       movups    xmm0,[edx]
+       mov       eax,   bin_img_file_name
+       mov       ecx,   edi ;   img_txt_size
+       call      save_fileA
+       mfree     .ptr      
+       mov       esp,ebp
+       pop       ebp
+ret
+end if
+if 0
+save_bezier_rects:
+; convert sequences 16 bit words  
+; into 9 bit 
+       .ptr       equ      [ebp-4]
+       .file_size equ dword[ebp-8]
+       .data_size equ dword[ebp-12]
+       
+       push     ebp
+       mov      ebp,esp
+       sub      esp,28
+      
+       malloc    30000
+       mov       .ptr,eax
+       mov       edi,eax
+       xor       eax,eax
+       mov       ecx,6000
+       cl
+       rep       stosd
+       mov       esi,  tspoon_rect
+       mov       ecx,(32+26+16+6)*2
+       ; 256 words into 256+(256/8) bytes 
+       mov       eax,((32+26+16+6)*18)  ;+((32+26+16+6)) + 1  
+       mov       .file_size, eax
+       mov       edi,  .ptr
+     .ll:
+       movups    xmm1,[esi]
+       ; i will pack to 9 bits per single value
+       push      ecx
+       xor       ecx,ecx
+      @@: 
+       movd      eax,xmm1
+       and       eax,0x1ff
+       psrldq    xmm1,2 
+       shl       eax,cl
+       or        [edi],eax
+       inc       edi
+       inc       cl
+       cmp       cl,8
+       jnz       @b
+       pop       ecx
+       inc       edi       
+       add       esi,16 ; 8 words at once
+       loop      .ll
+       
+       xor       eax,eax
+       mov       [edi],eax
+       
+       mov      edx,   .ptr
+       mov      eax,   bez_file_name
+       mov      ecx,   .file_size
+       call     save_fileA
+       mfree    .ptr      
+       mov      esp,ebp
+       pop      ebp
+ret
+end if
+;===============================
+if 0
+save_bezier:
+; convert sequences of 32 bit floats 
+; into 11 bit unsigned int
+; esi = source of bunch dwords
+; edi = destination
+       .ptr       equ      [ebp-4]
+       .file_size equ dword[ebp-8]
+       .data_size equ dword[ebp-12]
+       
+       push     ebp
+       mov      ebp,esp
+       sub      esp,28
+      
+       malloc    30000
+       mov       .ptr,eax
+       mov       edi,eax
+       xor       eax,eax
+       mov       ecx,4000
+       cld
+       rep       stosd
+       mov       eax,  1000
+       cvtsi2ss  xmm2, eax
+       shufps    xmm2, xmm2,0
+       mov       eax,  1010
+       cvtsi2ss  xmm3, eax
+       shufps    xmm3, xmm3,0
+       mov       esi,  tspoon_nodes
+       mov       ecx,  ((256 + 251 + 306 + 56)*3/8) + 1 
+       mov       eax,  0xe10 
+       mov       .file_size, eax 
+       mov        edi,  .ptr
+     .ll:
+       movups    xmm0, [esi]
+       mulps     xmm0, xmm2
+       addps     xmm0, xmm3
+       movups    xmm4, [esi+16]
+       mulps     xmm4, xmm2
+       addps     xmm4, xmm3
+       cvtps2dq  xmm4, xmm4
+       packusdw  xmm4, xmm4
+             
+       cvtps2dq  xmm1, xmm0
+       packusdw  xmm1, xmm1
+       movlhps   xmm1, xmm4
+       ; i will pack to 11 bits per single value
+       push      ecx
+       xor       ecx,ecx
+      @@: 
+       movd      eax,xmm1
+       and       eax,0x7ff
+       psrldq    xmm1,2 
+       shl       eax,cl
+       or        [edi],eax
+       inc       edi
+       add       ecx,3
+       cmp       ecx,24
+       jnz       @b
+       pop       ecx
+       add       edi,3     
+       add       esi,32
+       loop      .ll
+       
+       xor      eax,eax
+       mov       [edi],eax
+
+       mov      edx,   .ptr
+       mov      eax,   bez_file_name
+       mov      ecx,   .file_size
+       call     save_fileA
+       mfree    .ptr      
+       mov      esp,ebp
+       pop      ebp
+ret
+end if
+;======================================================
 save_wav:
 ; in:
 ;  eax = amplitude factor
@@ -800,6 +987,7 @@ save_chunks_file:
        pop       ebp
 ret
 ;===================================================================================
+;===================================================================================
 save3ds:
        pushad
        mov      ebp,esp
@@ -1150,91 +1338,91 @@ write_asc:
        ;=============================================================
        ;================vertex list parser===========================
        ;=============================================================
-       xor   ecx,ecx
+       xor    ecx,ecx
      .again_vertex:
-       push  ecx
-       mov   esi,asc_one_vertex_formula
+       push   ecx
+       mov    esi,asc_one_vertex_formula
      @@:
        lodsb
-       cmp   al,1
-       jz    @f
+       cmp    al,1
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
-       mov   eax,ecx
-       push  esi
-       mov   esi,edi
-       call  itoa
-       pop   esi
-       inc   esi
-       xor   ebx,ebx
+       mov    eax,ecx
+       push   esi
+       mov    esi,edi
+       call   itoa
+       pop    esi
+       inc    esi
+       xor    ebx,ebx
        .next_vertex_coef:
-       push  ebx
+       push   ebx
      @@:
        lodsb
-       cmp   al,1
-       jz    @f
+       cmp    al,1
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
-       push  esi ecx
-       lea   esi,[ecx*3]
-       shl   esi,2
-       add   esi,[points_r_ptr]
-       add   esi,ebx
-       mov   ecx,7
-       call  ftoa
-       pop   ecx esi
-       pop   ebx
-       add   ebx,4
-       cmp   ebx,12
-       jnz   .next_vertex_coef
+       push   esi ecx
+       lea    esi,[ecx*3]
+       shl    esi,2
+       add    esi,[points_r_ptr]
+       add    esi,ebx
+       mov    ecx,7
+       call   ftoa
+       pop    ecx esi
+       pop    ebx
+       add    ebx,4
+       cmp    ebx,12
+       jnz    .next_vertex_coef
      @@:
        lodsb
-       cmp   al,1
-       jz    @f
+       cmp    al,1
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
-       pop   ecx
-       inc   ecx
-       cmp   ecx,.pccv
-       jnz   .again_vertex
-       mov   esi,asc_face_list_header
+       pop    ecx
+       inc    ecx
+       cmp    ecx,.pccv
+       jnz    .again_vertex
+       mov    esi,asc_face_list_header
      @@:
        lodsb
-       cmp   al,1      ; all face header
-       jz    @f
+       cmp    al,1      ; all face header
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
        ;=====================================
        ; ==============face list parser======
        ;=====================================
-       xor   ecx,ecx
+       xor    ecx,ecx
      .again_face:
-       push  ecx
-       mov   .counter,ecx
-       mov   esi,asc_one_face_formula
+       push   ecx
+       mov    .counter,ecx
+       mov    esi,asc_one_face_formula
      @@:
        lodsb
-       cmp   al,1
-       jz    @f
+       cmp    al,1
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
-       mov   eax,ecx
-       push  esi
-       mov   esi,edi
-       call  itoa
-       pop   esi
-       inc   esi
+       mov    eax,ecx
+       push   esi
+       mov    esi,edi
+       call   itoa
+       pop    esi
+       inc    esi
      @@:
        lodsb
-       cmp   al,1
-       jz    @f
+       cmp    al,1
+       jz     @f
        stosb
-       jmp   @b
+       jmp    @b
      @@:
        xor    ebx,ebx
      .next_face_index:

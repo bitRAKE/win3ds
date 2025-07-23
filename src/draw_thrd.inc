@@ -1,22 +1,23 @@
 ; render calling loop routines
+; grd, grd tex, point light, flat and all edges only models
 draw_thread:        ; in: ebx - thread number; 0 - first thread
     push   ebp
     mov    ebp,esp
-    sub    esp,410
+    sub    esp,394
     and    ebp,-16
-    sub    ebp,128+32  ; to increase amount of short local variables adresses
+    sub    ebp,128+16  ; to increase amount of short local variables adresses
  ;   include "labs.inc"
 
-   .x_min           equ word[ebp-2]
-   .x_max           equ word[ebp-4]
-   .y_min           equ [ebp-6]
-   .y_max           equ [ebp-8]
-   .y_max_draw_thrd equ [ebp-8]
-   .zz3             equ [ebp-12]
-   .zz2             equ [ebp-14]
-   .zz1             equ [ebp-16]
-   .pack2           equ [ebp-32]
-
+   .x_min           equ word [ebp-2]
+   .x_max           equ word [ebp-4]
+   .y_min           equ      [ebp-6]
+   .y_max           equ      [ebp-8]
+   .y_max_draw_thrd equ      [ebp-8]
+   .zz3             equ      [ebp-12]
+   .zz2             equ      [ebp-14]
+   .zz1             equ      [ebp-16]
+   .pack2           equ      [ebp-32]
+                                       ; - 36
    .line_call       equ       [ebp-40]
    .en_draw         equ dword [ebp-44]
    .third_p_index   equ       [ebp-48]
@@ -25,7 +26,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
    .thread_no       equ dword [ebp-60]
 
    .scr             equ dword [ebp-64] ;  \
-   .zbuf            equ dword [ebp-68] ;  | > dont change order - line fctions!!
+   .zbuf            equ       [ebp-68] ;  | > dont change order - line fctions!!
    .line_tex_ptr    equ dword [ebp-72] ;  |           ; cover .in1
    .width           equ       [ebp-76] ;  /           ; cover .in2
    .line_horiz      equ       [ebp-80]                ; cover .in3
@@ -37,38 +38,40 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
    .xy1             equ        ebp-96
 
    .zer_hgst        equ       [ebp-112]
-   .pack1           equ       [ebp-128]   ; min max compare
+   .tex_size        equ dword [ebp-116]
+   .tex_x4          equ dword [ebp-120]
+   .tex_shift       equ dword [ebp-124]
+   .hline_call      equ       [ebp-128]
+
+
+   .correct_texf    equ       [ebp]
    .mask255f        equ       [ebp+16]
-   .draw_flag       equ       [ebp+32]
-   .shadow_flag     equ byte  [ebp+33]
+   .draw_flag       equ       [ebp+32] ; \  not xchg
+   .shadow_flag     equ byte  [ebp+33] ; /  order
    .culling_flag    equ byte  [ebp+34]
+                                       ; + 36
    .xres            equ       [ebp+38]
    .yres            equ word  [ebp+40]
+                                       ; + 44
+   .pack1           equ       [ebp+48] ; min max compare
 
-   .correct_texf    equ       [ebp+48]
+   .tri_nor_rotated_ptr  equ dword[ebp+64]
+   .points_normals_ptr   equ dword[ebp+68]
+   .points_count_var     equ dword[ebp+72]
+   .triangles_count_var  equ dword[ebp+76]
+   .points_r_ptr         equ dword[ebp+80]
+   .triangles_ptr        equ dword[ebp+84]
+   .por                  equ dword[ebp+88]
+   .pnr                  equ dword[ebp+92]
+   .edges_ptr            equ dword[ebp+96]
+   .edges_count          equ dword[ebp+100]
+   .edge_s_d_ptr         equ dword[ebp+104]
+   .screen_ptr           equ      [ebp+108]
+   .Zbuffer_ptr          equ dword[ebp+112]
+   .slices_counter_ptr   equ dword[ebp+116]
+   .slices_ptrs_buff_ptr equ dword[ebp+120]
+   .tex_points_f_ptr     equ dword[ebp+124]
 
-
-   .triangles_normals_rotated_ptr equ dword[ebp+64]
-   .points_normals_ptr            equ dword[ebp+68]
-   .points_count_var      equ dword[ebp+72]
-   .triangles_count_var   equ dword[ebp+76]
-   .points_r_ptr          equ dword[ebp+80]
-   .triangles_ptr         equ dword[ebp+84]
-   .por                   equ dword[ebp+88]
-   .pnr                   equ dword[ebp+92]
-   .edges_ptr             equ dword[ebp+96]
-   .edges_count           equ dword[ebp+100]
-   .edge_s_d_ptr          equ dword[ebp+104]
-   .screen_ptr            equ dword[ebp+108]
-   .Zbuffer_ptr           equ dword[ebp+112]
-   .slices_counter_ptr    equ dword[ebp+116]
-   .slices_ptrs_buff_ptr  equ dword[ebp+120]
-   .tex_points_f_ptr      equ dword[ebp+124]
-   .glass_tex_tri         equ dword[ebp+128]
-   .hline_call            equ      [ebp+132]
-   .tex_shift             equ dword[ebp+136]
-   .tex_x4                equ dword[ebp+140]
-   .tex_size              equ dword[ebp+144]
 
 
     mov       .hline_call,dword horizontal_tex_grd_line
@@ -85,15 +88,13 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
  .txb:
     cld
     lea        esi,[triangles_normals_rotated_ptr]
-    lea        edi,.triangles_normals_rotated_ptr
+    lea        edi,.tri_nor_rotated_ptr
     mov        ecx,16
     movaps     xmm0,[correct_texf]
     rep        movsd
-    mov        .glass_tex_tri, glass_tex_tri
     mov        .thread_no,ebx
     mov        .en_draw,.end_draw
     movaps     .correct_texf,xmm0
-
     pcmpeqd    xmm0,xmm0
     psrldq     xmm0,4
     movaps     .zer_hgst,xmm0
@@ -104,32 +105,25 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        dh,[shadow_flag]
     mov        dl,[draw_flag]
     mov        al,[culling_flag]
-    push       .screen_ptr
-    pop        .scr
-    push       .Zbuffer_ptr
-    pop        .zbuf
+    movlps     xmm0,.screen_ptr
+    shufps     xmm0,xmm0,11110001b
+    movlps     .zbuf,xmm0
     ; line call pack of pointers/values
-    push       dword [xres_vard]
-
-    pop        dword .xres
+    movlps     xmm1,[xres_vard]
+    movss      .xres,xmm1
     mov        .culling_flag,al
-;    mov        .shadow_flag,dh
+;   mov        .shadow_flag,dh
     mov        .draw_flag,dx
     cld
-    cmp        dl,14
-    je         .draw_vertices
+    xorps      xmm4,xmm4
     mov        eax,.thread_no
-    push       .yres
-    pop        word .y_max
-    mov        .y_min,word 0
-    push       word .xres
-    pop        .x_max
-    mov        .x_min,word 0
-    xorps      xmm3,xmm3
-    movups     xmm1,.y_max_draw_thrd
-    punpcklwd  xmm1,xmm3
-    xorps      xmm2,xmm2
+    pshuflw    xmm1,xmm1,00000001b
+    punpcklwd  xmm1,xmm4
+    movlps     .y_max,xmm1         
+    punpcklwd  xmm1,xmm4
     shufps     xmm1,xmm1,10110001b  ; xm1 lo - hi =  ymin ymax xmin xmax
+    cmp        dl,14
+    je         .draw_vertices 
     btr        eax,31
     jc        .draw_edges
   @@:
@@ -140,22 +134,19 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        .y_min,bx
     add        ebx,ecx
     mov        .y_max,bx
-    mov        .x_min,word 0
-    push       word .xres
-    pop        .x_max
   .skip_div:
     pcmpeqd    xmm3,xmm3
     psrld      xmm3,16
     movlps     xmm1,.y_max
     movlps     xmm2,.y_min
-    andps      xmm1,xmm3 ;[draw_thread_mask]
-    andps      xmm2,xmm3 ;[draw_thread_mask]
+    andps      xmm1,xmm3
+    andps      xmm2,xmm3
     packssdw   xmm1,xmm1
     packssdw   xmm2,xmm2
     shufps     xmm1,xmm1,0
     shufps     xmm2,xmm2,0
-    movaps     .pack1,xmm1
-    movaps     .pack2,xmm2
+    movaps     .pack1,xmm1 ; compare packs to make block
+    movaps     .pack2,xmm2 ; cmp of all tris coords easier
     cmp        .shadow_flag,1
     jne        @f
     xorps      xmm3,xmm3
@@ -169,18 +160,22 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     xor        ecx,ecx
   .draw_triangle:
     push       ecx
+    cld
+    lodsd
+    xchg       eax,edx
+    lodsd
+    xchg       eax,ebx
+    lodsd
+    xchg       eax,ebx
     push       esi
-    pushad
+;   pushad
     cmp        .culling_flag,1
     je         @f
     imul       ecx,12
-    add        ecx,.triangles_normals_rotated_ptr
+    add        ecx,.tri_nor_rotated_ptr
     bt         dword[ecx+8],31
     jnc        .end_draw
   @@:
-    mov        edx,dword[esi]
-    mov        eax,dword[esi+4]
-    mov        ebx,dword[esi+8]
     shl        edx,2
     shl        eax,2
     shl        ebx,2
@@ -213,22 +208,24 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     packssdw   xmm1,xmm1
     packssdw   xmm2,xmm2
     punpckldq  xmm0,xmm1
+    or         ebx,-1
     movlhps    xmm0,xmm2
     movups     [.xy1],xmm0
                              ; check if at last only fragment
     movaps     xmm3,xmm0     ; is visable
     pcmpgtw    xmm0,.pack1   ; max
     pcmpgtw    xmm3,.pack2   ; min
+    shr        ebx,20
     pmovmskb   ecx,xmm0
     pmovmskb   eax,xmm3
-    and        ecx,0xfff
-    and        eax,0xfff
-    cmp        ecx,0xfff
+    and        ecx,ebx
+    and        eax,ebx
+    cmp        ecx,ebx
     jz         .end_draw
     or         eax,eax
     jz         .end_draw
     movzx      eax,byte .draw_flag
- ;   add        eax,eax
+ ;  add        eax,eax
     add        eax,render_opts
     movzx      edi,byte[eax]
     mov        ecx,.pnr
@@ -236,6 +233,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        ebx,.second_p_index
     mov        edx,.third_p_index
     movaps     xmm5,.correct_texf
+
     movlps     xmm7,[eax+ecx]
     movhps     xmm7,[ebx+ecx]
     movlps     xmm2,[edx+ecx]
@@ -316,7 +314,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        esi,.zbuf
     mov        edi,.scr
     mov        edx,texmap
-    call       .glass_tex_tri ;tex_plus_grd_triangleA
+    call       glass_tex_tri
     jmp        .en_draw
  .flat_draw_float:
     movaps     xmm0,xmm4
@@ -363,26 +361,27 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     maxps      xmm3,xmm4
     shufps     xmm3,xmm3,11000000b
     movaps     xmm4,xmm3
+    mov        ebx,p_light_o
     mov        ecx,5
   @@:
     mulps      xmm4,xmm4
     loop       @b
-    movlps     xmm0,[p_light_max]    ;+eax
+    movlps     xmm0,[ebx+16] ; light_c_max
     xorps      xmm1,xmm1
     punpcklwd  xmm0,xmm1
     cvtdq2ps   xmm2,xmm0
     mulps      xmm4,xmm2     ; xmm4 reflection(emmisive?) component of light
 
-    movlps     xmm0,[p_light_o] ; + eax
+    movlps     xmm0,[ebx]    ; p_light_o
     punpcklwd  xmm0,xmm1
     cvtdq2ps   xmm2,xmm0
     addps      xmm4,xmm2
-    movlps     xmm0,[p_light_min] ; + eax
+    movlps     xmm0,[ebx+8]  ; p_light_min
     punpcklwd  xmm0,xmm1
     cvtdq2ps   xmm2,xmm0
     mulps      xmm2,xmm3
     addps      xmm4,xmm2
-    minps      xmm4,.mask255f     ; [mask_255f]
+    minps      xmm4,.mask255f
     sub        esp,16
     shufps     xmm4,xmm4,11010010b
     movups     [esp],xmm4
@@ -407,11 +406,9 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        edi,.scr
     movd       xmm7,esi ; horizontal line adress
     mov        esi,.zbuf
-    call       .glass_tex_tri
-  .end_draw:
-    popad
+    call       glass_tex_tri
+ .end_draw:
     pop        esi
-    add        esi,12
     pop        ecx
     inc        ecx
     cmp        ecx,.triangles_count_var
@@ -449,20 +446,23 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        .width,edx
     mov        ecx,.edges_count
     mov        esi,.edges_ptr
-    cld
+
   .dr_edge:
     push       ecx
+    cld
+    lodsd
+    xchg       eax,ebx
+    lodsd
+    xchg       eax,ebx
     push       esi
     cmp        .culling_flag,1
     je         @f
-    mov        ebx,[esi]
-    imul       ebx,12
-    add        ebx,.pnr
-    bt         dword[ebx+8],31
+    mov        ecx,eax
+    imul       ecx,12
+    add        ecx,.pnr
+    bt         dword[ecx+8],31
     jnc        .end_dr_ed
   @@:
-    mov        eax,[esi]
-    mov        ebx,[esi+4]
     push       eax ebx
     imul       ebx,12
     imul       eax,12
@@ -486,8 +486,8 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     jne        @f
     shl        eax,3
     shl        ebx,3
-    add        eax,.tex_points_f_ptr ;.tex_pts
-    add        ebx,.tex_points_f_ptr ;.tex_pts
+    add        eax,.tex_points_f_ptr
+    add        ebx,.tex_points_f_ptr
     movups     xmm0,[eax]
     movups     xmm1,[ebx]
     jmp        .f22
@@ -501,11 +501,9 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     shl        ecx,TEX_SHIFT
     add        eax,ebx
     add        ecx,edx
-    mov        ebx,.line_tex_ptr  ;color_map
-    lea        eax,[4*eax+ebx]
-    lea        ecx,[4*ecx+ebx]
-    movss      xmm0,[eax]
-    movss      xmm1,[ecx]
+    mov        ebx,.line_tex_ptr  ; color_map
+    movlps     xmm0,[4*eax+ebx]
+    movlps     xmm1,[4*ecx+ebx]
     xorps      xmm6,xmm6
     punpcklbw  xmm0,xmm6
     punpcklbw  xmm1,xmm6
@@ -527,47 +525,46 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
    .end_dr_ed:
     pop        esi
     pop        ecx
-    add        esi,8
     dec        ecx
     jnz        .dr_edge
  ;   loop    .dr_edge
-    jmp       .the_end
+    jmp        .the_end
   .draw_vertices:
     cmp        .shadow_flag,1
     jne        @f
     call       do_shadow
    @@:
-    mov       esi,.por
-    mov       ecx,.points_count_var
-    movzx     edx,word .xres
-    or        eax,-1
-    xorps     xmm3,xmm3
-    movd      xmm5,.xres
-    punpcklwd xmm5,xmm3
+    mov        esi,.por
+    mov        ecx,.points_count_var
+    movzx      edx,word .xres
+    or         eax,-1
+    xorps      xmm3,xmm3
+    movd       xmm5,.xres
+    punpcklwd  xmm5,xmm3
     cld
   .again_vert:
-    movups    xmm0,[esi]
-    cvtps2dq  xmm0,xmm0
-    xorps     xmm3,xmm3
-    movaps    xmm4,xmm5
-    pcmpgtd   xmm4,xmm0
-    pcmpgtd   xmm3,xmm0
-    xorps     xmm3,xmm4
-    pmovmskb  ebx,xmm3
-    cmp       bl,0xff
-    jne       @f
-    sub       esp,8
-    movlps    [esp],xmm0
-    pop       ebx edi
-    imul      edi,edx
-    add       edi,ebx
-    shl       edi,2
-    add       edi,.scr
+    movups     xmm0,[esi]
+    cvtps2dq   xmm0,xmm0
+    xorps      xmm3,xmm3
+    movaps     xmm4,xmm5
+    pcmpgtd    xmm4,xmm0
+    pcmpgtd    xmm3,xmm0
+    xorps      xmm3,xmm4
+    pmovmskb   ebx,xmm3
+    cmp        bl,0xff
+    jne        @f
+    sub        esp,8
+    movlps     [esp],xmm0
+    pop        ebx edi
+    imul       edi,edx
+    add        edi,ebx
+    shl        edi,2
+    add        edi,.scr
     stosd
    @@:                         ;  skip vertex
-    add       esi,12
-    loop      .again_vert
+    add        esi,12
+    loop       .again_vert
  .the_end:
-    add       esp,410
-    pop       ebp
+    add        esp,394
+    pop        ebp
 ret

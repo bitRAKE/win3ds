@@ -72,7 +72,7 @@ flat_line:
      addss      xmm2,xmm0 ;.z1
      movss      .z1,xmm2
      and        .x1,0
-  @@:
+    @@:
 
      cmp        .x2,edx
      jl         @f
@@ -91,17 +91,19 @@ flat_line:
      mov        ebx,4
      movd       eax,xmm7
    .ccalc:
-     movss     xmm1,xmm2
-     cmpltss   xmm1,dword[esi]
-     movd      edx,xmm1
-     or        edx,edx
-     jz        @f
+  ;   movss     xmm1,xmm2
+  ;   cmpltss   xmm1,dword[esi]
+  ;   movd      edx,xmm1
+  ;   or        edx,edx
+  ;   jz        @f
+     comiss    xmm2,[esi]
+     ja        @f
      mov       [edi],eax
      movss     dword[esi],xmm2
     @@:
      add       esi,ebx
      add       edi,ebx
-     addss     xmm2,xmm6
+     addps     xmm2,xmm6
      loop      .ccalc
 
 

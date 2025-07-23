@@ -174,7 +174,7 @@ glass_tex_tri:
        movaps   xmm4,xmm7
        pcmpgtw  xmm7,xmm5
        pcmpgtw  xmm4,xmm6
-       xorps     xmm7,xmm4
+       xorps    xmm7,xmm4
        pmovmskb eax,xmm7
        and      eax,0x00aaaaaa
        or       eax,eax
@@ -183,7 +183,6 @@ glass_tex_tri:
        movaps   .1_nv,xmm0
        movaps   .2_nv,xmm1
        movaps   .3_nv,xmm2
-
 
        movups   xmm1,.hlp
        movups   xmm3,.y3
@@ -393,8 +392,8 @@ glass_tex_tri:
 
        jmp      .rpt_loop1
     .rpt_loop2_end:
-      add       esp,350
-      pop       ebp
+       add      esp,350
+       pop      ebp
 ret
 
 glass_tex_line:

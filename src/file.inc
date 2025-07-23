@@ -1,11 +1,9 @@
 ; some file related poor procs
-
 read_texture:
 ;  in - esi ptr to texture file
 ;       ecx - texture file size  in bytes
    push        ebp
    mov         ebp,esp
-
    .i26        equ dword [ebp-4]
    .odd        equ dword [ebp-8]
    .endf       equ dword [ebp-12]
@@ -22,7 +20,6 @@ read_texture:
    .rle        equ dword [ebp-56]
    .restx      equ dword [ebp-60]
    .resty      equ dword [ebp-64]
-
    push    dword 26
    push    dword 0   ; odd
    lea     ebx,[esi+ecx]
@@ -50,7 +47,6 @@ read_texture:
    cmp     ebx,ecx          ; TEX_X
    cmova   ebx,ecx
    push    ebx              ; lower w
-
    mov     ebx,28
    mov     ecx,24
    cmp     edi,20
@@ -58,14 +54,10 @@ read_texture:
    movzx   eax,byte[esi+ebx]
    push    eax  ; bpp
    cmp     eax,1
-
    je      .1_bit_bmp
-
  ;  cmp     eax,18
  ;  je      .24_bit_bmp
-
    ;4/8 bit bmp
-
    mov     ebx,794
    mov     ecx,1078
    mov     edx,54
@@ -80,7 +72,6 @@ read_texture:
    cmove   ebx,eax      ; win/os2 cause - compression
    movzx   ebx,byte[esi+ebx]
    push    ebx
-
    sub    esp,12
    mov    eax,TEX_X   ;.lw
    sub    eax,.width
@@ -91,10 +82,8 @@ read_texture:
    sub    eax,.height
    shl    eax,2
    mov    .resty,eax  ; if negative - .height < .lw
-
    mov    ebx,.width
    imul   ebx,.height
-
    mov    eax,.bpp
    cmp    eax,4
    je     .4_bit_bmp
@@ -102,17 +91,14 @@ read_texture:
    je     .24_bit_bmp
    cmp    eax,32
    je     .32_bit_bmp
-
    cmp    eax,8
    je     @f
    jmp    .end
-
  @@:
  ;  cmp    .rle,1
  ;  je     @f
    cmp    ebx,.file_size   ; TEXTURE_SIZE
    jnb    .end             ; prevent rle compression
-
   @@:
    mov    edi,texmap       ;  8 bit cause
    mov    ebx,.pal
@@ -121,7 +107,6 @@ read_texture:
    mov    ecx,.height
    cmp    .pal,26
    jne    .non_os2_8_bmp
-
   ; 8 bit os2 ver
   .bmp_8_os2_l:
    push   ecx
@@ -136,9 +121,7 @@ read_texture:
    add    edi,.restx
    pop    ecx
    loop   .bmp_8_os2_l
-
-   jmp   .end
-
+   jmp    .end
  .non_os2_8_bmp:
    sub  .endf,2
  ; 8 bit win
@@ -157,32 +140,22 @@ read_texture:
    add    edi,.restx
    pop    ecx
    loop   .bmp_8_win_l
-
-   jmp  .end
-
-
+   jmp    .end
  .1_bit_bmp:
-
-   jmp  .end
-
-
-
+   jmp    .end
  .4_bit_bmp:
    shr    ebx,1
    cmp    ebx,.file_size  ;TEXTURE_SIZE
    jnb    .end      ; prevent rle compression
-
    mov    eax,.pal
    lea    ebx,[eax+16*3]
    lea    ecx,[eax+16*4]
    cmp    byte[esi+24],0
    cmove  ebx,ecx
    mov    .begin,ebx
-
    mov    edi,texmap
    mov    ebx,.pal
    add    ebx,esi
-
    mov    .odd,0
    mov    eax,.lw
    shr    eax,1
@@ -190,7 +163,6 @@ read_texture:
    mov    ecx,.height
    cmp    byte[esi+24],0
    jne    .4_bit_bmp_os2
-
  .non_os2_4_bmp:
    ; 4 bit win
    add    esi,.begin
@@ -216,11 +188,8 @@ read_texture:
    add    edi,.restx
    pop    ecx
    loop   .bmp_4_win_l
-
    jmp    .end
-
   .4_bit_bmp_os2:
-
    add    esi,.begin
 ;   mov    ecx,.height
  .bmp_4_os2_l:
@@ -245,18 +214,16 @@ read_texture:
    add    edi,.restx
    pop    ecx
    loop   .bmp_4_os2_l
-   jmp  .end
+   jmp    .end
  .24_bit_bmp:
    cld
-   lea    ebx,[ebx*3]
-   cmp    ebx,.file_size  ;TEXTURE_SIZE
-   jnb    .end      ; prevent  compression
-
+   lea     ebx,[ebx*3]
+   cmp     ebx,.file_size  ;TEXTURE_SIZE
+   jnb     .end      ; prevent  compression
    mov     edi,texmap
    add     edi,TEX_X*TEX_Y*4
    xor     eax,eax
    mov     [edi],eax
-
    add     esi,.pal
    mov     ecx,.height
   .bmp_nx24_bit:
@@ -275,7 +242,6 @@ read_texture:
    loop    .bmp_nx24_bit
    stosd
    jmp     .end
-
  .32_bit_bmp:
    mov     edi,texmap
    add     edi,TEX_X*TEX_Y*4
@@ -293,29 +259,24 @@ read_texture:
    sub     edi,.restx
    pop     ecx
    loop    .bmp_nx32_bit
-
    jmp     .end
-
  .raw:
-
    mov     esi,.file_ptr
    mov     edi,texmap
    cld
    cmp     .file_size,TEX_X*TEX_Y*3
    jnae    .end
    mov     ecx,TEX_X*TEX_Y
-
    xor     eax,eax
  @@:
    movsw
    movsb
    stosb
-   loop  @b
-
+   loop    @b
  .end:
    cld
-   mov    esp,ebp
-   pop    ebp
+   mov     esp,ebp
+   pop     ebp
 ret
 ;===============================================================================
 save_fileA:
@@ -333,7 +294,6 @@ save_fileA:
     mov       .file_handle,eax
     invoke    WriteFile,.file_handle ,edx,ecx,byteswritten, 0
     invoke    CloseHandle,.file_handle
-
     mov       esp,ebp
     pop       ebp
 ret
@@ -349,7 +309,6 @@ open_file:
    .FileSize  equ dword[ebp-16]
    .File_ptr  equ [ebp-20]
    .fail_msg  equ [ebp-24]
-
    push     ebp
    mov      ebp,esp
    sub      esp,80
@@ -357,80 +316,84 @@ open_file:
    mov      .ofn,ecx
    mov      ebx,.File_ptr
 ;   mfree    [ebx]
-
  ;  mov     .ofn,      ofn
  ;  mov     .fname,    fname
  ;  mov     .hfile,    hfile
  ;  mov     .FileSize, FileSize
  ;  mov     dword .File_ptr, File_ptr
-
-   virtual    at   ecx
-   ofn_ecx    OPENFILENAME
-   end        virtual
-
-   mov     ecx,.ofn
-   mov     [ofn_ecx.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
-   mov     ecx,.ofn
-   invoke  GetOpenFileName,.ofn
-   or      eax,eax
-   jz      .cancel
-   invoke  CreateFile,.fname,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0
-   mov     ebx,.hfile
-   mov     [ebx],eax
-   cmp     eax,-1
-   je      .failed
-   invoke  GetFileSize,[ebx],0
-   cmp     eax,-1
-   je      .failed
-   mov     edx,.FileSize
-   mov     [edx],eax
-   malloc  eax
-   mov     edx,.File_ptr
-   mov     [edx],eax
-   mov     ecx,.FileSize
-   invoke  ReadFile,[ebx],eax,[ecx],BytesRead,0
-   or      eax,eax
-   jz      .read_error
-   mov     ebx,.hfile
-
-   invoke  CloseHandle,[ebx]
- ;  xor     eax,eax
- ;  mov     dword[ebx],eax
-
-   mov     eax,[BytesRead]
-;   or      eax,eax
-;   jz      .failed
-;   mov     ebx,.File_ptr
-;   mov     ebx,[ebx]
-;   xor     esi,esi
-;   mov     eax,1
-;   mov     edx,2
-;   mov     cx,WORD [ebx]
-;   cmp     cx,'MM'
-;   cmove   eax,esi
-;   cmp     cx,'pl'
-;   cmove   eax,edx
-;   mov     [file_ext_flag],al
+   virtual   at   ecx
+   ofn_ecx   OPENFILENAME
+   end       virtual
+   mov       ecx,.ofn
+   mov       [ofn_ecx.Flags],OFN_FILEMUSTEXIST+OFN_PATHMUSTEXIST+OFN_EXPLORER
+   mov       ecx,.ofn
+   invoke    GetOpenFileName,.ofn
+   or        eax,eax
+   jz        .cancel
+   invoke    CreateFile,.fname,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0
+   mov       ebx,.hfile
+   mov       [ebx],eax
+   cmp       eax,-1
+   je        .failed
+   invoke    GetFileSize,[ebx],0
+   cmp       eax,-1
+   je        .failed
+   mov       edx,.FileSize
+   mov       [edx],eax
+   malloc    eax
+   mov       edx,.File_ptr
+   mov       [edx],eax
+   mov       ecx,.FileSize
+   invoke    ReadFile,[ebx],eax,[ecx],BytesRead,0
+   or        eax,eax
+   jz        .read_error
+   mov       ebx,.hfile
+   invoke    CloseHandle,[ebx]
+ ;  xor      eax,eax
+ ;  mov      dword[ebx],eax
+   mov       eax,[BytesRead]
+;   or       eax,eax
+;   jz       .failed
+;   mov      ebx,.File_ptr
+;   mov      ebx,[ebx]
+;   xor      esi,esi
+;   mov      eax,1
+;   mov      edx,2
+;   mov      cx,WORD [ebx]
+;   cmp      cx,'MM'
+;   cmove    eax,esi
+;   cmp      cx,'pl'
+;   cmove    eax,edx
+;   mov      [file_ext_flag],al
  .init_ptr:
-   invoke  InvalidateRect,[hwnd],0,1
-   xor     eax,eax
-   jmp     .en
-
+   invoke    InvalidateRect,[hwnd],0,1
+   xor       eax,eax
+   jmp       .en
  .read_error:
- .failed:  ; always crash if not aprporiate file
-           ; think about generating object ....
-   mov     eax,.hfile
-   or      eax,eax
-   jz      @f
-   invoke  CloseHandle,[eax]
+ .failed:    ; always crash if not aprporiate file
+             ; think about generating object ....
+   mov       eax,.hfile
+   or        eax,eax
+   jz        @f
+   invoke    CloseHandle,[eax]
   @@:
-   invoke  MessageBox,[hwnd],_ferr,0,MB_OK
+   invoke    MessageBox,[hwnd],_ferr,0,MB_OK
   .cancel:
-  ; invoke  ReleaseDC,[hwnd],[hdc]
-  ; invoke  DestroyWindow,[hwnd]
-  ; invoke  ExitProcess,[msg.wParam]
+  ; invoke   ReleaseDC,[hwnd],[hdc]
+  ; invoke   DestroyWindow,[hwnd]
+  ; invoke   ExitProcess,[msg.wParam]
  .en:
-   add     esp,80
-   pop     ebp
+   add       esp,80
+   pop       ebp
 ret
-;========================================
+;==========  ==============================
+
+
+
+
+
+
+
+
+
+

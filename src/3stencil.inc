@@ -138,13 +138,9 @@ stencil_tri:
         sar     ebx,ROUND2
         sar     eax,ROUND2
         movups  xmm5,.ymin
-;        cmp     ecx,.ymin
-;        jl      .skpS1
-;        cmp     ecx,.ymax  ;.y_res
-;        jge     .skpS1
 
         call    .cal_line  ;stencil_line
-;      .skpS1:
+
         popad
         add     eax,.dx13
         add     ebx,.dx12
@@ -179,16 +175,9 @@ stencil_tri:
         mov     esi,.s_buff
         movups  xmm5,.ymin
 
- ;       cmp     ecx,.ymin
- ;       jl      .skpS2
- ;       cmp     ecx,.ymax  ;.y_res
- ;       jge     .skpS2
-
-
         call    .cal_line  ;stencil_line
- ;     .skpS2:
-        popad
 
+        popad
         add     eax,.dx13
         add     ebx,.dx23
 
@@ -308,6 +297,8 @@ stencil_line:
      movd      edx,xmm1
      or        edx,edx
      jz        @f
+ ;    comiss    xmm2,dword[esi]
+ ;    ja        @f
      movss     dword[esi],xmm2
     @@:
      add       esi,4

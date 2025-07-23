@@ -2,9 +2,11 @@
 ; file contains sse and avx versions
 ; Implemented in FASM by Maciej Guba.
 ; http://macgub.co.pl
+;include 'labs.inc'
 ROUND2 equ 10
 ;----first stage of tri proc - look at '3glass_tex' file
 r_phg_bf_line_z:
+if 1
 ; in:
 ;    xmm0 = normal vector 1
 ;    xmm1 = normal vect 2
@@ -335,9 +337,10 @@ ret
     ;    shufps   xmm7,xmm7,11101000b
     ;    movlhps  xmm7,xmm4
 ret
+end if
 ;=========================================================================
 if 0
-r_phg_bf_line_z_avx:
+;r_phg_bf_line_z_avx:
 ; in:
 ;    xmm0 - normal vector 1
 ;    xmm1 - normal vect 2
@@ -582,35 +585,33 @@ bi_filter_avx2:
  ;     out: xm7: r, g, b, as 32 bit floats
  ;
  ; uses:  ym7,6,3,1
-
-
         vmovlhps   xmm7,xmm7,xmm6
         vpshufb    xmm7,xmm7,[shuf_bifil]  ;     db 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14
         vmovhlps   xmm6,xmm6,xmm7
         vpmovzxbd  ymm6,xmm6
         vpmovzxbd  ymm7,xmm7
      ; calc w .........
-        vmovups   xmm3,[the_one]  ;  broadcasted dword 1.0
-        vcvtdq2ps ymm7,ymm7
-     ;   movaps   xmm1,.xf
-        vsubps    xmm3,xmm3,xmm1 ;[xf]
-     ;   cvtdq2ps xmm6,xmm6
-        vmovlhps  xmm3,xmm3,xmm1 ;[xf]
-        vcvtdq2ps ymm6,ymm6
-        vmovaps   xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
-        vshufps   xmm3,xmm3,xmm3,10001000b
-        vshufps   xmm1,xmm1,xmm1,11110101b
-        vmulps    xmm3,xmm3,xmm1
+        vmovups    xmm3,[the_one]  ;  broadcasted dword 1.0
+        vcvtdq2ps  ymm7,ymm7
+     ;   movaps    xmm1,.xf
+        vsubps     xmm3,xmm3,xmm1 ;[xf]
+     ;   cvtdq2ps  xmm6,xmm6
+        vmovlhps   xmm3,xmm3,xmm1 ;[xf]
+        vcvtdq2ps  ymm6,ymm6
+        vmovaps    xmm1,xmm3  ; 1-xf, 1-yf, xf, yf
+        vshufps    xmm3,xmm3,xmm3,10001000b
+        vshufps    xmm1,xmm1,xmm1,11110101b
+        vmulps     xmm3,xmm3,xmm1
         vperm2f128 ymm3,ymm3,ymm3,00100000b
         vmulps     ymm6,ymm6,ymm3
 
-        vmulps   ymm7,ymm7,ymm3
-        vhaddps  ymm7,ymm7,ymm7
-        vhaddps  ymm6,ymm6,ymm6
-        vhaddps  ymm7,ymm7,ymm7
-        vhaddps  ymm6,ymm6,ymm6
+        vmulps     ymm7,ymm7,ymm3
+        vhaddps    ymm7,ymm7,ymm7
+        vhaddps    ymm6,ymm6,ymm6
+        vhaddps    ymm7,ymm7,ymm7
+        vhaddps    ymm6,ymm6,ymm6
         vperm2f128 ymm7,ymm7,ymm7,00000010b
-        vmovlhps  xmm7,xmm7,xmm6
+        vmovlhps   xmm7,xmm7,xmm6
 
 ret
 ;=====================================================================

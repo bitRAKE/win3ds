@@ -12,8 +12,27 @@
 ;  sub  ecx,1
 ;  jnz  arg
 ;}
-
-
+;macro push arg1
+;{
+;   sub  rsp,4
+;   mov  [rsp],arg1
+;}
+;macro pop arg1
+;{
+;   mov  arg1,[rsp]
+;   add  rsp,4
+;}
+;macro call   arg1
+;{
+;  sub   rsp,4
+;  mov   [rsp],qword $$
+;
+;}
+;macro ret
+;{
+;
+;
+;}
 
 macro malloc  arg1
 {

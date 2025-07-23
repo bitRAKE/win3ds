@@ -1,3 +1,28 @@
+switch_menu:
+; switch second/first menulayout
+; only one position in sec layout
+     mov        ecx,MENU_SIZE
+     mov        esi,menu_data
+     mov        edi,menu_buffer
+     cld
+     xor        ebx,ebx
+     cmp        [esi+9],dword 'morp'  ; morph in second menu
+     jne        @f
+     or         ebx,-1  ; mark
+     xchg       esi,edi
+   @@:
+     rep        movsb
+     or         ebx,ebx
+     jnz        @f
+     mov        esi,menu_data2
+     mov        edi,menu_data
+
+     add        edi,9
+     mov        ecx,MENU_SIZE2
+     rep        movsb
+  ;  add        edi,menu_data.op - menu_data
+   @@:
+ret
 
 write_text1:
 ;   eax - x * 65536 + y -> where to display

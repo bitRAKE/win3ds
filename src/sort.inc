@@ -427,7 +427,7 @@ mix_tab_d:
    punpckldq xmm0,xmm1
    punpckldq xmm2,xmm3
    punpckldq xmm0,xmm2
-   movaps    [edi],xmm0
+   movups    [edi],xmm0
    add       esi,4
    add       eax,4
    add       ebx,4

@@ -64,10 +64,9 @@ init_def_derv:
     mov       .v_ptr,esi
     mov       .der_ptr,edi
     mov       .fact ,dword 10000.0
-    push      esi        ;.vert_offs
-    push      ecx        ;.vert_cnt
+    mov       edi,esi    ;.vert_offs
     mov       eax,'max'  ;only center translate - find max min also !!
-    call      normalize_object1
+    call      normalize_object
     ; xm1 = max x y z - if 'max' param
     ; xm2 = min x y z
     subps     xmm1,xmm2
@@ -1019,21 +1018,20 @@ do_long_pipe:
      movups    xmm1,[esi]
      cmp       .flag,3
      je        .po_tr
-     ; xorps     xmm0,xmm0
-     ; or        eax,-1
-     ; cvtsi2ss  xmm0,eax
-     ; shufps    xmm0,xmm0,11001111b
-     ; movups    .vert2,xmm0
-     ; movaps    xmm2,xmm1
-     ; movhlps   xmm3,xmm1
-     ; shufps    xmm2,xmm2,11100001b
-     ; maxps     xmm2,xmm1
-     ; ucomiss   xmm2,xmm3        ; i am not sure if this
-     ; jnb       .f2              ; pipe is more smooth...
-     ; shufps    xmm0,xmm0,11111011b
-     ; movups    .vert2,xmm0
-     ;.f2:
-
+;      xorps     xmm0,xmm0
+;      or        eax,-1
+;      cvtsi2ss  xmm0,eax
+;      shufps    xmm0,xmm0,11001111b
+;      movups    .vert2,xmm0
+;      movaps    xmm2,xmm1
+;      movhlps   xmm3,xmm1
+;      shufps    xmm2,xmm2,11100001b
+;      maxps     xmm2,xmm1
+;      ucomiss   xmm2,xmm3        ; i am not sure if this
+;      jnb       .f2              ; pipe is more smooth...
+;      shufps    xmm0,xmm0,11111011b
+;      movups    .vert2,xmm0
+;    .f2:
 
      mov      esi,.xesi
      lea      edi,[esi+12]
@@ -1046,10 +1044,8 @@ do_long_pipe:
      subps    xmm2,xmm3
      movups   .vert2,xmm2
 
-
      lea      edi,.vert1
      call     .normalize
-
      lea      edi,.vert2
      call     .normalize
 
@@ -1059,16 +1055,7 @@ do_long_pipe:
      lea      edi,.radius_vec
      movups   [edi],xmm0
 
- ;    lea      esi,.vert1
- ;    lea      edi,.vert3
- ;    lea      ebx,.radius_vec
- ;    call     cross_product
-
      call     .normalize  ;_vector
- ;    lea      esi,.vert2
- ;    lea      edi,.radius_vec
- ;    lea      ebx,.vert1
- ;    call     cross_product
 
      movups   xmm0,.vert2
      movups   xmm1,.radius_vec

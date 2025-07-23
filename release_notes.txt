@@ -1,25 +1,18 @@
-Whats new in 42 ver?
-1.  Bug fixed: filling holes procedure leave geometry of object
-    intact.
-2.  Single triangle deletion possibility.
-3.  Save current screen content as sound wave (*.wav file).
-4.  Possibility saving curr scr content as  music module (*.mod file) -
-     - some 'noise'.
-5.  Attempt for shrinking data (predefined object, menu size,
-    I throw out some help data).
-6.  I renew ascii_to_integer and atof procs.
-7.  Solids assembled of wall that is rotating spline and multi
-    segment pipes - more convenient editing possiblities.
-8.  Bug removed: Filling holes feature now insert 1 triangle not 3 in single
-    hole.
-9.  Ability to load: big endian LightWave 3d v5.x *.lwo (correct up to 65535
-    vertices) and big endian Stanford *.ply files.
-10. 3dmath.inc -> I remove two redundand procs and one trivial.
-    Those procs was used few times in code, transform to existing proc was
-    easy task. As effect, I achive less bloated sources and executables.
-11. Two ways of smoothing jagged edges (jag. ed. is usual effect of removing
-    inside triangles proc.).
-12. Effort for cleaning src code.
+Whats new in 43 ver?
+1. Remove clenched triangles feature attempt.
+   I mean all triangles with tripled edge.
+2. Edit vertex, face, edge - possibility to change Z coord. Use mouse wheel.
+3. Effort for smooth  (no crash) coexisting various edition features.
+4. Faster Mandelbrot fractal texture calculating.
+5. 'To pieces' shatter animation effect...
+6. Making bumps (convex and concave) geometry modification. Use mouse wheel.
+   Use blue bar on /Next edit area/ to set geometry of elypsoid shape. Set
+   'NextMedit' button flag other than 'off' and drag blue bar to set X and Y
+   halfaxes of elypsis.
+7. Second menu layout, use '1' key to switch inbetween layouts. Now only
+   one new button on second layout - 'morph'. This option tried make morph
+   all triangles to one triangle.
+
 
 Bugs, I noticed:
   -  Problems with submit FFD cage modified object when only one selected
@@ -39,7 +32,8 @@ Bugs, I noticed:
      simultanously not correct - I always get crash ..
   -  N key: sometimes I get crash.
   -  Deformation spline: Sometimes invalid displaying last key node.
-  -  Invalid small texture in all but RP displaying models..
+  -  Small texture ..
+  -  Merging verts on whole object not work.
 
 
 todo:
@@ -49,17 +43,7 @@ todo:
   -  Finish work around Bezier triangle and rectangular patches.
   -  Finish object with wall based on rotated spline feature.. (shy effort, to
      finish)
-  -  Filling holes proc modify geometry - rem such modifications.. Done
 
  NOTE - app unstable, may crash in any time, test with care..
 
-                                       Maciej, March 2025
-
-
-
-
-
-
-
-
-
+                                       Maciej, VII 2025

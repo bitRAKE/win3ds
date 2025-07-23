@@ -268,7 +268,7 @@ NextMdraw_all:  ;   Next Mesh edit
 
      push   ebp
      mov    ebp,esp
-     sub    esp,124
+     sub    esp,128
 
      .derv_vertNx   equ [ebp-70]
      .Bput_call     equ dword[ebp-74]
@@ -277,7 +277,7 @@ NextMdraw_all:  ;   Next Mesh edit
      .NextMxadd     equ dword[ebp-124]
      .NextMyadd     equ word[ebp-122]
      .NextMzadd     equ word[ebp-120]
-  ;            dw
+
      .NextScale     equ word[ebp-116]
      .NextRotat     equ dword[ebp-114]
      .NextScaleXY   equ dword[ebp-110]
@@ -395,10 +395,10 @@ NextMdraw_all:  ;   Next Mesh edit
    @@:
      add         esi,12
      loop        .lll
-     push        .NextBendDerv   ; after draw - normalize
-     push        .Nxcn ;dword NEXT_CURV_NUMB
-     call        normalize_object1
-     add         esp,124
+     mov         edi, .NextBendDerv   ; after draw - normalize
+     mov         ecx, .Nxcn ;dword NEXT_CURV_NUMB
+     call        normalize_object
+     mov         esp,ebp
      pop         ebp
 ret
 ;==========================================================================

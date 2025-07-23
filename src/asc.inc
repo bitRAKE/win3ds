@@ -26,6 +26,10 @@ ascii_to_integer:
     pop    edx
     jmp    .again
   .end:
+   cmp     byte[ebx],'-'
+   jne     @f
+   neg     edx
+ @@:  
 ret
 ;===============================================================================
 ;       ASCII to float conversion procedure
@@ -162,11 +166,13 @@ ftoa:
   .status_orginal equ  word[ebp-32]
   .status_changed equ  word[ebp-34]
   .max_dig        equ dword[ebp-38]
+  .i10            equ  word[ebp-40]
         push      ecx
         push      ebp
         mov       ebp,esp
         sub       esp,64
         mov       .max_dig,ecx
+        mov       .i10,10
         fninit
         fnstcw    .status_orginal
         mov       ax, .status_orginal
@@ -201,7 +207,7 @@ ftoa:
         stosb
         mov       ecx,.max_dig  ; max 6 digits in fraction part
      .loop:
-        fimul     [i10]
+        fimul     .i10
         fld       st0
         frndint
         fist      .fraction

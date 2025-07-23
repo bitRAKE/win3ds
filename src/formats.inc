@@ -80,13 +80,13 @@ read_lwo:
    ;    edi = ptr to tris list
    ;    edx = ptr to verts list
    ;    ecx = file size
-   push  ebp
-   mov   ebp,esp
-   .tc     equ [ebp-4]
-   .pc     equ [ebp-8]
-   .t_ptr  equ [ebp-12]
-   .p_ptr  equ [ebp-16]
-   .start  equ [ebp-20]
+   push    ebp
+   mov     ebp,esp
+   .tc        equ [ebp-4]
+   .pc        equ [ebp-8]
+   .t_ptr     equ [ebp-12]
+   .p_ptr     equ [ebp-16]
+   .start     equ [ebp-20]
    .file_size equ [ebp-24]
    .endd      equ [ebp-28]
 
@@ -142,7 +142,7 @@ read_lwo:
    jmp    @b
   @@:
    lodsd
- ;  int3
+
    mov    ecx,.tc
    mov    edi,.t_ptr
  @@:
@@ -171,8 +171,9 @@ read_lwo:
    mov    cl,'f'
  .en:
    mov    esp,ebp
-   pop    ebp
-ret
+;   pop    ebp
+;ret
+   leave
 ;========================================================
 read_md2_tp:
    ; in:
@@ -266,9 +267,9 @@ read_md2:
    loop      @b
 
    mov       esp,ebp
-   pop       ebp
-ret
-
+;   pop       ebp
+;ret
+   leave
 ;=========================================================================
 ;=========================================================
 read_ply_tp:
@@ -460,7 +461,7 @@ read_3ds_tp:
                 ;       cl == 'f' = read fail
                 push ebp
                 mov  ebp,esp
-                sub  esp,32
+                sub  esp,36
 
                .tri_count  equ [ebp-4]
                .vert_count equ [ebp-8]
@@ -615,7 +616,7 @@ read_from_file:
                ;; I extend it to work with objects above 65536 vertices
                 push         ebp
                 mov          ebp,esp
-                sub          esp,44
+                sub          esp,48
 
              .triangles_p equ [ebp-4]
              .vert_p      equ [ebp-8]

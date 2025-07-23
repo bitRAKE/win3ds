@@ -407,11 +407,11 @@ mesh:
           inc      ecx
           cld
           rep      stosd           ; zero busy indicator
-          shl       ebx,12
-          malloc    ebx
-          mov       .edges,eax
-          malloc    ebx
-          mov       .edges2,eax
+          shl      ebx,12
+          malloc   ebx
+          mov      .edges,eax
+          malloc   ebx
+          mov      .edges2,eax
      if 1
           ;  I will use algo, as follows
           ;  1. I search for shortest possibly edges made from distinct vertices
@@ -425,7 +425,7 @@ mesh:
         @@:
           inc      ecx
           cmp      ecx,.verts_cnt
-          je       .end_edg             ; all are busy
+          je       .end_edg         ; all are busy
           mov      eax,ecx          ; search for 1st not busy
           mov      ebx,ecx
           shr      ebx,8

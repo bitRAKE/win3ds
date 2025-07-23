@@ -1,4 +1,20 @@
-
+;macro pmovzxbd arg1,arg2
+;{
+;     push       ebp            ; sth invalid
+;     sub        esp,32
+;     mov        ebp,esp
+;     and        ebp,-16
+;     .l_movzxbd equ [ebp-16]
+;     movaps     .l_movzxbd,arg2
+;     xorps      arg1,arg1
+;     punpcklbw  arg1,.l_movzxbd
+;     movaps     .l_movzxbd,arg1
+;     xorps      arg1,arg1
+;     punpcklwd  arg1,.l_movzxbd
+;     add        esp,32
+;     pop        ebp
+;
+;}
 
 macro dpps arg1,arg2,arg3
 {

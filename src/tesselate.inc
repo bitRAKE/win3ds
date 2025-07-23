@@ -433,7 +433,7 @@ triangulize_all_faces:    ;; tesselate tris
      pop      ebp
 ret
 ;==============================================================
-remove_unused_verticesB:
+remove_unused_vertices:
 ; rem 'empty' indices from tri list
 ; and renew points r list
 ; in:
@@ -486,6 +486,7 @@ remove_unused_verticesB:
       mov      edi,.triangles_pivot
       mov      eax,esi
       mov      ecx,.triangles_count
+      cld
    @@:
       movsd
       stosd
@@ -517,7 +518,7 @@ remove_unused_verticesB:
       cmp      eax,[esi]
       jne      .xchg_in    ; xchg indexes
       cmp      esi,.end_tri_pivot
-      jne      @b
+      jne      @b      ; jne
    .nx_tri:
       cmp      esi,.end_tri_pivot
       jna      .nx_index
@@ -567,6 +568,7 @@ remove_unused_verticesB:
       jmp      .cure_old
 
    .next2:
+      cld
       mov      esi,edx
       imul     esi,12
       add      esi,.points_ptr

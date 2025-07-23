@@ -41,9 +41,10 @@ make_matrixx:
     ; xm0 - l->h  sinz, cosz siny cosy
     call        make_rotation_matrix
   ; edi -  desired matrix
-    mov         esp,ebp
-    pop         ebp
-ret
+ ;   mov         esp,ebp
+ ;   pop         ebp
+;ret
+    leave
 ;=======================================================
 sin_cos:
 ; Calculating trigonometric functions
@@ -97,22 +98,22 @@ sin_cos:
  ;    xmm0 - sinx cosx atanx atany  4 dwords float
       popad
 ret
-;------
+;=======================================================
 ; stack sinus, cosinus variables, edi offset to 3x3 matrix
 make_rotation_matrix:
     ; xm1 - l->h  sinx, cosx
     ; xm0 - l->h  sinz, cosz siny cosy
-     movaps   xmm3,xmm1 ;.sinx
-     movaps   xmm7,xmm0
-     movaps   xmm6,xmm0
-     movaps   xmm4,xmm0
-     shufps   xmm6,xmm6,11110101b    ;   .cx
-     movhlps  xmm5,xmm7              ;   .sy
-     shufps   xmm4,xmm4,11111111b    ;   .cy
-     movaps   xmm2,xmm3
-     shufps   xmm2,xmm2,01010001b    ; cz sz
-     shufps   xmm7,xmm7,0
-     shufps   xmm5,xmm5,0
+     movaps    xmm3,xmm1 ;.sinx
+     movaps    xmm7,xmm0
+     movaps    xmm6,xmm0
+     movaps    xmm4,xmm0
+     shufps    xmm6,xmm6,11110101b    ;   .cx
+     movhlps   xmm5,xmm7              ;   .sy
+     shufps    xmm4,xmm4,11111111b    ;   .cy
+     movaps    xmm2,xmm3
+     shufps    xmm2,xmm2,01010001b    ; cz sz
+     shufps    xmm7,xmm7,0
+     shufps    xmm5,xmm5,0
      movaps    xmm0,xmm4 ;.cy cy
      mulps     xmm0,xmm2 ; cz sz
      xorps     xmm1,xmm1
@@ -126,43 +127,52 @@ make_rotation_matrix:
      mulps     xmm1,xmm3 ;.sinz
      addsubps  xmm0,xmm1
      movlps    [edi+12],xmm0
-     movaps   xmm1,xmm6 ;.cosx
-     mulps    xmm1,xmm5 ;dword .siny
-     mulps    xmm1,xmm3 ;.sinz
-     movaps   xmm0,xmm7 ;dword .sinx
-     mulps    xmm0,xmm2 ;.cosz
-     subps    xmm1,xmm0
-     mulps    xmm2,xmm6
-     mulps    xmm2,xmm5
-     mulps    xmm3,xmm7
-     addps    xmm2,xmm3
-     mulps    xmm7,xmm4
-     movlhps  xmm7,xmm2
-     mulps    xmm6,xmm4
-     movlhps  xmm6,xmm1
-     shufps   xmm7,xmm6,00101000b
-     movups   [edi+20],xmm7
+     movaps    xmm1,xmm6 ;.cosx
+     mulps     xmm1,xmm5 ;dword .siny
+     mulps     xmm1,xmm3 ;.sinz
+     movaps    xmm0,xmm7 ;dword .sinx
+     mulps     xmm0,xmm2 ;.cosz
+     subps     xmm1,xmm0
+     mulps     xmm2,xmm6
+     mulps     xmm2,xmm5
+     mulps     xmm3,xmm7
+     addps     xmm2,xmm3
+     mulps     xmm7,xmm4
+     movlhps   xmm7,xmm2
+     mulps     xmm6,xmm4
+     movlhps   xmm6,xmm1
+     shufps    xmm7,xmm6,00101000b
+     movups    [edi+20],xmm7
 ret
-; 3d point - triple integer word coordinate
-; vector   - triple float dword coordinate
-;----------------------in: --------------------------------
-;------------------------ esi - pointer to 1st 3d point ---
-;------------------------ edi - pointer to 2nd 3d point ---
-;------------------------ ebx - pointer to result vector --
-;---------------------- out : none ------------------------
-;make_vector:
-;        movups xmm0,[edi]
-;        movups xmm1,[esi]
-;        subps  xmm0,xmm1
-;        movhlps xmm1,xmm0
-;        movlps [ebx],xmm0
-;        movss  [ebx+8],xmm1
-;ret
+;=============================================
 reverse_mx_3x3:
 ; esi - source matrix
 ; edi - desired reversed matrix
 ;  push  ebp
 ;  mov   ebp,esp
+;  push   esi edi
+;  cld
+;  movsd   ; * - *
+;  push    edi
+;  add     edi,8                           ;  *ab
+;                                          ;  c*d
+;  movsd   ; a - c                         ;  ef*
+;  add     edi,8
+;  movsd   ; b - e
+;  pop     edi
+;  movsd   ; c - a
+;  add     edi,8          ; if mx is orthogonal
+;  movsd   ; * - *        ; just transpose
+;  add     edi,8
+;  movsd   ; d - f
+;  sub     edi,24
+;  movsd   ; e - b
+;  add     edi,8
+;  movsd   ; f - d
+;  add     edi,8
+;  movsd   ; * - *
+;  pop     edi esi
+;ret
   movups  xmm0,[esi]
   movups  xmm1,[esi+12]
   movaps  xmm5,xmm1
@@ -237,46 +247,12 @@ reverse_mx_3x3:
 ;  mov  esp,ebp
 ;  pop  ebp
 ret
-;---------------------- in: -------------------------------
-;--------------------------- esi - pointer to 1st vector --
-;--------------------------- edi - pointer to 2nd vector --
-;--------------------------- ebx - pointer to result vector
-;---------------------- out : none
-;cross_product:
-;      movups  xmm0,[esi]
-;      movups  xmm1,[esi]
-;      movups  xmm2,[edi]
-;      movups  xmm3,[edi]
-;      shufps  xmm0,xmm0,00001001b
-;      shufps  xmm1,xmm1,00010010b
-;      shufps  xmm2,xmm2,00010010b
-;      shufps  xmm3,xmm3,00001001b
-;      mulps   xmm0,xmm2
-;      mulps   xmm1,xmm3
-;      subps   xmm0,xmm1
-;      movhlps xmm1,xmm0
-;      movlps  [ebx],xmm0
-;      movss   [ebx+8],xmm1
-;ret
-;cross_aligne:
-;      movaps  xmm0,[esi]
-;      movaps  xmm2,[edi]
-;      movaps  xmm1,xmm0
-;      movaps  xmm3,xmm2
-;      shufps  xmm0,xmm0,00001001b
-;      shufps  xmm1,xmm1,00010010b
-;      shufps  xmm2,xmm2,00010010b
-;      shufps  xmm3,xmm3,00001001b
-;      mulps   xmm0,xmm2
-;      mulps   xmm1,xmm3
-;      subps   xmm0,xmm1
-;      movaps  [ebx],xmm0
-;ret
+;================================
 cross_reg:
-; src1 - xmm0
-; src2 - xmm1
+; src1  = xmm0
+; src2  = xmm1
 ; out:
-; cross - xmm0
+; cross = xmm0
       movaps  xmm2,xmm0
       movaps  xmm3,xmm1
       shufps  xmm0,xmm0,00001001b
@@ -287,14 +263,12 @@ cross_reg:
       mulps   xmm2,xmm3
       subps   xmm0,xmm2
 ret
-;----------------------- in: ------------------------------
-;---------------------------- edi - pointer to vector -----
-;----------------------- out : none
+;----------- in: ----------------------------
+;----------------- edi - pointer to vector --
+;------------ out : none
 normalize_vector:
-;calc_lenght:
   movups  xmm0,[edi]
-;calc_lenght:
-; in : xm0 = vect
+; in : edi = vect
 ;      eax = 'leng'
 ; out: xm0 = lenght
 ;
@@ -305,9 +279,9 @@ normalize_vector:
   haddps  xmm0,xmm0
   rsqrtps xmm0,xmm0
   mulps   xmm1,xmm0
+  movhlps xmm0,xmm1
   movlps  [edi],xmm1
-  movhlps xmm1,xmm1
-  movss   [edi+8],xmm1
+  movss   [edi+8],xmm0
 ret
 ;norm_reg:
 ; in, out: xmm0 = vect to norm

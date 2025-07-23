@@ -220,9 +220,9 @@ horizontal_tex_grd_line:
         packuswb  xmm3,xmm3
         movss     [edi],xmm3
       .add_nx:
-        pop        ecx
-        add        edi,4
-        add        esi,4
+        pop       ecx
+        add       edi,4
+        add       esi,4
         movups    xmm1,.dr
         addps     xmm5,xmm4
         addps     xmm0,xmm1

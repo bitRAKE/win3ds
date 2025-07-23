@@ -1,7 +1,7 @@
 ; Calculating Bezier objects;
 ; Implemented in Flat assembler by Maciej Guba,
 ; http://macgub.co.pl
-; Requires SSE3
+; Requires sse2/sse4 - variant code
 
 ; I use this equation for Bezier patch:
 ; x(s,t)=(1-s)^3*(x11*a+x12*b+x13*c+x14*d)+
@@ -250,7 +250,7 @@ bezier_volume:
    mulps    xmm3,.a
    haddps   xmm3,xmm3
    haddps   xmm3,xmm3
- ;  dpps     xmm3,.a,0xff
+   ; dpps     xmm3,.a,0xff
    movss    [edi],xmm3
 
    lea      eax,.a2
@@ -278,7 +278,7 @@ bezier_volume:
    mulps    xmm3,.a
    haddps   xmm3,xmm3
    haddps   xmm3,xmm3
- ;  dpps     xmm3,.a,0xff
+   ; dpps     xmm3,.a,0xff
    movss    [edi+4],xmm3
 
    lea      eax,.a2
@@ -306,7 +306,7 @@ bezier_volume:
    mulps    xmm3,.a
    haddps   xmm3,xmm3
    haddps   xmm3,xmm3
-;   dpps     xmm3,.a,0xff
+   ; dpps     xmm3,.a,0xff
    movss    [edi+8],xmm3
 
    add     esp,150
@@ -366,47 +366,47 @@ bezier_surface:
         sub      esp,170
         and      ebp,-16
 
-  .tB            equ [ebp-4]
-  .sB            equ [ebp-8]
-  .ctB           equ dword [ebp-12] ; integer counter t
-  .csB           equ dword [ebp-16] ; int counter s
-  .vert_countBB  equ dword [ebp-20]
-  .tri_countBB   equ dword [ebp-24]
-  .x1 equ [esi]         ;      .x11-x14
-  .x2 equ esi+16        ;      .x21-x24
-  .x3 equ esi+32        ;      .x31-x34
-  .x4 equ esi+48        ;      .x41-x44
-  .y1 equ [esi+64]      ;      .y11-y14
-  .y2 equ esi+80        ;      .y21-y24
-  .y3 equ esi+96        ;      .y31-y34
-  .y4 equ esi+112       ;      .y41-y44
-  .z1 equ [esi+128]     ;      .z11-z14
+   .tB            equ [ebp-4]
+   .sB            equ [ebp-8]
+   .ctB           equ dword [ebp-12] ; integer counter t
+   .csB           equ dword [ebp-16] ; int counter s
+   .vert_countBB  equ dword [ebp-20]
+   .tri_countBB   equ dword [ebp-24]
+   .x1 equ [esi]         ;      .x11-x14
+   .x2 equ esi+16        ;      .x21-x24
+   .x3 equ esi+32        ;      .x31-x34
+   .x4 equ esi+48        ;      .x41-x44
+   .y1 equ [esi+64]      ;      .y11-y14
+   .y2 equ esi+80        ;      .y21-y24
+   .y3 equ esi+96        ;      .y31-y34
+   .y4 equ esi+112       ;      .y41-y44
+   .z1 equ [esi+128]     ;      .z11-z14
 ;  .z2 equ eax+16       ;      .z21-z24
 ;  .z3 equ eax+32       ;      .z31-z34
 ;  .z4 equ eax+48       ;      .z41-z44
 
-  .dsB         equ      [ebp-28]     ; delta s
-  .dtB         equ      [ebp-32]     ; delta t
-  .d           equ      [ebp-36]
-  .c           equ      [ebp-40]
-  .b           equ      [ebp-44]
-  .a           equ      [ebp-48]
-  .abcd        equ      [ebp-48]
-  .d1          equ      [ebp-52]
-  .c1          equ      [ebp-56]
-  .b1          equ      [ebp-60]
-  .a1          equ      [ebp-64]
-  .abcd1       equ      [ebp-64]
-  .one_v       equ dword[ebp-68]
-  .tris_ptr    equ dword[ebp-72]
-  .calc_tensor equ dword[ebp-76]
-  .qfac        equ dword[ebp-80]
-  .f11         equ      [ebp-(80+16)]            ;      .x111-x114
-  .f12         equ      [ebp-(96+16)]            ;      .x121-x124
-  .f13         equ      [ebp-(112+16)]           ;      .x131-x134
-  .f14         equ      [ebp-(128+16)]
-  .vec_start   equ      [ebp-(128+20)]
-  .dest        equ      [ebp-(128+20])
+   .dsB         equ      [ebp-28]     ; delta s
+   .dtB         equ      [ebp-32]     ; delta t
+   .d           equ      [ebp-36]
+   .c           equ      [ebp-40]
+   .b           equ      [ebp-44]
+   .a           equ      [ebp-48]
+   .abcd        equ      [ebp-48]
+   .d1          equ      [ebp-52]
+   .c1          equ      [ebp-56]
+   .b1          equ      [ebp-60]
+   .a1          equ      [ebp-64]
+   .abcd1       equ      [ebp-64]
+   .one_v       equ dword[ebp-68]
+   .tris_ptr    equ dword[ebp-72]
+   .calc_tensor equ dword[ebp-76]
+   .qfac        equ dword[ebp-80]
+   .f11         equ      [ebp-(80+16)]            ;      .x111-x114
+   .f12         equ      [ebp-(96+16)]            ;      .x121-x124
+   .f13         equ      [ebp-(112+16)]           ;      .x131-x134
+   .f14         equ      [ebp-(128+16)]
+   .vec_start   equ      [ebp-(128+20)]
+   .dest        equ      [ebp-(128+20])
    mov      .vec_start,edi
    mov      .qfac,edx             ; quality factor
    mov      .one_v,eax
@@ -456,13 +456,13 @@ bezier_surface:
    lea      edi,.abcd1
    call     calc_bez_factors
    pop      edi
-;  tensor calling cov
-;  in:
-;    eax - factors aligned  - abcd
-;    edx - 64 nodes, each node - float
-;    ebx - middle sum
-;  out:
-;    ebx - mid sum  - 64 bytes
+   ; tensor calling cov
+   ; in:
+   ;   eax - factors aligned  - abcd
+   ;   edx - 64 nodes, each node - float
+   ;   ebx - middle sum
+   ; out:
+   ;   ebx - mid sum  - 64 bytes
    lea      eax,.a1
    lea      ebx,.f14
    lea      edx,.x1
@@ -481,25 +481,11 @@ bezier_surface:
    call     .calc_tensor
    push     esi
    lea      esi,.f11
-;   mov      ecx,3
-;   cld
-;   rep      movsd
    movsd
    movsd
    movsd
    pop      esi
-;   cld
-;   mov       eax,.f14
-;   stosd
-;   mov       eax,.f13
-;   stosd
-;   mov       eax,.f12
-;   stosd
-;   movups   xmm0,.f11
-;   movlps   [edi],xmm0
-;   movhlps  xmm0,xmm0
-;   movss    [edi+8],xmm0
-   movss    xmm0,.sB
+   movlps   xmm0,.sB
    addss    xmm0,.dsB
    movss    .sB,xmm0
    inc      .vert_countBB
@@ -510,7 +496,7 @@ bezier_surface:
    je       .break
    cmp      ecx,.csB
    jb       .loopss
-   movss    xmm1,.tB
+   movlps   xmm1,.tB
    addss    xmm1,.dtB
    movss    .tB,xmm1
    pop      ecx
@@ -519,54 +505,49 @@ bezier_surface:
    inc      eax
    cmp      ecx,eax ;.ctB
    jb      .looptt
-  ; vertices described one Bezier surface calculated
-  ; calc triangles list
-if 0
-   mov    edx,.ctB
-   mov    esi,ebx
-   xor    ebx,ebx
-   mov    esi,.tris_ptr  ;ebx
- .oop1:
-   mov    ecx,.csB
-  @@:
-   mov    ax,bx
-   mov    [esi],ax
-   add    ax,1
-   mov    [esi+10],ax
-   mov    [esi+4],ax
-   add    eax,.csB
-   mov    [esi+2],ax
-   mov    [esi+6],ax
-   add    ax,1
-   mov    [esi+8],ax
-   add    esi,12
-   add    bx,1
-   add    .tri_countBB,2
-   sub    ecx,1
-   jnz    @b
-   add    bx,1
+   ; now vertices described one Bezier surface
+   ; are just calculated
 
-   sub    dx,1
-   jnz    .oop1
+   ; calc triangles list
+;   mov     edx,.ctB
+;   mov     esi,.tris_ptr
+;   xor     ebx,ebx
+; .oop1:
+;   mov     ecx,.csB
+;  @@:
+;   mov     eax,ebx
+;   mov     [esi],eax
+;   inc     eax
+;   mov     [esi+20],eax
+;   mov     [esi+8],eax
+;   add     eax,.csB
+;   mov     [esi+4],eax
+;   mov     [esi+12],eax
+;   inc     eax
+;   mov     [esi+16],eax
+;   add     esi,24
+;   inc     ebx
+;   add     .tri_countBB,2
+;   loop    @b
+;   inc     ebx
+;   dec     edx
+;   jnz     .oop1
 
-end if
    cld
    mov    edx,.ctB
-;   inc    edx
-;   add    edx,2
    mov    esi,.tris_ptr  ;ebx
    xor    ebx,ebx
  .oop1:
    mov    ecx,.csB
    dec    ecx
   @@:
-   push  ebx
-   mov   [esi],ebx
-   mov   eax,ebx
-   inc   eax
-   mov   [esi+4],eax
-   add   ebx,.csB
-   mov   [esi+8],ebx
+   push   ebx
+   mov    [esi],ebx
+   mov    eax,ebx
+   inc    eax
+   mov    [esi+4],eax
+   add    ebx,.csB
+   mov    [esi+8],ebx
    mov    [esi+12],ebx
    mov    [esi+16],eax
    inc    ebx
@@ -576,40 +557,38 @@ end if
    add    esi,24
    add    .tri_countBB,2
    loop   @b
-;   dec    .tri_countBB
+
    dec    dword[esi-8]
    inc    ebx
    dec    edx
    jnz    .oop1
-  ;    dec    .tri_countBB
-  ;    add    .tri_countBB,8
-  ;    add    esi,12*8
-   mov    esi,.tri_countBB
-   imul   esi,12
-   add    esi,.tris_ptr  ;ebx
- ;  add    esi,14*8*12
-   mov    eax,8  ;[esi-40]
+;   mov    esi,.tri_countBB
+;   imul   esi,12
+;   add    esi,.tris_ptr  ;ebx
+if 1
+   mov    eax,8
    xor    ebx,ebx
    mov    ecx,8
  @@:
    mov    [esi],eax
    inc    eax
    mov    [esi+4],eax ;ebx
-;;   inc    eax
    mov    [esi+8],ebx
    add    esi,12
    add    eax,7
    add    ebx,8
    inc    .tri_countBB
    loop   @b
-  ; esi - end of computed triangles list ptr
-  ; edi - end of calculated vertices ptr
-   mov      edx,.tri_countBB
+end if
+   ; esi - end of computed triangles list ptr
+   ; edi - end of calculated vertices ptr
    mov      ecx,.vert_countBB
+   mov      edx,.tri_countBB
+
    add      esp,174
    pop      ebp
 ret
-.break:
+  .break:
     add     esp,178
     pop     ebp
 ret
@@ -622,7 +601,7 @@ draw_bezier_derives:
   ; uses some globals
      push     ebp
      mov      ebp,esp
-     sub      esp,24
+     sub      esp,32
 
      .yres     equ [ebp-4]
      .xres     equ [ebp-8]
@@ -630,7 +609,6 @@ draw_bezier_derives:
      .zbuff    equ [ebp-16]                    ; .zbu
      .tex_ptr  equ dword[ebp-20]               ; .linetexptr
      .width    equ [ebp-24]                    ; .width
-
      mov      eax,xres_var
      movzx    edx,word[eax]
      movzx    eax,word[eax+2]
@@ -682,7 +660,7 @@ draw_bezier_derives:
      movlps   xmm2,[esi+eax]
      movhps   xmm2,[esi+edx]
      cvtps2dq xmm2,xmm2
-       ; eax=x1 ebx=y1 ecx=x2 edx=y2
+     ; eax=x1 ebx=y1 ecx=x2 edx=y2
      sub      esp,16
      movups   [esp],xmm2
      pop      eax ebx ecx edx
@@ -696,8 +674,8 @@ draw_bezier_derives:
      add      ebx,2
      loop     .again3
   .en:
-     mov     esp,ebp
-     pop     ebp
+     mov      esp,ebp
+     pop      ebp
 
 ret
 ;====================================================
@@ -710,7 +688,6 @@ draw_bezier_bars:
    mov      ebp,esp
    .ym4     equ dword[ebp-4]
    .cnt     equ dword[ebp-8]
-
    movzx    edx,[xres_var]
    movzx    edi,[yres_var]
    sub      edx,4
@@ -718,21 +695,19 @@ draw_bezier_bars:
    push     edi
    push     ecx
    xor      ecx,ecx
-  @@:
+ @@:
    push     esi edx ebx ecx
    ; esx = ptr to verts
    movlps   xmm0,[esi]
    mov      esi,.ym4
    mov      eax,0x00ffff00
    call     bar_edge
-
    pop      ecx ebx edx esi
    add      esi,12
    inc      ecx
    cmp      ecx,.cnt
    jnz      @b
 
-  .end:
    mov      esp,ebp
    pop      ebp
 ret
