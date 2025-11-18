@@ -534,10 +534,6 @@ glass_tex_line:
         add       edi,eax
         add       esi,eax
         xorps     xmm7,xmm7
-        ; movd      xmm0,[xres_vard]
-        ; punpcklwd xmm0,xmm7
-        ; cvtdq2ps  xmm0,xmm0
-        ; mov       ecx,.lx2
         sub       ecx,.lx1
         movaps    xmm2,.tx1
         cld

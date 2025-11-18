@@ -1,5 +1,3 @@
-
-
 CATMULL_SHIFT  equ 8
 ROUND equ 8
 ;include "labs.inc"  ; dbg / profiling purpose

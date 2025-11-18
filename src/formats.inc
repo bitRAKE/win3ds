@@ -231,10 +231,10 @@ read_md2:
    xor     eax,eax
    lodsw
    stosd
-   xor     eax,eax
+;   xor     eax,eax
    lodsw
    stosd
-   xor     eax,eax
+;   xor     eax,eax
    lodsw
    stosd
    add     esi,6
@@ -270,7 +270,6 @@ read_md2:
 ;   pop       ebp
 ;ret
    leave
-;=========================================================================
 ;=========================================================
 read_ply_tp:
    ; in:
@@ -600,9 +599,7 @@ read_3ds_tp:
                 mov     esp,ebp
                 pop     ebp
                 ret
-
 ;========================================================================
-
 read_from_file:
                ; read from 3ds file
                ; in:
@@ -983,10 +980,11 @@ read_asc:
   @@:
     inc    esi
     cmp    byte[esi],'0'
-    jb    @f
+    jb     @f
     cmp    byte[esi],'9'
-    ja    @f
-    jmp   @b
+    jna    @b
+  ;  ja    @f
+  ;  jmp   @b
    ;  eax - end ascii number
   @@:
     dec   esi

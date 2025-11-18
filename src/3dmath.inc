@@ -313,6 +313,7 @@ rotary:
 ;       edi - ptr to rotated points(normals)
 ;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;       ecx - number of points(normals)
+    jecxz    .en
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+12]
     movups   xmm6,[ebx+24]
@@ -334,6 +335,7 @@ rotary:
     add      esi,12
     add      edi,12
     loop     .again
+  .en:
 ret
 mul_matrix4x4:
 ;  in:  esi - ptr to points

@@ -92,6 +92,9 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        ecx,16
     movaps     xmm0,[correct_texf]
     rep        movsd
+    xor        ecx,ecx
+    cmp        .triangles_count_var,ecx
+    jz         .the_end
     mov        .thread_no,ebx
     mov        .en_draw,.end_draw
     movaps     .correct_texf,xmm0
@@ -225,7 +228,6 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     or         eax,eax
     jz         .end_draw
     movzx      eax,byte .draw_flag
- ;  add        eax,eax
     add        eax,render_opts
     movzx      edi,byte[eax]
     mov        ecx,.pnr
@@ -293,7 +295,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     xorps      xmm7,xmm7
     punpcklwd  xmm5,xmm7
     shufps     xmm5,xmm5,10110001b
- ;   mov        esi,horizontal_tex_grd_line
+
     punpcklwd  xmm0,xmm7
     punpcklwd  xmm1,xmm7
     punpcklwd  xmm2,xmm7
@@ -504,11 +506,13 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     mov        ebx,.line_tex_ptr  ; color_map
     movlps     xmm0,[4*eax+ebx]
     movlps     xmm1,[4*ecx+ebx]
-    xorps      xmm6,xmm6
-    punpcklbw  xmm0,xmm6
-    punpcklbw  xmm1,xmm6
-    punpcklwd  xmm0,xmm6
-    punpcklwd  xmm1,xmm6
+  ;  xorps      xmm6,xmm6
+  ;  punpcklbw  xmm0,xmm6
+  ;  punpcklbw  xmm1,xmm6
+  ;  punpcklwd  xmm0,xmm6
+  ;  punpcklwd  xmm1,xmm6
+    pmovzxbd   xmm0,xmm0
+    pmovzxbd   xmm1,xmm1
     cvtdq2ps   xmm0,xmm0
     cvtdq2ps   xmm1,xmm1
   .f22:
@@ -516,7 +520,7 @@ draw_thread:        ; in: ebx - thread number; 0 - first thread
     movups     [esp],xmm4
     pop        eax ebx ecx edx
     xorps      xmm6,xmm6
-    movd       xmm7,dword .xres
+    movss      xmm7,dword .xres
     punpcklwd  xmm7,xmm6
     movlhps    xmm7,xmm7
     movups     xmm5,.width

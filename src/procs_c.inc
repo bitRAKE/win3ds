@@ -421,7 +421,7 @@ write_info:    ; Display unique edges, vertices, faces count, colided edges
     mov       ebx,INFOX shl 2
     imul      eax,ebx
     mov       .font, font_table + 62
-    mov       .wrtext, write_text1
+    mov       .wrtext, write_text
     mov       .infxy, (INFOX shl 16 + INFOY )
     mov       .itoa,itoa
 

@@ -259,7 +259,6 @@ bar_edge:
 ;    movups   [ebx],xmm2
 ;    movlps   [esi+16],xmm1
 ;    movlps   [ebx+16],xmm2
-;    int3
     mov      eax,[.col]
  .oop_ed:
     push     ecx

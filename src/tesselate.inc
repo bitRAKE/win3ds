@@ -3,47 +3,46 @@
 triangulize_all_faces:    ;; tesselate tris
 ; if eax = 'tiv' - teslate tris with at last one edge
 ; that intersect other tri and at last one inner vertex
-; if ebx = 'chun' - tesllate separate chunk, and ecx = chunk id number
+; if ebx = 'chun' - tessellate separate chunk, and ecx = chunk id number
 ; to tesselate
 ;
 ; out:           esi - new triangles ptr
 ;                edi - new vertices ptr
 ;                ecx - new vertices count
 ;                ebx - new tris count
-     .piv                       equ  [ebp-4]
-     .index3                    equ  [ebp-8]
-     .index2                    equ  [ebp-12]
-     .index1                    equ  [ebp-16]
-     .cnt1                      equ  [ebp-20]
-     .mx                        equ  [ebp-146]
-     .new_vcnt                  equ  dword[ebp-60]
-     .new_vert_ptr              equ  [ebp-64]
-     .new_tri                   equ  [ebp-68]
-     .end_new_tri               equ  dword[ebp-72]
-     .endt                      equ  [ebp-76]
-     .endin                     equ  [ebp-80]
-     .n_tri_cnt                 equ  dword[ebp-84]
-     .piv2                      equ  dword[ebp-88]
-     .tiv                       equ  dword[ebp-92]
-     .ptr                       equ  dword[ebp-96]
-     .tri_index                 equ  dword[ebp-100]
-     .chu_no                    equ  dword[ebp-104]
-     .chunkY                    equ  dword[ebp-108]
-     .points_count_var          equ  dword[ebp-48]  ; !!
-     .triangles_count_var       equ  dword[ebp-44]  ; covers .mx area
-     .points_r_ptr              equ  dword[ebp-40]  ; !!
-     .triangles_ptr             equ  dword[ebp-36]
-     .points_rotated_ptr        equ  dword[ebp-32]
-     .pnr                       equ  dword[ebp-28]
-     .edges_ptr                 equ  dword[ebp-24]
-     .edges_count               equ  dword[ebp-20]
+     .piv                  equ  [ebp-4]
+     .index3               equ  [ebp-8]
+     .index2               equ  [ebp-12]
+     .index1               equ  [ebp-16]
+     .cnt1                 equ  [ebp-20]
+
+     .mx                   equ  [ebp-146]
+     .new_vcnt             equ  dword[ebp-60]
+     .new_vert_ptr         equ  [ebp-64]
+     .new_tri              equ  [ebp-68]
+     .end_new_tri          equ  dword[ebp-72]
+     .endt                 equ  [ebp-76]
+     .endin                equ  [ebp-80]
+     .n_tri_cnt            equ  dword[ebp-84]
+     .piv2                 equ  dword[ebp-88]
+     .tiv                  equ  dword[ebp-92]
+     .ptr                  equ  dword[ebp-96]
+     .tri_index            equ  dword[ebp-100]
+     .chu_no               equ  dword[ebp-104]
+     .chunkY               equ  dword[ebp-108]
+
+     .points_count_var     equ  dword[ebp-48]  ; !!
+     .triangles_count_var  equ  dword[ebp-44]  ; covers .mx area
+     .points_r_ptr         equ  dword[ebp-40]  ; !!
+     .triangles_ptr        equ  dword[ebp-36]
+     .points_rotated_ptr   equ  dword[ebp-32]
+     .pnr                  equ  dword[ebp-28]
+     .edges_ptr            equ  dword[ebp-24]
+     .edges_count          equ  dword[ebp-20]
 
      push     ebp
      mov      ebp,esp
      sub      esp,150
-   ;  xor      eax,eax
-   ;  call     do_edges_list_ch
-
 
 
      mov      .chunkY,ebx
@@ -105,41 +104,40 @@ triangulize_all_faces:    ;; tesselate tris
      stosd
      movsd
      stosd
-     inc       ecx
-     cmp       ecx,.edges_count
-     jne       .anonym1
+     inc      ecx
+     cmp      ecx,.edges_count
+     jne      .anonym1
      ;sort pivot table           - sort by qsort !!
-     mov       esi,.piv
-     mov       edi,.piv2
-     mov       .endt,esi         ; calc end of  .piv
-     mov       ecx,.edges_count
-     add       ecx,ecx
-     mov       eax,ecx
-     shl       eax,3
-     add       .endt,eax
-     call      sort_hybrid       ; sort.inc
+     mov      esi,.piv
+     mov      edi,.piv2
+     mov      .endt,esi         ; calc end of  .piv
+     mov      ecx,.edges_count
+     add      ecx,ecx
+     mov      eax,ecx
+     shl      eax,3
+     add      .endt,eax
+     call     sort_hybrid       ; sort.inc
      ;make _ptr list
-     mov    esi,.piv
-     mov    edi,.ptr
+     mov      esi,.piv
+     mov      edi,.ptr
    .bas:
-     mov    ebx,esi   ; base
+     mov      ebx,esi   ; base
    .nob:              ; no base
-     cmp    esi,.endt
-     ja    .enn
-     mov    eax,[esi]
-     cmp    eax,[esi+8]
-     je     .anonym2
-     shl    eax,2
-     add    eax,.ptr
-     mov    [eax],ebx   ; ptr of vertices, each position point to edges pivot tab
-     add    esi,8
-     jne    .bas
-     jmp    .enn
+     cmp      esi,.endt
+     ja       .enn
+     mov      eax,[esi]
+     cmp      eax,[esi+8]
+     je       .anonym2
+     shl      eax,2
+     add      eax,.ptr
+     mov      [eax],ebx   ; ptr of vertices, each position point to edges pivot tab
+     add      esi,8
+     jne      .bas
+     jmp      .enn
    .anonym2:
-     add    esi,8
-     cmp    esi,.endt
-     jna    .nob
-
+     add      esi,8
+     cmp      esi,.endt
+     jna      .nob
    .enn:
      mov      ecx,.points_count_var
      mov      esi,.points_r_ptr
@@ -284,12 +282,12 @@ triangulize_all_faces:    ;; tesselate tris
      jnc      .chck_nx
    .fwd:
      ; search for correct ed index
-     movd      xmm7,esi
-     movups    xmm0,[esi]      ; edges
-     movups    xmm1,[esi]
-     shufps    xmm1,xmm1,11001001b
-     movss     .endin,xmm1     ; end index
-     mov       ecx,3
+     movd     xmm7,esi
+     movups   xmm0,[esi]      ; edges
+     movups   xmm1,[esi]
+     shufps   xmm1,xmm1,11001001b
+     movss    .endin,xmm1     ; end index
+     mov      ecx,3
    .in1a:
      mov      .cnt1,ecx
    .nxv:

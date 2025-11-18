@@ -1,38 +1,38 @@
-;macro inc arg
-;{
-;  add arg,1
-;}
+ ;macro inc arg
+ ;{
+ ;  add arg,1
+ ;}
 
-;macro dec arg
-;{
-;  sub arg,1
-;}
-;macro loop arg
-;{
-;  sub  ecx,1
-;  jnz  arg
-;}
-;macro push arg1
-;{
-;   sub  rsp,4
-;   mov  [rsp],arg1
-;}
-;macro pop arg1
-;{
-;   mov  arg1,[rsp]
-;   add  rsp,4
-;}
-;macro call   arg1
-;{
-;  sub   rsp,4
-;  mov   [rsp],qword $$
-;
-;}
-;macro ret
-;{
-;
-;
-;}
+ ;macro dec arg
+ ;{
+ ;  sub arg,1
+ ;}
+ ;macro loop arg
+ ;{
+ ;  sub  ecx,1
+ ;  jnz  arg
+ ;}
+ ;macro push arg1
+ ;{
+    ;sub  rsp,4
+ ;  mov  [rsp],arg1
+ ;}
+ ;macro pop arg1
+ ;{
+ ;  mov  arg1,[rsp]
+ ;  add  rsp,4
+ ;}
+ ;macro call arg1
+ ;{
+ ;  sub   rsp,4
+ ;  mov   [rsp],qword $$
+ ;
+ ;}
+ ;macro ret
+ ;{
+ ;
+ ;
+ ;}
 
 macro malloc  arg1
 {
@@ -49,8 +49,8 @@ macro mfree arg1
 
 macro pop_abi_regs
 {
-
-; push    esi esi edi ebx
+; empty macro
+;  push    esi esi edi ebx
 ;  movups  xmm0,[esp]
 ;  movups  [ABI_regs],xmm0
 ;  add     esp,16
@@ -58,6 +58,7 @@ macro pop_abi_regs
 
 macro push_abi_regs
 {
+; empty macro
 ;  movups  xmm0,[ABI_regs]
 ;  sub     esp,16
 ;  movups  [esp],xmm0
@@ -119,30 +120,25 @@ macro dbg_ptr_lea arg1
    pop      ecx
    pop      ebx
 }
-
-
 macro display_buff wid, hei, buff
 {
+    mov    [bmi1.biSize],sizeof.BITMAPINFOHEADER
+    mov    eax,wid
+    mov    [bmi1.biWidth],eax  ;XRES
+    mov    edx,hei
+    neg    edx
+    mov    [bmi1.biHeight],edx ;-YRES-30
+    mov    [bmi1.biPlanes],1
+    mov    [bmi1.biBitCount],32
+    mov    [bmi1.biCompression],BI_RGB
 
-
-    mov   [bmi1.biSize],sizeof.BITMAPINFOHEADER
-    mov   eax,wid
-    mov   [bmi1.biWidth],eax  ;XRES
-    mov   edx,hei
-    neg   edx
-    mov [bmi1.biHeight],edx ;-YRES-30
-    mov [bmi1.biPlanes],1
-    mov [bmi1.biBitCount],32
-    mov [bmi1.biCompression],BI_RGB
-
-    mov [bmi1.biSizeImage],0
-    mov [bmi1.biXPelsPerMeter],0
-    mov [bmi1.biYPelsPerMeter],0
-    mov [bmi1.biClrUsed],0
-    mov [bmi1.biClrImportant],0
-
-    invoke  StretchDIBits,[hdc],0,30,wid,hei,0,0,wid,hei,buff,bmi1,0,SRCCOPY
-    invoke  Sleep,3333
+    mov    [bmi1.biSizeImage],0
+    mov    [bmi1.biXPelsPerMeter],0
+    mov    [bmi1.biYPelsPerMeter],0
+    mov    [bmi1.biClrUsed],0
+    mov    [bmi1.biClrImportant],0
+    invoke StretchDIBits,[hdc],0,30,wid,hei,0,0,wid,hei,buff,bmi1,0,SRCCOPY
+    invoke Sleep,3333
 }
 
 

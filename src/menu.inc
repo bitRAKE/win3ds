@@ -1,7 +1,5 @@
 switch_menu:
-; switch second/first menulayout
-; only one position in sec layout
-     mov        ecx,MENU_SIZE
+; switch second/first menu layout
      mov        esi,menu_data
      mov        edi,menu_buffer
      cld
@@ -11,20 +9,24 @@ switch_menu:
      or         ebx,-1  ; mark
      xchg       esi,edi
    @@:
+     mov        ecx,MENU_SIZE
      rep        movsb
      or         ebx,ebx
-     jnz        @f
+     jnz        .en
      mov        esi,menu_data2
      mov        edi,menu_data
-
+     mov        ecx,5
+   @@:  
      add        edi,9
+     push       ecx
      mov        ecx,MENU_SIZE2
      rep        movsb
+     pop        ecx
+     loop       @b
   ;  add        edi,menu_data.op - menu_data
-   @@:
+   .en:
 ret
-
-write_text1:
+write_text:
 ;   eax - x * 65536 + y -> where to display
 ;   ebx - pointer to character table
 ;   ecx - size x * 65536 + size y -> size of screen buffer
@@ -33,9 +35,9 @@ write_text1:
 ;   edx - char width
  .x            equ word   [ebp-2]
  .y            equ word   [ebp-4]
- .chr_tab_ptr  equ dword  [ebp-8]
- .xres_m       equ word   [ebp-10]
- .yres_m       equ word   [ebp-12]
+ .chr_tab_ptr  equ dword  [ebp-12]
+ .xres_m       equ word   [ebp-6]
+ .yres_m       equ word   [ebp-8]
  .ascii_string_ptr equ dword [ebp-16]
  .m_screen_ptr equ dword  [ebp-20]
  .fact_char    equ dword  [ebp-24]
@@ -46,12 +48,13 @@ write_text1:
       pushad
       mov    ebp, esp
       push   eax
-      mov    eax,font_tab2 + 62
-      cmp    [menu_data+7],word 20
-      cmovne edx,[i9]
-      cmovne ebx,eax     ; small font cause
-      push   ebx
       push   ecx
+      cmp    [menu_data+7],word 20
+      je     @f
+      mov    edx,9
+      mov    ebx,font_tab2 + 62     ; small font cause
+    @@:
+      push   ebx
       push   esi
       push   edi
       push   edx
@@ -90,7 +93,6 @@ write_text1:
 
       movzx  ecx,.xres_m
       shl    ecx,2
-
       add    ebx,ecx       ; .xres_m menu buffer width*4 in dwords
       add    eax,16        ; 16 chr_tab width  (in bytes)
       pop    ecx
@@ -133,7 +135,6 @@ write_frame:
      movaps    xmm1,xmm3
      movaps    xmm4,xmm3
      movaps    xmm5,xmm3
-
      packssdw  xmm7,xmm7
      packssdw  xmm6,xmm6
      pcmpgtw   xmm4,xmm7
@@ -182,7 +183,7 @@ write_frame:
      std
      rep       stosd
      mov       ecx,.dy
-    @@:
+   @@:
      stosd
      sub       edi,esi
      loop      @b
@@ -190,5 +191,4 @@ write_frame:
   .end:
      mov       esp,ebp
      pop       ebp
-
 ret

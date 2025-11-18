@@ -373,13 +373,13 @@ bezier_surface:
    .vert_countBB  equ dword [ebp-20]
    .tri_countBB   equ dword [ebp-24]
    .x1 equ [esi]         ;      .x11-x14
-   .x2 equ esi+16        ;      .x21-x24
-   .x3 equ esi+32        ;      .x31-x34
-   .x4 equ esi+48        ;      .x41-x44
+;   .x2 equ esi+16        ;      .x21-x24
+;   .x3 equ esi+32        ;      .x31-x34
+;   .x4 equ esi+48        ;      .x41-x44
    .y1 equ [esi+64]      ;      .y11-y14
-   .y2 equ esi+80        ;      .y21-y24
-   .y3 equ esi+96        ;      .y31-y34
-   .y4 equ esi+112       ;      .y41-y44
+;   .y2 equ esi+80        ;      .y21-y24
+;   .y3 equ esi+96        ;      .y31-y34
+;   .y4 equ esi+112       ;      .y41-y44
    .z1 equ [esi+128]     ;      .z11-z14
 ;  .z2 equ eax+16       ;      .z21-z24
 ;  .z3 equ eax+32       ;      .z31-z34
@@ -437,7 +437,7 @@ bezier_surface:
    mov      .vert_countBB,ecx
    mov      .tri_countBB,ecx
  .ffd1:
-   push     ebx
+ ;  push     ebx
  .looptt:
    push     ecx
    push     edi
@@ -565,7 +565,7 @@ bezier_surface:
 ;   mov    esi,.tri_countBB
 ;   imul   esi,12
 ;   add    esi,.tris_ptr  ;ebx
-if 1
+
    mov    eax,8
    xor    ebx,ebx
    mov    ecx,8
@@ -579,17 +579,17 @@ if 1
    add    ebx,8
    inc    .tri_countBB
    loop   @b
-end if
+
    ; esi - end of computed triangles list ptr
    ; edi - end of calculated vertices ptr
    mov      ecx,.vert_countBB
    mov      edx,.tri_countBB
 
-   add      esp,174
+   add      esp,170
    pop      ebp
 ret
   .break:
-    add     esp,178
+    add     esp,174
     pop     ebp
 ret
 ;==========================================================

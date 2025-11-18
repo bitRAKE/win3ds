@@ -160,9 +160,29 @@ if 1
         movss     [esi],xmm7
         movaps    xmm7,.n1   ; xmm0
         addps     xmm7,xmm4
-        mulps     xmm7,xmm7  ; normalize
-        haddps    xmm7,xmm7
-        haddps    xmm7,xmm7
+
+   if 0
+        cvtps2dq xmm6,xmm2
+        sub      esp,8
+        movlps   [esp],xmm6
+        pop      eax ebx
+        mov      cl,.tex_shift
+        shl      ebx,cl
+        add      eax,ebx
+        and      eax,.tex_size
+        shl      eax,2
+        add      eax,.tx_ptr
+     ;  movd     xmm6,[eax] ; mapp normal attempt
+        pmovzxbd xmm6,[eax] ; xmm6
+        cvtdq2ps xmm6,xmm6
+        movaps   xmm4,xmm6
+        dpps     xmm6,xmm6,01110111b
+        rsqrtps  xmm6,xmm6
+        mulps    xmm4,xmm6
+        addps    xmm7,xmm4
+  end if
+        dpps      xmm7,xmm7,01111111b
+        ; normalize
         rsqrtps   xmm7,xmm7
         mulps     xmm7,.n1   ; xmm0
         movaps    .cnv,xmm7
@@ -207,10 +227,12 @@ if 1
      .no_shd:
         xorps    xmm1,xmm1
         movaps   xmm0,[eax] ; calc multple lights
+        pcmpeqd  xmm2,xmm2
         mulps    xmm0,.cnv  ;.lv  ; last dword should be zeroed
+        psrld    xmm2,1
         haddps   xmm0,xmm0
         haddps   xmm0,xmm0
-        andps    xmm0,[abs_mask]  ;calc absolute value
+        andps    xmm0,xmm2  ;[abs_mask]  ;calc absolute value
         maxps    xmm0,xmm1
         movaps   xmm1,xmm0
         mulps    xmm0,[eax+16]
@@ -249,6 +271,13 @@ if 1
         movlps   xmm6,[ebx]
         movlps   xmm1,.xf
         call     bi_filter
+  ;      movaps   xmm2,xmm7  
+  ;      movaps   xmm0,xmm7
+  ;      dpps     xmm2,xmm2,01110111b
+  ;      rsqrtps  xmm2,xmm2
+  ;      mulps    xmm0,xmm2
+  ;      mulps    xmm0,.cnv
+  ;      divps    xmm7,xmm0
         mulps    xmm5,xmm7
       .phg_col:
         cvtps2dq xmm5,xmm5
@@ -276,10 +305,9 @@ if 1
 
 ret
 ;================================================================
-
  bi_filter:
  ;     in:  xm7 - first pack r1g1b1XXr2g2b2XX as bytex
- ;          xm6 - sec        r3g3b3XXr4b4g4XX as bytes
+ ;          xm6 - sec        r3g3b3XXr4g4b4XX as bytes
  ;          xm1 - xf, yf
  ;          edx - .xf address
  ;     out: xm7: r, g, b, as 32 bit floats
@@ -296,14 +324,11 @@ ret
         movhlps   xmm4,xmm7
         psrldq    xmm6,4
 
-        xorps     xmm3,xmm3
-        punpcklbw xmm7,xmm3
         push      eax eax
-        punpcklbw xmm6,xmm3
-        punpcklbw xmm4,xmm3
-        punpcklwd xmm7,xmm3
-        punpcklwd xmm6,xmm3
-        punpcklwd xmm4,xmm3
+
+        pmovzxbd  xmm4,xmm4
+        pmovzxbd  xmm6,xmm6
+        pmovzxbd  xmm7,xmm7
 
         ; calc w .........
         movlps    xmm3,[esp]  ;  broadcasted dword 1.0
@@ -324,18 +349,6 @@ ret
         orps      xmm7,xmm6
         pop       eax
         orps      xmm7,xmm4
-    ;    mulps    xmm7,xmm3
-    ;    mulps    xmm6,xmm3
-    ;    mulps    xmm4,xmm3
-    ;    haddps   xmm7,xmm7  ; r
-    ;    haddps   xmm6,xmm6  ; g
-    ;    haddps   xmm4,xmm4  ; b
-    ;    haddps   xmm7,xmm7  ; r
-    ;    haddps   xmm6,xmm6  ; g
-    ;    haddps   xmm4,xmm4  ; b
-    ;    movlhps  xmm7,xmm6
-    ;    shufps   xmm7,xmm7,11101000b
-    ;    movlhps  xmm7,xmm4
 ret
 end if
 ;=========================================================================
@@ -424,7 +437,7 @@ if 0
         cmp       ax,.x_max
         jge       .end_line
         cmp       bx,.x_min
-        jle      .end_line
+        jle       .end_line
         vmovaps   xmm4,[tex_m2]
         vmovaps   xmm7,[mask_255f]
         vmovaps   .tex_m2,xmm4
@@ -466,23 +479,22 @@ if 0
         vmovaps   .tx1,xmm5
         vmovaps   .n1,xmm1
         mov       dword .lx1,eax
-
       @@:
-        movzx    eax,word .x_max
-        cmp      .lx2,eax
-        jl       @f
-        mov      .lx2,eax
+        movzx     eax,word .x_max
+        cmp       .lx2,eax
+        jl        @f
+        mov       .lx2,eax
       @@:
-        mov      eax,.x_res
-        mul      dword .y
-        add      eax,.lx1
-        shl      eax,2
-        add      edi,eax
-        add      esi,eax
+        mov       eax,.x_res
+        mul       dword .y
+        add       eax,.lx1
+        shl       eax,2
+        add       edi,eax
+        add       esi,eax
 
-        mov      ecx,.lx2
-        sub      ecx,.lx1
-        vmovaps  xmm2,.tx1
+        mov       ecx,.lx2
+        sub       ecx,.lx1
+        vmovaps   xmm2,.tx1
         cld
    .ddraw:
         vmovhlps  xmm7,xmm7,xmm2
@@ -571,8 +583,8 @@ if 0
         jnz       .ddraw
 
   .end_line:
-        add      esp,256+15
-        pop      ebp
+        add       esp,256+15
+        pop       ebp
 
 ret
 

@@ -1,7 +1,4 @@
-
-
 ROUND2 equ 10
-
 flat_line2:
       mov        edx,1000
       movd       xmm5,edx   ; for rem inside faces proc ..
@@ -17,8 +14,6 @@ flat_line:
 ;--------------- edi - screen buf
 ;--------------- xmm7 - col -------------------------
 ;                xmm5 - ymax, ymin as words ---------
-
-
 .x_res  equ [ebp-4]
 .x1     equ dword[ebp-8]
 .x2     equ dword[ebp-12]
@@ -32,7 +27,7 @@ flat_line:
      movzx      edx,dx
      push       edx
      sub        esp,24
-     movd       .ymax,xmm5
+     movss      .ymax,xmm5
      cmp        cx,.ymax
      jge        .l_quit
 
@@ -62,7 +57,6 @@ flat_line:
      rcpss      xmm1,xmm1
      subss      xmm6,xmm0  ;.z1
      mulss      xmm6,xmm1
-
      or         eax,eax    ; eax,0   ; clipping
      jge        @f
      mov        eax,.x1
@@ -73,10 +67,9 @@ flat_line:
      movss      .z1,xmm2
      and        .x1,0
     @@:
-
      cmp        .x2,edx
      jl         @f
-     mov       .x2,edx
+     mov        .x2,edx
     @@:
      mov        eax,ecx
      mul        edx
@@ -84,7 +77,6 @@ flat_line:
      shl        eax,2
      add        esi,eax
      add        edi,eax
-
      mov        ecx,.x2
      sub        ecx,.x1
      movss      xmm2,.z1   ; cz
@@ -105,8 +97,6 @@ flat_line:
      add       edi,ebx
      addps     xmm2,xmm6
      loop      .ccalc
-
-
   .l_quit:
      mov       esp,ebp
      pop       ebp

@@ -4,7 +4,7 @@ ROUND2 equ 10
 ;  history of each filled screen pixel. It means pixel, that has not
 ;  zeroed counter in counter buffer.
 ;  First stage of slices triangle procedure - 3stencil.inc file
-
+;include 'labs.inc'
 st_sl_var_line:
 ;----------------------------------------------------
 ;-------------in xmm0 - lo -> hi z1, z2 -------------

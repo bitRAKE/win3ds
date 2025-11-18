@@ -332,9 +332,12 @@ calc_long_curve:
     rcpss    xmm0,xmm0
     shufps   xmm0,xmm0,0
     movaps   xmm1,xmm0
+    mov      eax,4
     mov      ecx,12
+    cvtsi2ss xmm4,eax
     mov      edi,36
     or       esi,esi
+    shufps   xmm4,xmm4,0
     cmovnz   edi,ecx
     mov      .addd,edi
 ;   cmp     si,3
@@ -353,7 +356,7 @@ calc_long_curve:
     cmove    ecx,eax
     mov      .pr_curve,ecx
     pop      ebx
-    mulps    xmm0,[const4]
+    mulps    xmm0,xmm4  ;[const4]
     movaps   .step4,xmm0
     mulps    xmm1,[const1234]
     movaps   .init_t_value,xmm1
@@ -1158,4 +1161,3 @@ do_long_pipe:
      add    esp,199
      pop    ebp
 ret
-

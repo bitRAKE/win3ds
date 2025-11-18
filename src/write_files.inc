@@ -1,9 +1,107 @@
+comrss:
+; esi = ptr
+; ecx = size
+ .dest equ [ebp-4]
+
+ ;       push    ebp
+ ;       mov     ebp,esp
+ ;       malloc  40000
+ ;       mov     .dest,eax
+
+
+
+
+if 0
+font2binrle:
+; attempt make fonts 4bit per pixel
+; rle compression first 3 bits
+; are repeat count next bit = color
+       .ptr       equ      [ebp-4]
+       .file_size equ dword[ebp-8]
+       .data_size equ dword[ebp-12]
+       .cnt       equ dword[ebp-16]
+       .bit_cnt   equ dword[ebp-20]
+
+       push     ebp
+       mov      ebp,esp
+       sub      esp,90
+      
+       malloc   120000
+       mov      .ptr,eax
+
+       mov      edi,eax
+       xor      eax,eax
+       mov      ecx,10000
+       cld
+       rep      stosd
+       mov      esi,font_table+63
+       xor      ecx,ecx
+       mov      .cnt,ecx
+       cld
+       mov      .bit_cnt,ecx
+     .ll:
+       xor      ecx,ecx
+       lodsb
+       cmp      esi,ftabend
+       ja       .en
+       mov      ebx,eax
+       and      ebx,1b
+       or       ebx,ebx
+       jnz      .ll2
+
+     .ll2:                      ;
+       push     ecx eax ebx     ;
+       mov      edx,eax
+       shr      edx,cl
+       and      edx,1
+       cmp      ebx,edx
+       jne      .zerko
+       inc      .cnt
+       inc      ecx
+       cmp      .cnt,8
+       je       .zerko
+      .nx3:
+       pop      ebx eax ecx
+       inc      ecx
+       cmp      ecx,8
+       jne      .ll2
+       jmp      .ll
+     .zerko:
+       mov      ecx,.bit_cnt
+       mov      edx,ecx
+       shr      edx,3
+       and      ecx,111b
+       mov      edi,edx
+       add      edi,.ptr
+       mov      eax,.cnt
+       dec      eax
+       shl      eax,cl
+       add      ecx,3
+       shl      ebx,cl
+       or       eax,ebx
+       or       [edi],eax
+       add      .bit_cnt,4
+       xor      eax,eax
+       mov      .cnt,eax
+       jmp      .nx3
+     .en:
+       sub      edi,  .ptr
+       mov      edx,  .ptr
+       mov      eax,   bin_img_file_name
+       mov      ecx,   edi ;   img_txt_size
+       call     save_fileA
+       mfree    .ptr
+       mov      esp,ebp
+       pop       ebp
+ret
+end if
 if 0
 img_txt_bin:
        .ptr       equ      [ebp-4]
        .file_size equ dword[ebp-8]
        .data_size equ dword[ebp-12]
-       .string    equ [ebp-70]
+       .string    equ      [ebp-70]
+
        push      ebp
        mov       ebp,esp
        sub       esp,90
@@ -188,46 +286,62 @@ end if
 save_wav:
 ; in:
 ;  eax = amplitude factor
+;  dl  = 'd' -> preapare wave to draw, no save
 ;  if ebx != 0 then ebx = ptr address to write sample and
 ;  no mem is allocated
 ;  I assume 8 bit and ptr non zero as *.mod file
-       .ptr   equ  [ebp-4]
-       .fact  equ  word[ebp-6]
-       .note  equ  word[ebp-8]
-       .fact2 equ  word[ebp-12]
-       .note2 equ  [ebp-16]
-       .xres  equ  [ebp-20]
-       .yres  equ  [ebp-24]
-       .bits  equ  [ebp-28]
+; out:
+;  if .sav = 'd', edx = ptr to data wave
+;                 edi = data end
+       .ptr    equ        [ebp-4]
+       .fact   equ  word  [ebp-6]
+       .note   equ  word  [ebp-8]
+       .fact2  equ  word  [ebp-12]
+       .note2  equ        [ebp-16]
+       .xres   equ        [ebp-20]
+       .yres   equ        [ebp-24]
+       .bits   equ        [ebp-28]
+       .fact3  equ  dword [ebp-32]
+       .cnt    equ  dword [ebp-36]
+       .sin    equ        [ebp-40]
+       .fact4  equ  dword [ebp-44]
+       .fact5  equ  dword [ebp-48]
+       .sav    equ        [ebp-52]
 
-       .file_size equ dword[edi+4]
-       .data_size equ dword[edi+40]
+       .file_size  equ dword[edi+4]
+       .data_size  equ dword[edi+40]
+       .data_begin equ      [edi+44]
        
        push     ebp
        mov      ebp,esp
-       sub      esp,28
+       sub      esp,52
        mov      .bits,eax
        mov      .ptr,ebx
+       mov      .sav,edx
        mov      edi,ebx
        mov      ax,90
        mov      .note,ax
        mov      .fact,ax
        mov      ax,255
-       mov      .fact2,ax
+       mov      .fact2,ax    ; some factors
+       mov      .fact3,0.0006
+       mov      .fact4,100.0
+       mov      .fact5,0.002
        
        mov      eax,xres_var
        movzx    edx,word[eax]
        movzx    esi,word[eax+2]
        mov      .xres,edx
        mov      .yres,esi
+       cmp      byte .bits,8
+       je       .raw_ptr  ;     .mod
        or       ebx,ebx
        jnz      .raw_ptr
 
-       mov      eax,14000000
+       mov      eax,1400000
        malloc   eax
        mov      edi,eax
        mov      .ptr,eax
-
 
        mov      eax,'RIFF'
        cld
@@ -256,158 +370,154 @@ save_wav:
        stosd
        ; data size
        stosd
-       
+
      .raw_ptr:
-       mov      edx,.yres
-       cvtsi2ss xmm1,edx
-       rcpps    xmm1,xmm1
-       mov      eax,1
-       mov      cl,.bits
-       dec      cl
-       shl      eax,cl
-       dec      eax
-       cvtsi2ss xmm2,eax
-       movzx    eax,[tolerancy_flag]
-       inc      eax
-       mov      edx,0.15
-       cvtsi2ss xmm7,eax
-       movd     xmm6,edx
-       mulps    xmm7,xmm6      ; xm7 - delta
+       ; wav file, draw wave cause
+       mov       edx,.yres
+       cvtsi2ss  xmm1,edx
+       rcpps     xmm1,xmm1   ; scale to 0 .. 1.0
        
-       mov      ecx,20
-       xor      edx,edx
-       xorps    xmm6,xmm6
-       mov      eax,0.5
-       movd     xmm5,eax
-       shufps   xmm5,xmm5,0
-     .l0:                      ; xm6 - curr
-       push     ecx
-       mov      esi,[screen_ptr]
-       mov      ebx,.xres
-       mov      ecx,ebx
-       shl      ebx,2
+       mov       eax,1
+       mov       cl,.bits
+       sub       cl,5
+       shl       eax,cl
+       cvtsi2ss  xmm2,eax    ; scale to bit per sample factor
+       mulps     xmm1,xmm2
+
+
+       xorps     xmm6,xmm6
+       movlps    xmm0,[NextMxadd]
+       movlps    xmm7,[NextMsub]
+       punpcklwd xmm0,xmm6
+       punpcklwd xmm7,xmm6
+       psubd     xmm0,xmm7
+       movaps    xmm7,xmm0
+       psrldq    xmm0,4
+       movd      eax,xmm0
+       or        eax,eax
+       jnz       @f
+       mov       eax,1
+     @@:
+       cvtsi2ss  xmm3,eax
+       mulss     xmm3,.fact3
+       movss     .fact3,xmm3
+
+       cvtdq2ps  xmm3,xmm7   ; amplitude factor =
+                             ;  = X position of blue bar
+       mulss     xmm3,.fact4
+       mov       eax,65534   ; 32000
+       cvtsi2ss  xmm7,eax    ; min / max values
+       neg       eax
+       cvtsi2ss  xmm6,eax
+   ;    xorps     xmm6,xmm6
+
+
+;      mov       ecx,1; 20
+;      xor       edx,edx
+;    .l0:
+;      push      ecx
+     
+       mov       esi,[screen_ptr]
+       mov       ebx,.xres
+       mov       ecx,ebx
+       shl       ebx,2
      .l1:
-       push     esi
-       push     ecx
-       mov      ecx,.yres
+       push      esi
+       push      ecx
+       mov       .cnt,ecx
+       mov       ecx,.yres
      .l2:
-       mov      eax,[esi+ebx]
-       or       eax,eax
-       jz       .ff
-       cvtsi2ss xmm0,ecx
-       mulps    xmm0,xmm1
-    ;   subps    xmm0,[the_one]
-       subps     xmm0,xmm5
-       mulps    xmm0,xmm2
-       addps    xmm6,xmm7
-       cvtss2si eax,xmm6
-       sub      eax,edx
-       push     ecx
-       mov      ecx,eax
-       cvtss2si eax,xmm0
-       or       ecx,ecx
-       jbe      .fa
+       mov       eax,[esi]
+       or        eax,eax
+       jz        .ff
+       cvtsi2ss  xmm0,ecx
+       mulps     xmm0,xmm1  ; scale..
+       ; xm0 = base wave
+       fninit
+  ;     fild      .cnt
+  ;     fmul      .fact5
+  ;     fsin
+  ;     fmul      .fact5
+  ;     fadd      .fact3
+  ;     fstp      .fact3    ; some distortion to frequency
 
-       add      edx,ecx
-       cmp      .bits,byte 8
-       je       @f
-       rep      stosw
-       jmp      .fa
+       fild      .cnt       ; curr X position
+       fmul      .fact3     ; frequency of sine =
+                            ;  = Y position of blue bar
+       fsincos
+       fstp      dword .sin ; sinus
+       movlps    xmm4,.sin
+   
+       mulps     xmm4,xmm3  ; amplitude factor of sine
+       ; xm4 = sine fact added to base wave
+       addps     xmm0,xmm4
+  
+       maxps     xmm0,xmm6
+       minps     xmm0,xmm7
+       cvtss2si  eax,xmm0
+       
+       cmp       .bits,byte 8
+       je        @f
+       stosw
+       jmp       .fa
      @@:
-       rep      stosb
+       stosb 
      .fa:
-       pop      ecx
-       jmp      .en1
+       jmp       .en1
      .ff:
-       add      esi,ebx
-       loop    .l2
+       add       esi,ebx
+       loop      .l2
      .en1:
-       pop      ecx
-       pop      esi
-       add      esi,4
-       loop     .l1
-       pop      ecx
-       loop     .l0
-       
-       mov      ecx,4
-     .lll:
-       push     ecx
-       mov      ecx,edx
-       mov      esi,.ptr
-       rep      movsd
-       pop      ecx
-       loop     .lll
+       pop       ecx
+       pop       esi
+       add       esi,4
+       loop      .l1
+       cmp       byte .bits,8
+       je        .endB
+;       pop       ecx
+;       loop      .l0
 
-       cmp      byte .bits,8
-       je       .end     ; mod file
+   ;    dec      ecx 
+   ;    jnz      .l0
+   
+   
+ ;      mov      ecx,4  ; repeat data
+ ;    .lll:
+ ;      push     ecx
+ ;      mov      ecx,edx
+ ;      mov      esi,.ptr
+ ;      rep      movsd
+ ;      pop      ecx
+ ;      loop     .lll
 
-       mov      eax,edi
-       sub      eax,.ptr
-       mov      edi,.ptr
-       mov      .file_size,eax
-       sub      eax,40
-       mov      .data_size,eax
-       
-       
-       
-     if 0
-       
-       mov      ecx,edx
-       add      edx,edx
-       mov      esi,edi
-       sub      esi,edx
-       fninit
-       rcpps    xmm3,xmm2
-     .lll:
-       lodsd
-       cvtsi2ss xmm0,eax
-       movaps   xmm7,xmm0
-       mulps    xmm0,xmm3
-       movss   .note2,xmm0
-       fld      dword .note2
-       fldpi
-       fldpi
-       faddp
-       fmulp
-       fsin
-       fstp     dword .note2
-       mulss    xmm7,.note2
-       cvtss2si eax,xmm7
-       stosw
-       loop    .lll
-     end if
-     if 0
-       xor      eax,eax
-       shr      ecx,1
-       xor      bx,bx
-     @@:
-       fninit
-       inc      al
-       add      bx,1
-       mov      .note,ax
-       fild     .note
-       ;   fmul     st,st0
-       ;   fmul     st,st0
-       fidiv    .fact
-       fsin
-       mov      .fact2,bx
-       fimul    .fact2
-       fistp    .note
-       mov      ax,.note
-       ;   mov      ah,al
-       stosw
-       loop     @b
-     end if
-       
-       mov      edx,.ptr
-       mov      eax,wav_file_name
-       mov      ecx,.file_size
-       call     save_fileA
-       mfree    .ptr
+   ;    cmp       byte .bits,8
+   ;    je        .end     ; mod file
+
+       mov       eax,edi
+       mov       edx,edi
+       sub       edx,.ptr
+       mov       edi,.ptr
+
+       mov       .file_size,edx
+       sub       edx,40
+       mov       .data_size,edx
+
+       cmp       byte .sav,'d'
+       je        .end
+       mov       edx,.ptr
+       mov       eax,wav_file_name
+       mov       ecx,.file_size
+       call      save_fileA
+       mfree     .ptr
+       jmp       .endB
      .end:
-
-       mov      esp,ebp
-       pop      ebp
+       mov       edx,.ptr
+       mov       edi,edx
+       add       edx,44
+       add       edi,.file_size    ; edi = data end
+     .endB:
+       mov       esp,ebp
+       pop       ebp
 ret
 ;===================================
 save_mod:
@@ -416,7 +526,7 @@ save_mod:
        .note  equ  word[ebp-8]
        .fact2 equ  word[ebp-12]
        .fact4 equ  word[ebp-14]
-       
+
        push       ebp
        mov        ebp,esp
        mov        eax,4000000
@@ -431,7 +541,7 @@ save_mod:
        push       ax
        mov        ax,1000
        push       ax
-       
+
        mov        eax,'song'
        cld
        stosd
@@ -931,7 +1041,7 @@ save_mod:
        mov      ebx,edi    ; memory adress
        call     save_wav   ; capture sample from screen
 
-
+       ; edi = data end
        mov      edx,.ptr
        mov      eax,mod_file_name
        mov      ecx,edi
@@ -944,7 +1054,7 @@ ret
 ; files routines
 ; 3ds, chunks, asc, stl, ply:: save
 ;======================================================================
-;==============================================================================
+;======================================================================
 save_chunks_file:
        push      ebp
        mov       ebp,esp
@@ -990,23 +1100,39 @@ ret
 ;===================================================================================
 save3ds:
        pushad
-       mov      ebp,esp
-       sub      esp,20
-
-       .3dbuffer_ptr  equ [ebp-4]
-       .file_handle   equ [ebp-8]
-       .bytes_written equ [ebp-12]
-       .file_size     equ [ebp-16]
+       mov       ebp,esp
+       sub       esp,44
+       .3dbuffer_ptr  equ      [ebp-4]
+       .file_handle   equ      [ebp-8]
+       .bytes_written equ      [ebp-12]
+       .file_size     equ      [ebp-16]
        .acc           equ dword[ebp-20]
-       
-       mov       eax,[points_count_var]
-       add       eax,[triangles_count_var] ; to big mem, I know
-       add       eax,100
+       .maxbuff       equ dword[ebp-44]
+
+       .points_count_var    equ dword[ebp-40]  ;    \
+       .triangles_count_var equ dword[ebp-36]  ;     >
+       .points_r_ptr        equ dword[ebp-32]  ;     > not xchg order
+       .triangles_ptr       equ dword[ebp-28]  ;     >
+       .points_rotated_ptr  equ dword[ebp-24]  ;    /
+
+       lea       esi,[points_count_var]
+       lea       edi,.points_count_var
+       mov       ecx,5
+       rep       movsd
+       mov       eax,.points_count_var
+       add       eax,.triangles_count_var ; to big mem, I know
+       add       eax,30000
        imul      eax,12
+       push      eax
        malloc    eax
        mov       .3dbuffer_ptr,eax
-       mov       edx,[triangles_count_var]
-       mov       ecx,[points_count_var]
+       pop       edx
+       add       edx,eax
+       sub       edx,100
+       mov       .maxbuff,edx
+
+       mov       edx,.triangles_count_var
+       mov       ecx,.points_count_var
        ; cmp     edx,ecx
        ; cmovb   edx,ecx
        cmp       edx,65535     ; above 65535 elements  ???
@@ -1029,16 +1155,16 @@ save3ds:
        mov       edx,ecx
        mov       [edi+6],cx
        add       edi,8
-       mov       esi,[points_rotated_ptr];   [points_r_ptr]   ;
+       mov       esi,.points_rotated_ptr ;   [points_r_ptr]   ;
        xor       ebx,ebx
        lea       ecx,[ecx*3]
        cld
        rep       movsd
        mov       [edi],word 4120h
-       mov       ecx,[triangles_count_var]
+       mov       ecx,.triangles_count_var
        mov       [edi+6],cx
-       add      edi,8
-       mov       esi,[triangles_ptr]
+       add       edi,8
+       mov       esi,.triangles_ptr
        cld
      @@:
        movups    xmm0,[esi]
@@ -1075,15 +1201,23 @@ save3ds:
 
        ; mov     [edi+6],cx
        mov       ecx,[ebx+4]
+       or        ecx,ecx
+       jz        .nxLab
        mov       [edi+6],cx      ; vert cnt
        add       edi,8
        mov       esi,[ebx+8]
        ; inc     esi
        imul      esi,12
-       add       esi,[points_rotated_ptr]
+       add       esi,.points_rotated_ptr
        ; add     esi,[ebx+8] ; vert ofs
        ; xor     ebx,ebx
        lea       ecx,[ecx*3]
+
+       mov       eax,ecx
+       shl       eax,2
+       add       eax,edi
+       cmp       eax,.maxbuff
+       ja        .wrt
      @@:
        rep       movsd
        mov       [edi],word 4120h
@@ -1092,11 +1226,13 @@ save3ds:
        pop       edx
        add       ecx,edx
        mov       [edi+6],cx
+       or        ecx,ecx
+       jz        .nx2
        add       edi,8
        mov       esi,[ebx+12]
        inc       esi
        imul      esi,12
-       add       esi,[triangles_ptr]
+       add       esi,.triangles_ptr
        ; add     esi,[ebx+12]          ; tri ofset
        cld
        movss     xmm2,.acc
@@ -1105,6 +1241,8 @@ save3ds:
        movups    xmm0,[esi]
        psubd     xmm0,xmm2
        packusdw  xmm0,xmm0
+       cmp       edi,.maxbuff
+       ja        .wrt
        movlps    [edi],xmm0
        mov       word[edi+6],0
        add       esi,12
@@ -1112,11 +1250,15 @@ save3ds:
        loop      @b
        mov       ecx,[ebx+4]  ; vert cnt
        add       .acc,ecx
+       jmp       .nx2
+     .nxLab:
+       pop       edx
+     .nx2:
        add       ebx,16
        mov       ecx,edx
        inc       ecx
-       ; cmp     ecx,[chunks_count]
-       ; jne     .4k
+     ;   cmp     ecx,[chunks_count]
+     ;   jne     .4k
        cmp       dword[ebx],0
        jne       .4k
      .wrt:

@@ -18,9 +18,9 @@ ROUND2 equ 10
 ; first stage of triangle procedure - initial sort, calc
 ; deltas and two horizontal line calling loops - look at
 ; 3glass_tex.inc file
-if 1
-glass_tex_line_sl_var:
 
+glass_tex_line_sl_var:
+if 1
 ; in:
 ;    xmm0 - normal vector 1
 ;    xmm1 - normal vect 2
@@ -300,7 +300,7 @@ glass_tex_line_sl_var:
 ret
 end if
 if 0
-glass_tex_line_sl_var_avx:
+;glass_tex_line_sl_var_avx:
 ; in:
 ;    xmm0 - normal vector 1
 ;    xmm1 - normal vect 2
@@ -329,27 +329,32 @@ glass_tex_line_sl_var_avx:
 
   .gtsvl_n1     equ [ebp-16]
 ; .gtsvl_n2     equ [ebp-32]
-  .x_res        equ [ebp-32]
-  .tex_shift    equ [ebp-28]
-  .tex_x4       equ [ebp-24]
   .tex_size     equ [ebp-20]
+  .tex_x4       equ [ebp-24]
+  .tex_shift    equ [ebp-28]
+  .x_res        equ [ebp-32]
 
-  .gtsvl_yd     equ [ebp-84]  ;      36
-  .gtsvl_xd     equ [ebp-88]  ;      40
-  .gtsvl_yf     equ [ebp-92]  ;      44
-  .gtsvl_xf     equ [ebp-96]  ;      48
-
+  .gtsvl_dn     equ [ebp-48]   ; 96
+  
   .gtsvl_dz     equ [ebp-56]
   .gtsvl_dty    equ [ebp-60]
   .gtsvl_dtx    equ [ebp-64]
-
 
   .gtsvl_x_max  equ [ebp-68]
   .gtsvl_x_min  equ [ebp-72]
   .gtsvl_y_max  equ [ebp-76]
   .gtsvl_y_min  equ [ebp-80]
 
-  .gtsvl_dn     equ [ebp-48]   ; 96
+  
+  .gtsvl_yd     equ [ebp-84]  ;      36
+  .gtsvl_xd     equ [ebp-88]  ;      40
+  .gtsvl_yf     equ [ebp-92]  ;      44
+  .gtsvl_xf     equ [ebp-96]  ;      48
+
+  
+
+
+  
 
 ; .gtsvl_x_res  equ [ebp-100]
   .ylvs         equ [ebp-104]
@@ -552,6 +557,14 @@ glass_tex_line_sl_var_avx:
         add        eax,slices_factor1
         vmulps     xmm5,xmm5,[eax]
      .final:
+    ;    movq2dq   xmm0,mm0
+    ;    pmovzxbd  xmm0,xmm0
+    ;    psrld     xmm0,1
+    ;    cvtps2dq  xmm5,xmm5
+    ;    pmulld    xmm5,xmm0
+    ;    psrld     xmm5,15
+
+
         vminps     xmm5,xmm5,.word_max_f
         vcvtps2dq  xmm5,xmm5
         vpsrld     xmm5,xmm5,8
@@ -559,7 +572,7 @@ glass_tex_line_sl_var_avx:
         vpackssdw  xmm5,xmm5,xmm5
         vpackuswb  xmm5,xmm5,xmm5
         vpaddusb   xmm5,xmm5,xmm6
-        vmovss     [edi],xmm5
+        vmovss     [edi],xmm5        
       .skip:
         add          edi,4
         add          esi,4
