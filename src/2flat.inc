@@ -83,12 +83,20 @@ flat_line:
      mov        ebx,4
      movd       eax,xmm7
    .ccalc:
-  ;   movss     xmm1,xmm2
-  ;   cmpltss   xmm1,dword[esi]
-  ;   movd      edx,xmm1
-  ;   or        edx,edx
-  ;   jz        @f
-     comiss    xmm2,[esi]
+  ;   movss      xmm1,xmm2
+  ;   cmpltss    xmm1,dword[esi]
+  ;;   pcmpeqd    xmm3,xmm3
+  ;;   pxor       xmm1,xmm3
+  ;;   movd       edx,xmm1
+;     or        edx,edx
+;     jnz       @f
+;     int3
+;    @@:
+ ;    or         [esi],edx
+ ;    andps      xmm1,xmm2
+ ;    movd       edx,xmm1
+ ;    and        [esi],edx
+     comiss     xmm2,[esi]
      ja        @f
      mov       [edi],eax
      movss     dword[esi],xmm2

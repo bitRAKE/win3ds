@@ -1,17 +1,22 @@
- ;macro inc arg
- ;{
- ;  add arg,1
- ;}
+ macro jecxz arg
+ {
+   or   ecx,ecx
+   jz   arg
+ }
+ macro inc arg
+ {
+   add arg,1
+ }
 
- ;macro dec arg
- ;{
- ;  sub arg,1
- ;}
- ;macro loop arg
- ;{
- ;  sub  ecx,1
- ;  jnz  arg
- ;}
+ macro dec arg
+ {
+   sub arg,1
+ }
+ macro loop arg
+ {
+   sub  ecx,1
+   jnz  arg
+ }
  ;macro push arg1
  ;{
     ;sub  rsp,4
@@ -39,6 +44,19 @@ macro malloc  arg1
       mov     eax,arg1
       call    malloc_proc
 }
+
+macro nalloc  arg1
+{     or      ecx,-1
+      mov     eax,arg1
+      call    malloc_proc
+}
+
+macro calloc  arg1
+{     xor     ecx,ecx
+      mov     eax,arg1
+      call    malloc_proc
+}
+
 
 macro mfree arg1
 {

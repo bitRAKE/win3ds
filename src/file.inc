@@ -287,7 +287,7 @@ save_fileA:
     push      ebp
     mov       ebp,esp
     sub       esp,4
-   .file_handle equ dword[ebp-4]
+    .file_handle equ dword[ebp-4]
     push      edx ecx
     invoke    CreateFile,eax,GENERIC_WRITE, 0, 0,CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0
     pop       ecx edx

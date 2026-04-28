@@ -1,20 +1,13 @@
-Whats new in 44 ver?
-1. Saving sound wave - possibility to set modification to base wave shape.
-   Use blue bar on /Next edit area/ to set frequency and amplitude of 
-   component to add.
-2. Marking vertices inside closed area of selected chunk.
-3. Remove front faces possesed by selected chunk.
-4. Tesselate triangles intersected by edge feature. I put new vertex at
-   intersection point.
-5. New faster, simpler, smaler optimize chunks routine. Procedure performs
-   situation when all vertices adjacent to particular chunk form continuus
-   chain in vertices list. Press 'sort chunks' button to launch operation.
-6. Sketch object building. I xchg every sketched pixel into tetrahedron.
-   Use 'sketch obj' button - second menu layout.
+Whats new in 45 ver?
+1. Drawing wave - line based not point.
+2. Chunks opttimization, edges detection - simpler.
+3. Work around sketch based part of object verts marking and editing.
+4. Sketch without rigid part work.
+
 
 Bugs, I noticed:
   -  Problems with submit FFD cage modified object when only one selected
-     chunk is processed... To properly work with FFD (free form 
+     chunk is processed... To properly work with FFD (free form
      deformation) cage version, user should edit whole object...
   -  Chunk number '0' problems... sometimes one chunk alone triangle ..
   -  Not always corrected saving to 3ds file - always press 'sort chunks'
@@ -28,10 +21,9 @@ Bugs, I noticed:
   -  Marking boundary edges operation - very seldom correct..
   -  Positiv (z coord/normal vect) and selected area tesselation
      simultanously not correct - I always get crash ..
-  -  N key: sometimes I get crash. (removed ??)
   -  Deformation spline: Sometimes invalid displaying last key node.
   -  Small texture ..
-  -  Merging verts on whole object not work.
+  -  Merging verts on whole object not work. (removed)
 
 todo:
   -  End small texture routines - insert predefined one ex. rose in 16 colors..
@@ -41,4 +33,4 @@ todo:
 
  NOTE - app unstable, may crash in any time, test with care..
 
-                                       Maciej, XI 2025
+                                       Maciej, IV 2026

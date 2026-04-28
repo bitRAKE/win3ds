@@ -1,5 +1,3 @@
-
-
 ;-  Procedure draws horizontal line - saturated substraction in
 ;-  every pixel ------------------------------------------------
 ;-  First stage of triangle rend - sorting coord, calc deltas,

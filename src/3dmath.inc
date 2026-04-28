@@ -1,6 +1,115 @@
-;include 'labs.inc' line by profiling purposes
+;include 'labs.inc' :: line by profiling purposes
+m_aux_ort:
+; in:
+;   esi = triangle, 3 verts, 3*3 floats, 36 bytes
+;   edi = dest mx, 9 floats, 36 bytes
+;   esi = p0 (3floats), p1 (3floats], p2 (3floats)
+    movups      xmm0,[esi]    ;xm0 = p0
+    movups      xmm1,[esi+12] ;xm1 = p1
+    subps       xmm1,xmm0
+    movaps      xmm0,xmm1
+    dpps        xmm0,xmm0,01110111b
+    rsqrtps     xmm0,xmm0
+    mulps       xmm0,xmm1
+    ; xm0 = normalsed p1 - p0
+    movups      xmm2,[esi]
+    movups      xmm3,[esi+24]
+    subps       xmm3,xmm2     ; xm3 = p2 - p0
+    movaps      xmm4,xmm3
+    ; xm3 = xm4 = u[3]
+    dpps        xmm3,xmm0,01110111b
+    ; xm3 = sp
+    mulps       xmm3,xmm0
+    ; xm3 = sp*u[0]
+    subps       xmm4,xmm3
+    movaps      xmm1,xmm4
+    dpps        xmm1,xmm1,01110111b
+    rsqrtps     xmm1,xmm1
+    mulps       xmm1,xmm4
+    movups      [edi],xmm0
+    movups      [edi+12],xmm1
+    call        cross_reg
+    movlps      [edi+24],xmm0
+    movhlps     xmm0,xmm0
+    movss       [edi+32],xmm0
+ret
+;=======================================
+make_mx_from_points:
+; Proc makes convolution mx using given
+; tris: source and its deformed version.
+; in:
+;   esi = first, base triangle, 3 verts, 3*3 floats, 36 bytes
+;   edi = sec, deformed triangle, 3 verts, 3*3 floats, 36 bytes
+;   ebx = place for matrix, 3*3 floats
+; out:
+;   calculated matrix
+;   xm0 = translate vect
+    push        ebp
+    mov         ebp,esp
+    sub         esp,90
+    .1tri_ptr   equ [ebp-4]
+    .2tri_ptr   equ [ebp-8]
+    .mx_ptr     equ [ebp-12]
+    .umx        equ  ebp-48
+    .vmx        equ [ebp-84]
+    .rotary     equ dword[ebp-88]
+
+    mov         .rotary,rotary
+    mov         .mx_ptr,ebx
+    mov         .2tri_ptr,edi
+    mov         .1tri_ptr,esi
+    lea         edi,[.umx]
+    call        m_aux_ort
+    ; transpose
+    movups      xmm0,[edi+4]
+    shufps      xmm0,xmm0,11000110b        ;  012
+    movups      [edi+4],xmm0               ;  345
+    ; swap u1 - u3                         ;  678
+    mov         eax,[edi+8]
+    mov         ebx,[edi+24]
+    mov         [edi+8],ebx
+    mov         [edi+24],eax
+    ; swap u2 - u6
+    movups      xmm0,[edi+20]
+    shufps      xmm0,xmm0,11000110b
+    movups      [edi+20],xmm0
+    ; swap u5 - u7
+    lea         edi,.vmx
+    mov         esi,.2tri_ptr
+    call        m_aux_ort
+    mov         edi,.mx_ptr
+    lea         esi,[.umx]
+    lea         ebx,.vmx
+    mov         ecx,1
+    call        .rotary
+    mov         edi,.mx_ptr
+    add         edi,12
+    lea         esi,[.umx+12]
+    lea         ebx,.vmx
+    mov         ecx,1
+    call        .rotary
+    mov         edi,.mx_ptr
+    add         edi,24
+    lea         esi,[.umx+24]
+    lea         ebx,.vmx
+    mov         ecx,1
+    call        .rotary
+    lea         edi,[.umx]
+    mov         esi,.1tri_ptr
+    mov         ebx,.mx_ptr
+    mov         ecx,1
+    call        .rotary
+    mov         esi,.2tri_ptr
+    lea         edi,[.umx]
+    movups      xmm0,[esi]
+    movups      xmm1,[edi]
+    subps       xmm0,xmm1
+    mov         esp,ebp
+    pop         ebp
+ret
+;====================================
 make_matrixx:
-; in:     eax, ebx, edx  - rot params;
+; in:     eax, ebx, edx  - rot params
 ; out:    edi - ptr to  desired matrix
     push        ebp
     mov         ebp,esp
@@ -313,10 +422,12 @@ rotary:
 ;       edi - ptr to rotated points(normals)
 ;       ebx - ptr to 3x3 (9 dwords, 36 bytes) rotation matrix
 ;       ecx - number of points(normals)
-    jecxz    .en
+    jecxz    rotary_mx.en
     movups   xmm4,[ebx]
     movups   xmm5,[ebx+12]
     movups   xmm6,[ebx+24]
+rotary_mx:
+; rot_mx - matrix is preloaded in xm4, 5, 6 regs
   .again:
     movlps   xmm0,[esi]     ; movlps - shorter than movss
     movlps   xmm2,[esi+4]   ;
@@ -337,6 +448,65 @@ rotary:
     loop     .again
   .en:
 ret
+mul_mx_3x3:
+; in:
+;   esi: 1st mx 3x3
+;   ebx: sec mx 3x3
+;   edi: dest
+    movups   xmm3,[esi]
+    movups   xmm4,[esi+12]
+    movups   xmm5,[esi+24]
+
+    movlps   xmm0,[ebx]
+    movhps   xmm0,[ebx+12]
+    shufps   xmm0,xmm0,11111000b
+    movhps   xmm0,[ebx+24]
+
+    movaps   xmm6,xmm3
+    movaps   xmm7,xmm3
+
+    movlps   xmm1,[ebx+4]
+    movhps   xmm1,[ebx+16]
+    shufps   xmm1,xmm1,11111000b
+    movhps   xmm1,[ebx+28]
+
+    movlps   xmm2,[ebx+8]
+    movhps   xmm2,[ebx+20]
+    shufps   xmm2,xmm2,11111000b
+    movhps   xmm2,[ebx+32]
+
+    dpps     xmm3,xmm0,01110001b
+    dpps     xmm6,xmm1,01110010b
+    dpps     xmm7,xmm2,01110100b
+
+    orps     xmm3,xmm6
+    orps     xmm3,xmm7
+    movups   [edi],xmm3
+
+    movaps   xmm6,xmm4
+    movaps   xmm7,xmm4
+
+    dpps     xmm4,xmm0,01110001b
+    dpps     xmm6,xmm1,01110010b
+    dpps     xmm7,xmm2,01110100b
+
+    orps     xmm4,xmm6
+    orps     xmm4,xmm7
+
+    movaps   xmm6,xmm5
+    movaps   xmm7,xmm5
+
+    dpps     xmm5,xmm0,01111000b
+    dpps     xmm6,xmm1,01110001b
+    dpps     xmm7,xmm2,01110010b
+
+    orps     xmm4,xmm5
+    movups   [edi+12],xmm4
+
+    orps     xmm6,xmm7
+    movlps   [edi+28],xmm6
+ret
+
 mul_matrix4x4:
 ;  in:  esi - ptr to points
 ;       edi - ptr to multiplied points

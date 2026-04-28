@@ -44,7 +44,6 @@ triangulize_all_faces:    ;; tesselate tris
      mov      ebp,esp
      sub      esp,150
 
-
      mov      .chunkY,ebx
      mov      .chu_no,ecx
      cld
@@ -107,7 +106,7 @@ triangulize_all_faces:    ;; tesselate tris
      inc      ecx
      cmp      ecx,.edges_count
      jne      .anonym1
-     ;sort pivot table           - sort by qsort !!
+     ;sort pivot table - sort by qsort !!
      mov      esi,.piv
      mov      edi,.piv2
      mov      .endt,esi         ; calc end of  .piv
@@ -122,7 +121,7 @@ triangulize_all_faces:    ;; tesselate tris
      mov      edi,.ptr
    .bas:
      mov      ebx,esi   ; base
-   .nob:              ; no base
+   .nob:                ; no base
      cmp      esi,.endt
      ja       .enn
      mov      eax,[esi]
@@ -427,8 +426,7 @@ triangulize_all_faces:    ;; tesselate tris
      ;mov     [points_count_var],ecx
      add      ebx,[triangles_count_var]
    .end_aa:
-     mov      esp,ebp
-     pop      ebp
+     leave
 ret
 ;==============================================================
 remove_unused_vertices:
@@ -449,7 +447,7 @@ remove_unused_vertices:
      .triangles_ptr       equ [ebp-4]
      .points_ptr          equ [ebp-8]
      .triangles_count     equ [ebp-12]
-     .points_count        equ dword[ebp-16]
+     .points_count        equ [ebp-16]
      .triangles_pivot     equ dword[ebp-20]
      .triangles_pivot2    equ dword[ebp-24]
      .end_tri_pivot       equ dword[ebp-28]
@@ -460,8 +458,10 @@ remove_unused_vertices:
       mov      .points_ptr,ebx
       mov      .triangles_count,ecx
       mov      .points_count,edx
+  ;   movups    .points_count,xmm0
+
       ;2 ptrs   to continuous areas of mem -> so '.pivots'
-      mov      ebx,.triangles_count
+      mov      ebx,ecx ;.triangles_count
       imul     ebx,24
       push     ebx
       mov      eax,ebx
@@ -586,8 +586,5 @@ remove_unused_vertices:
       push     .triangles_pivot2
       pop      [points_r_ptr]
       mov      ecx,[points_count_var]
-      cls
-      mov      esp,ebp
-      pop      ebp
-
+      leave
 ret

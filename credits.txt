@@ -27,4 +27,5 @@ Greeting and thanks to:
   I currently need);
 - Xuan Huang and Dianna Xu for aricle about triangular mesh geometry improving;
 - Alan Wolfe for demofox.org website and full of informations articles;
+- prof Marek Wolf for Mandelbrot fractal speed up tips;
 - many others...

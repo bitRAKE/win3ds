@@ -15,7 +15,7 @@ switch_menu:
      jnz        .en
      mov        esi,menu_data2
      mov        edi,menu_data
-     mov        ecx,5
+     mov        ecx,6
    @@:  
      add        edi,9
      push       ecx
@@ -67,7 +67,7 @@ write_text:
       and    ebx,0x000000f0
       imul   ebx,.fact_char
       add    eax,ebx
-      add    eax,.chr_tab_ptr   ; eax -> cur position in chr table
+      add    eax,.chr_tab_ptr  ;eax -> cur position in chr table
 
       movzx  ebx,.y
       movzx  ecx,.xres_m
@@ -75,9 +75,9 @@ write_text:
       movzx  ecx,.x
       add    ebx,ecx
       shl    ebx,2
-      add    ebx,.m_screen_ptr ; ebx - cur position on menu screen
+      add    ebx,.m_screen_ptr ;ebx - cur position on menu screen
 
-      mov    ecx,.fact_char ; char width
+      mov    ecx,.fact_char    ;char width
     .loop1:
       push   ecx
       movzx  edx,byte[eax]
@@ -106,10 +106,8 @@ ret
 ;====================================================================
 write_frame:
     ; xm4  =  lo->hi width, color, buffer ptr
-    ; eax  -  x2 shl 16 + x1
-    ; ebx  -  y2 shl 16 + y1
-    ; xmm6 -  min x, min y
-    ; xmm7 -  max x, max y
+    ; xm3  =  4 words, coords of rectangle as words
+    ; xm7  =  max x, max y,  min x, min y
      .ymn   equ  [ebp-4]
      .xmn   equ  [ebp-8]
      .ymx   equ  [ebp-12]
@@ -121,36 +119,30 @@ write_frame:
      .ptr   equ  [ebp-36]
      .col   equ  [ebp-40]
      .width equ  [ebp-44]
+
      push      ebp
      mov       ebp,esp
      sub       esp,50
+
      movups    .width,xmm4
-     xorps     xmm0,xmm0
-     push      ebx eax
-     movlps    xmm3,[esp]
-     add       esp,8
-     pshuflw   xmm3,xmm3,10001101b
+
      movaps    xmm2,xmm3
      shufps    xmm2,xmm2,11111101b
      movaps    xmm1,xmm3
+
      movaps    xmm4,xmm3
-     movaps    xmm5,xmm3
-     packssdw  xmm7,xmm7
-     packssdw  xmm6,xmm6
+
      pcmpgtw   xmm4,xmm7
-     pcmpgtw   xmm5,xmm6
-     xorps     xmm4,xmm5
      pmovmskb  edx,xmm4
-     and       edx,1111b
-     cmp       edx,1111b
+     cmp       dl,11110000b
      jne       .end
 
      pmaxsw    xmm3,xmm2
      pminsw    xmm2,xmm1
-     punpcklwd xmm3,xmm0
-     punpcklwd xmm2,xmm0
-     movlps    .xmn,xmm2
-     movlps    .xmx,xmm3
+     movlhps   xmm3,xmm2
+     shufps    xmm3,xmm3,11111000b
+     pmovzxwd  xmm3,xmm3
+     movups    .xmx,xmm3
 
      mov       ecx,.xmx
      sub       ecx,.xmn

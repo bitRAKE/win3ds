@@ -25,7 +25,7 @@ mirror_chunk:
                 cmp       eax,[chunks_count]
                 jg        .end
                 push      eax        ; cur ch
-                push      [points_count_var]
+                push      dword [points_count_var]
                 mov       esi,[chunks_ptr]
                 mov       ecx,[triangles_count_var]
                 cld
@@ -197,8 +197,7 @@ mirror_chunk:
                 push     .new_vert
                 pop      [points_r_ptr]
               .end:
-                mov      esp,ebp
-                pop      ebp
+                leave
                 ret
 ;==============================================================
 opt_chunks:
@@ -230,7 +229,6 @@ opt_chunks:
                 .points_r_ptr        equ dword[ebp-60]  ;    |
                 .triangles_ptr       equ dword[ebp-56]  ;   /
 
-
                 prompt  prompt_opt
 
                 lea     esi,[points_normals_ptr]
@@ -247,28 +245,28 @@ opt_chunks:
                 cmp     ecx,1
                 jle     .end
                 mov     .greatest_chunk,edx
-
                 shl     ecx,2
                 add     ecx,5
                 mov     edi,ebx
                 xor     eax,eax
                 cld
                 rep     stosd
-     if 1
+
                 ; calculating values needed by version "b"
                 ; t count, offset and greatest chunk
                 xor     edx,edx
                 mov     edi,.chunks_ptr
-                movzx   ecx,word[edi+2] ; chunks_ptr list fix
-                cmp     word[edi],dx    ;
-                jne     @f              ;
-                cmp     [edi+4],dx      ;
-                je      @f              ;
-                mov     [edi],cx        ;
-               @@:
+   ;             movzx   ecx,word[edi+2] ; chunks_ptr list fix
+   ;             cmp     word[edi],dx    ;
+   ;             jne     @f              ;
+   ;             cmp     [edi+4],dx      ;
+   ;             je      @f              ;
+   ;             mov     [edi],cx        ;
+   ;            @@:
                 mov     .t_offset,edx
                 mov     ecx,.triangles_count_var
-                mov     eax,1
+            ;    mov     eax,1
+                xor     eax,eax
              .loop_tri:
                 push    eax
                 mov     .cur_ch,eax
@@ -317,7 +315,7 @@ opt_chunks:
                 mov     .greatest_chunk,edx   ; value calculated also in do_edges_list proc
                 mov     [greatest_chunk],edx
 
-     end if
+
                 ;   [chunks_desc_ptr]
                 ;   struct should have:     + 0 = count of tris in chunk
                 ;   (for every chunk)       + 4 = count of vertices in chunk
@@ -343,48 +341,15 @@ opt_chunks:
                 mov     .piv_chu2,eax
                 xor     eax,eax
                 mov     .cnt,eax
-            ;   xor     ecx,ecx
-                mov     ecx,1
+                xor     ecx,ecx
+            ;    mov     ecx,1
               .loop_opt:
                 push    ecx
                 mov     .cur_ch,ecx
                 cld
                 mov     eax,.cnt
                 mov     .v_offset,eax
-            if 0
-                ; version "a"
-                mov     eax,ecx
-                mov     edi,.chunks_ptr
 
-                mov     ecx,.triangles_count_var
-                repne   scasw
-                sub     edi,2
-                mov     esi,edi
-                mov     ebx,edi
-                sub     ebx,.chunks_ptr
-                shr     ebx,1
-                mov     .t_offset,ebx
-
-                ; edi - start of curr chunk
-                sub     esi,.chunks_ptr
-                ;  (esi-2)/2 - tris cnt to skip
-                imul    esi,6
-                add     esi,.triangles_ptr
-                push    esi
-                ; esi = .t_offset
-                push    edi
-                add     edi,2
-                or      ecx,-1
-                mov     eax,.cur_ch
-                repe    scasw
-                pop     ebx
-                sub     edi,ebx
-                sub     edi,2
-                shr     edi,1
-                mov     .t_in_curr,edi
-            end if
-            if  1
-                ; faster version "b" - whats a pity works bit invalid
                 mov     eax,.cur_ch
                 shl     eax,4
                 add     eax,.chunks_desc_ptr
@@ -396,7 +361,6 @@ opt_chunks:
                 imul    ebx,12
                 add     ebx,.triangles_ptr
                 push    ebx
-            end if
 
                 mov     ecx,.greatest_chunk
                 add     ecx,10             ; zero pivot
@@ -512,7 +476,7 @@ opt_chunks:
                 cmp     ecx,.chunks_count
            ;    dec     ecx
            ;    jnz     .loop_opt
-                jle     .loop_opt
+                jbe     .loop_opt
 
              .en_opt:
                 mfree   .piv_chu
@@ -526,9 +490,7 @@ opt_chunks:
                 mov     eax,.cnt
                 mov     [points_count_var],eax
               .end:
-                cls
-                mov     esp,ebp
-                pop     ebp
+                leave
 ret
 ;==============================================================
 ;==============================================================
@@ -546,7 +508,6 @@ sort_chunks:
                 .was_used        equ [ebp-32]
                 .cnt             equ [ebp-36]
                 .accum_tris      equ [ebp-40]
-
 
                 mov      ebx,[chunks_count]
                 cmp      ebx,1
@@ -723,12 +684,10 @@ sort_chunks:
                 pop     [triangles_normals_ptr]
                 push    dword .ptr2
                 pop     [triangles_ptr]
-             ;   call    opt_chunks
             .end_one:
-                mov     esp,ebp
-                pop     ebp
+                leave
 ret
-;================================================================================
+;=====================================================================
 delete_chunk:
 ; in eax - chunks No to delete
 ; Need perform remove dead triangles and remove
@@ -744,12 +703,12 @@ delete_chunk:
                 cmp    bx,ax
                 jne    @f
                 movlps [edi],xmm0
-                movss  [edi+8],xmm0
+                movlps [edi+4],xmm0
             @@:
                 add    edi,12
                 loop   .nxx
 ret
-;============================================================
+;==============================================================
 invert_normals_ch:
 ; invert sense of normal vectors of selected chunk;
 ; in eax - index number of selected chunk
@@ -769,7 +728,7 @@ invert_normals_ch:
                 add     edi,12
                 loop    .nxx
 ret
-;=========================================================================
+;===============================================================
 detect_chunks:
 ; make pivot table, sort, remove unused vertices, find chunks...
 ; in  - some global variables and
@@ -806,10 +765,11 @@ detect_chunks:
                 mov     .pivot,ebx
                 call    remove_non_tri
                 mov     .fix_mark,0
-                mov     eax,[triangles_ptr]
-                mov     ebx,[points_r_ptr]
-                mov     ecx,[triangles_count_var]
-                mov     edx,[points_count_var]
+                mov     eax,points_count_var
+                mov     edx,[eax]
+                mov     ecx,[eax+4]
+                mov     ebx,[eax+8]
+                mov     eax,[eax+12]
                 call    remove_unused_vertices
                 mov     [points_count_var],ecx
                 prompt  prompt_det_chunks1 ; macro
@@ -879,10 +839,11 @@ detect_chunks:
                 call    sort_hybrid
                 mov     esi,.tri_ch
                 mov     edi,esi
-                mov     eax,[triangles_ptr]
-                mov     ebx,[points_r_ptr]
-                mov     ecx,[triangles_count_var]
-                mov     edx,[points_count_var]
+                mov     eax,points_count_var
+                mov     edx,[eax]
+                mov     ecx,[eax+4]
+                mov     ebx,[eax+8]
+                mov     eax,[eax+12]
                 call    remove_unused_vertices
                 mov     [points_count_var],ecx
                 mov     ecx,[triangles_count_var]
@@ -1030,8 +991,5 @@ detect_chunks:
             .en2:
                 mov     esi,.tri_ch
                 mov     edi,.t_ptr
-                cls     ;macro
-                mov     esp,ebp
-                pop     ebp
+                leave
                 ret
-;==============================================================

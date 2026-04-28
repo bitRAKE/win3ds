@@ -71,17 +71,19 @@
       dd bezier3_nodes
       dw 1
       dw 10
+
+
 if 0
   events:
-   dd    WM_KEYDOWN
-   dd    WM_PAINT
-   dd    WM_SIZE
-   dd    WM_LBUTTONDOWN
-   dd    WM_MOUSEMOVE
-   dd    WM_LBUTTONUP
-   dd    WM_RBUTTONDOWN
-   dd    WM_RBUTTONUP
-   dd    WM_DESTROY
+   dw    WM_KEYDOWN
+   dw    WM_PAINT
+   dw    WM_SIZE
+   dw    WM_LBUTTONDOWN
+   dw    WM_MOUSEMOVE
+   dw    WM_LBUTTONUP
+   dw    WM_RBUTTONDOWN
+   dw    WM_RBUTTONUP
+   dw    WM_DESTROY
  events_labels:
    dw      WindowProc.wmkeydown     - WindowProc
    dw      WindowProc.wmpaint       - WindowProc
@@ -92,7 +94,7 @@ if 0
    dw      WindowProc.wmrbuttondown - WindowProc
    dw      WindowProc.wmrbuttonup   - WindowProc
    dw      WindowProc.wmdestroy     - WindowProc
-   dw      WindowProc.defwindow     - WindowProc
+   dw      WindowProc.defwndproc    - WindowProc
 end if
 
 shd_model_addr:
@@ -119,9 +121,6 @@ shd_model_addr:
   dw  sh_model.dp    -  sh_model
   dw  sh_model.fr    -  sh_model
 
- ;  inside_tris_ptr      dd 0
-    sketch_buff_ptr      dd 0
-    sketch_verts_No      dd 0
     inner_vert_ptr       dd 0
     chunks_ptr           dd 0   ; list of words corresponding to triangles_ptr list
                                 ; every word = No. of chunk apropriate tri
@@ -134,7 +133,6 @@ shd_model_addr:
     isSSE42              db 0
 
     chunks_count         dd 0
-;   crytic_flag          dw 0
     XYZpartices:
     db 'X','Y','Z'
     peeling_particle dd  0.1
@@ -149,8 +147,8 @@ shd_model_addr:
     two_pi           dd  6.2831853
     pi               dd  3.1415
 
-    displac_div      dd  5800   ;* 3 ; displacement divisior
-    rand_seed        dd  0x128e ;f2a6daf2   0x1f1f1f1f
+    displac_div      dd  5800    ;* 3 ; displacement divisior
+    rand_seed        dd  0x128e  ;f2a6daf2   0x1f1f1f1f
 
     Bfile_name     db 'object '
     .en            db '.3ds',0
@@ -161,15 +159,15 @@ shd_model_addr:
     asc_file_name  db 'object '   ;  ,_,_,_,_,_,_
     .en:           db '.asc',0
     Chfile_name    db 'chunks '   ;  ,_,_,_,_,_,_
-    .en:           db '.bin',0                                   
+    .en:           db '.bin',0
     wav_file_name  db 'soundd '
                    db '.wav',0
     mod_file_name  db 'soundd '
                    db '.mod',0
 ;bin_img_file_name  db 'font16 '
 ;                   db '.bin',0
-  ;  bez_file_name  db 'bez_nd '
-  ;                 db '.bin',0             
+;    bez_file_name  db 'bez_nd '
+;                   db '.bin',0
     jpg_file_name  db 'scr_so '
                    db '.jpg',0
    ;  img_txt:
@@ -200,25 +198,25 @@ shd_model_addr:
     next_varw:
     next_var       dd INFOY + MYRES ; - FONT_FIX
 ;---------not change order below
-    NextMsub:        dw BXRES/2
-                     dw BXRES/2
-                     dw BXRES/2
-                     dw 0
+    NextMsub:          dw BXRES/2
+                       dw BXRES/2
+                       dw BXRES/2
+                       dw 0
 ; dq (BYRES/2) shl 32+ (BYRES/2) shl 16 + BXRES/2
-    NextScaleZero    dw BYRES/2
-    NextRotatZero:   dw BYRES - 10 ,   20
-    NextScaleXYZero: dw BYRES/2 + 12, BYRES/2
-    NextBendZero:    dw 12   , BYRES/2
-                     dw BYRES/2  - 12 , BYRES/2
-                     dw BYRES/2  + 24 , BYRES/2
-                     dw BYRES    - 24 , BYRES/2
+    NextScaleZero:     dw BYRES/2
+    NextRotatZero:     dw BYRES - 10 ,   20
+    NextScaleXYZero:   dw BYRES/2 + 12, BYRES/2
+    NextBendZero:      dw 12   , BYRES/2
+                       dw BYRES/2  - 12 , BYRES/2
+                       dw BYRES/2  + 24 , BYRES/2
+                       dw BYRES    - 24 , BYRES/2
 ;---------not change order above
     minWinX            dd BXRES + 40      ;  \
     minWinY            dd BYRES + 40      ;  /  dont change order
     NextCurvConst:     dd NEXT_CURV_NUMB/2 ,  NEXT_CURV_NUMB/2
     NextMotion         dw 0
-    NextPointsCount    dd 0
-    NextTrianglesCount dd 0
+    NextPointsCount:   dd 0  ; \ not xchg order
+    NextTrianglesCount dd 0  ; /
     tex_button_pres    db 0  ; various marks
     sketch_progress    db 0
     do_submit          db 0
@@ -226,7 +224,7 @@ shd_model_addr:
     piD128:
     one_deg            dd 0.024543692
     main_rotary:       dd 0, 0, 0
-    all_lights_size1    = lightsend-lights1
+    all_lights_size1    = lightsend-lights
   align 16
     xxaddi:
     xxadd:             dd   ?  ;XRES/2
@@ -235,10 +233,6 @@ shd_model_addr:
     zaddi:
     zzadd              dd 0
                        dd 0
-    tri_area_x1:       dd 7.0        ; \       ; tesselate area
-    tri_area_y1        dd 7.0        ; |>
-    tri_area_x2:       dd 2000.0     ; |>  dont change order
-    tri_area_y2        dd 2000.0     ; /
     point_light_coords:
               dd 50.0
               dd 50.0
@@ -286,6 +280,7 @@ end if
      slices_factor6: dd 0.2, 0.2, 0.2, 0.2
      slices_factor7: dd 0.1, 0.1, 0.1, 0.1
 
+
     ffd_scale:       dd 4 dup 1.0     ;  \   dont change
     ffd_center:      dd 4 dup 0       ;  /   order
     blur_sub:
@@ -307,7 +302,7 @@ end if
        dd 5.0
        dd 6.0
        dd 7.0
-;align 16
+
 sign_mask:                       ; \
            dd 4 dup 0x80000000   ;  |
 zero_hgst_dd:                    ;  |
@@ -379,10 +374,11 @@ include 'asc_header.inc'
 ;file    '3ds.3ds'
 ;TRIDS_HEADER_LEN = $ - trids_header
 
-long_pipe_segs_c      dd 4
-long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
+long_pipe_segs_c      dw 4                           ; \
+long_pipe_one_seg_c   dd 12 ; must be divisable by 4 ;  > not xchg order
+long_pipe_vert_ptr    dd ?                           ; /
 
-  lights1:
+  lights:
     light_vect      dd   0.0,0.0,-1.0
     light_c_o:                       ; +12
     p_light_o:
@@ -395,7 +391,7 @@ long_pipe_one_seg_c   dd 12  ;12 ; must be divisable by 4
                     dw   235,255,5,0 ; +28
     shiness:
                     dw   5           ; +36
-    LIGHT_SIZE = ($-lights1)
+    LIGHT_SIZE = ($-lights)
         dd   -0.3,0.3,-1.0         ;   +12
         dw   1,255,1,0             ;   +20
         dw   1,1,1,0               ;   +28
@@ -503,7 +499,7 @@ filter_tex TCHAR   'bmp file (*.bmp)',0,'*.bmp',0,\
       hrt_triangles_count = (($-hrt_triangles)/3)
       ;++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
       ;tetrahedron
-    tetra_points_r:
+    tetra_points:
       dd -1.0, -1.0, 1.0
       dd  1.0, -1.0, 1.0
       dd  0.0,  1.0, 0.0
@@ -642,6 +638,8 @@ menu_jmp_table_ptr:
    dw buttons.nx69            - buttons
    dw buttons.nx70            - buttons
    dw buttons.nx71            - buttons ; sketch
+   dw buttons.nx72            - buttons
+
 
 menu_button_number  dw 0
 zero_flags_list:
@@ -781,7 +779,7 @@ menu_data:
                dw 85               ; x2
                dw 200
                db 'save obj. ',0
-               db 8
+               db 7
                dw sav_f - flags_caption
                dw 10
                db VK_F8
@@ -793,7 +791,7 @@ menu_data:
                dw 85               ; x2
                dw 220
                db 'process   ',0   ; label
-               db 2              ; max flag  + 1 , if = 255, no flag
+               db 2                ; max flag  + 1 , if = 255, no flag
                dw -1               ; offset to flags description
                dw 11               ; button number
                db 0
@@ -855,7 +853,7 @@ menu_data:
                dw 212              ; x2
                dw 80               ; y2
                db 'rand. shd.',0   ; label
-               db 2              ; max flag  + 1 , if = 255, no flag
+               db 2                ; max flag  + 1 , if = 255, no flag
                dw -1               ; offset to flags description
                dw 16               ; button number
                db 0x55             ; key 1
@@ -880,7 +878,7 @@ menu_data:
                dw 120
                db 'set t.area',0
                db 2
-               dw on_of_f - flags_caption     ; if 0xffff  - no flag desc
+               dw on_of_f - flags_caption
                dw 18
                db 0x57             ; W
                db 0
@@ -1040,11 +1038,11 @@ menu_data:
                dw 340              ; x2
                dw 140              ; y2
                db 'NextM edit',0   ; label   ; next mesh edit
-               db 5                ; max flag  + 1 , if = 255, no flag
+               db 7                ; max flag  + 1 , if = 255, no flag
                dw nx_ed_f - flags_caption   ; offset to flags description
                dw 31               ; button number
                db 0x16             ;   ''
-               db 72
+               db 72               ; 'H'
 
                db 0                ; mark if button chosen
                dw 258              ; x1
@@ -1052,7 +1050,7 @@ menu_data:
                dw 340              ; x2
                dw 160              ; y2
                db 'Rm red ver',0   ; label   ; next mesh edit
-               db 2              ; max flag  + 1 , if = 255, no flag
+               db 2                ; max flag  + 1 , if = 255, no flag
                dw -1               ; offset to flags description
                dw 32               ; button number
                db 0x51             ;   ''
@@ -1088,7 +1086,7 @@ menu_data:
                dw 340              ; x2
                dw 220              ; y2
                db 'Rm ins fac',0   ; label
-               db 2              ; max flag  + 1 , if = 255, no flag
+               db 2                ; max flag  + 1 , if = 255, no flag
                dw -1               ; offset to flags description
                dw 35               ; button number
                db 0x54
@@ -1160,7 +1158,7 @@ menu_data:
                     dw 85               ; x2
                     dw 340              ; y2
                     db 'Crop front',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 41               ; button number
                     db 0x1e
@@ -1185,7 +1183,6 @@ menu_data:
                     dw 380              ; y2
                     db 'Sm ins ed2',0   ; label
                     db 2 ;            ; max flag  + 1 , if = 255, no flag
-               ;     db 0                ; flag
                     dw -1 ;             ; offset to flags description
                     dw 43               ; button number
                     db 0x1e
@@ -1197,8 +1194,7 @@ menu_data:
                     dw 85               ; x2
                     dw 400              ; y2
                     db 'Tes TIV IE',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
-              ;      db 0                ; flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 44               ; button number
                     db 0x1e
@@ -1222,8 +1218,7 @@ menu_data:
                     dw 85               ; x2
                     dw 440              ; y2
                     db 'Rm TIV NIE',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
-                ;    db 0                ; flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 46               ; button number
                     db 0x1e
@@ -1235,7 +1230,7 @@ menu_data:
                     dw 212              ; x2
                     dw 260              ; y2
                     db 'Rm non tri',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 47               ; button number
                     db 0x1e
@@ -1247,7 +1242,7 @@ menu_data:
                     dw 212              ; x2
                     dw 280              ; y2
                     db 'Rm cracks ',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 48               ; button number
                     db 0x1e
@@ -1320,7 +1315,7 @@ menu_data:
                     dw 212              ; x2
                     dw 400              ; y2
                     db 'make serie',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 54               ; button number
                     db 0x1e
@@ -1332,7 +1327,7 @@ menu_data:
                     dw 212              ; x2
                     dw 420              ; y2
                     db 'sort chunk',0   ; label
-                    db 2              ; max flag  + 1 , if = 255, no flag
+                    db 2                ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 55               ; button number
                     db 0
@@ -1395,7 +1390,7 @@ menu_data:
                     db 5                ; max flag  + 1 , if = 255, no flag
                     dw ffd_f  - flags_caption     ; offset to flags description
                     dw 60               ; button number
-                    db 0 ;0x4e
+                    db 0
                     db 0
 
                     db 0                ; mark if button chosen
@@ -1407,7 +1402,7 @@ menu_data:
      max_rpbump     db 4                ; max flag  + 1 , if = 255, no flag
                     dw rphb_f  - flags_caption    ; offset to flags description
                     dw 61               ; button number
-                    db 0 ;0x4e
+                    db 0
                     db 0
 
                     db 0                ; mark if button chosen
@@ -1419,7 +1414,7 @@ menu_data:
                     db 2              ; max flag  + 1 , if = 255, no flag
                     dw -1               ; offset to flags description
                     dw 62               ; button number
-                    db 0 ;0x4e
+                    db 0
                     db 0
 
                     db 0                ; mark if button chosen
@@ -1469,7 +1464,6 @@ menu_data:
                     dw 66               ; button number                        + 24
                     db 0
                     db 0
-
 MENU_SIZE = $ - menu_data
                     dw -1  ; <- end flag
 
@@ -1510,6 +1504,13 @@ MENU_SIZE2 = $ - menu_data2
                db 0                ; key 1
                db 0                ; key 2 if '0' - none
 
+               db 'show Otree',0   ; label
+               db 2                ; max flag  + 1 , if = 255, no flag
+               dw of_on_f - flags_caption
+               dw 72               ; button number
+               db 0                ; key 1
+               db 0                ; key 2 if '0' - none
+
 menu_flags:
           rotary_flag       db 0
           blur_flag         db 1
@@ -1546,19 +1547,19 @@ menu_flags:
           normals_flag      db 0
           Z_care_flag       db 1
                             db -1
-          mark_coll_ed_flag db 0            
+          mark_coll_ed_flag db 0
           s_tex_flag        db 0
-                            db -1           
-                            db -1           
+                            db -1
+                            db -1
           chunks_o_flag     db 0
                             db -1  ; crop fr
           stencil_s_flag    db 0
-                            db -1           
-                            db -1           
+                            db -1
+                            db -1
           inner_vert_flag   db 0
-                            db -1           
-                            db -1           
-                            db -1           
+                            db -1
+                            db -1
+                            db -1
           tes_mod_flag      db 1
           show_ch_flag      db 0
 
@@ -1573,7 +1574,7 @@ menu_flags:
           shadow_flag       db 0
           ffd_flag          db 0
           rph_bump_flag     db 0
-                            db -1           
+                            db -1
           valencEd_flag     db 0
           from_tex_flag     db 0
           opt_mesh_flag     db 0
@@ -1584,6 +1585,7 @@ menu_flags:
                             db -1
                             db -1
           sketch_flag       db 0
+          oct_t_flag        db 0
 
 flags_caption:
 opt_m_f:
@@ -1626,7 +1628,8 @@ nx_ed_f:
      db 'chun',0
      db 'whol',0
      db 'area',0
-  ;   db 'sket',0
+     db 'sket',0
+     db 'skNR',0
 tes_f:
      db 'tesA',0
      db 'Whol',0
@@ -1718,8 +1721,8 @@ tex_f:
      db 'mand',0    ; mandelbrot
      db 'none',0    ;
 run_st_f:
-     db  'stop',0
-     db  'run ',0
+     db 'stop',0
+     db 'run ',0
  if 0
     jpeg:
     file 'img.bin'
@@ -1763,11 +1766,11 @@ run_st_f:
     ; https://people.sc.fsu.edu/~jburkardt/data/bezier_surface/bezier_surface.html
     bezier_nodes:
     ; Each node = 3 values, each value as 11 bit unsigned integer
-    ; into floats convertion see win3ds.asm  
+    ; into floats convertion see win3ds.asm
     file 'bezier_nodes.bin'
     bezier_rects:
     ; Each rect = 16 values, each value is 9 bit index to node
-    ; into words conv see win3ds.asm 
+    ; into words conv see win3ds.asm
     file 'bezier_rects.bin'
 
   ed_bpatch:
@@ -1786,7 +1789,6 @@ run_st_f:
     ProcessAffinityMask dd 0
     SystemAffinityMask  dd 0
  ; align 4
-
     ofn      OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fname,260 ;MAXSIZE
     ofntex   OPENFILENAME sizeof.OPENFILENAME,0,0,filter_tex,0,0,0,fnametex,260 ;MAXSIZE
     ofnnext  OPENFILENAME sizeof.OPENFILENAME,0,0,filter,0,0,0,fnamenext,260 ;MAXSIZE
@@ -1795,29 +1797,35 @@ run_st_f:
        dd 1.0,0.0,0.0
     long_pipe_derv:                   ; mem for control points of
        rd 65536                       ; long pipe
-    long_pipe_derv_rotated rd 65536
-
-    lpipe_derv_size        rd 20      ; offsets
-    msg      MSG
-    rect     RECT
-    ps       PAINTSTRUCT
-    hMemDC   dd ?
-    hBitmap  dd ?
+    long_pipe_derv_rotated   rd 65536
+    lpipe_derv_size          rd 20    ; offsets
+    msg                      MSG
+    rect                     RECT
+    ps                       PAINTSTRUCT
+    hMemDC                   dd ?
+    hBitmap                  dd ?
     NextBendDerv:            rb 65536
     Def_Derv_base            rb 65535
     Def_Derv                 rb 65536
     Def_Derv_copy            rb 65536
     Def_Derv_verts_base      rb 65536
 
-;    sketch_verts_ptr         dd ?
-;    sketch_verts_indices_ptr dd ?
+    sketch_buff_ptr                dd ?                ;  \
+    sketch_verts_count             dd ?  ; deform part ;   |
+    sketch_verts_ptr               dd ?  ;             ;   |
+    sketch_verts_indices_ptr       dd ?  ;             ;   |> not xchg
+    sketch_rigid_verts_count       dd ?  ;             ;   |> order
+                                   dd ?  ; rigid part  ;   | ; !Verts_ptr of rigid not neccessary!
+    sketch_rigid_verts_indices_ptr dd ?  ;             ;  /
+    sketch_boundary                rd 12 * 4 ; 4x tris boundary transition rigid - deform ; 48 bytes ??
+    SKETCH_SIZE = $ - sketch_buff_ptr
 
 ;------not change oder below
     NextMxadd:    dw ?     ;BXRES/2  ; next mesh variables
     NextMyadd     dw ?     ;BYRES/2  ; dont change order (all 'Next' vars)!!
     NextMzadd     dw ?     ;/BYRES/2
                   dw ?     ;0
-    NextScale     dw ?     ;BYRES/2
+    NextScale:    dw ?     ;BYRES/2
     NextRotat:    dw ? , ? ;BYRES - 10 ,   20
     NextScaleXY:  dw ? , ? ;BYRES/2 + 12, BYRES/2
 
@@ -1834,8 +1842,13 @@ run_st_f:
     NXB1          = 18
 ;---------not change order above
 
-    initXsize     dd ?     ; sizes at start
-    initYsize     dd ?
+    initXsize:    dd ?  ; sizes at start    ;\
+    initYsize     dd ?                      ;/  not xchg order
+  align 16
+    tri_area_x1:  dd ?  ; tesselate area    ;\
+    tri_area_y1   dd ?                      ; | not xchg order
+    tri_area_x2:  dd ?                      ; |
+    tri_area_y2   dd ?                      ;/
 
     ffd_nodes_intial     rw 65536
     ffd_nodes_rot        rw 65536
@@ -1853,10 +1866,10 @@ run_st_f:
     bez_patch_count:     dw ?    ; |
     bez_nodes_count      dw ?    ;/
 
-
   align 16
     thread_params:    rd 600
     thread_params_ch: rd 20
+    hthread_base      rd 64*4 ; 64 threads
     ; params to threaded procs mem area
  ;  align 16
     ThreadMaskArray rd 64  ; dup 0
@@ -1878,8 +1891,7 @@ run_st_f:
     edges_coll_count     dd ?
     inner_vert_number    dd ?
     inside_tris_number   dd ?
-     
-    edit_start_x    dw ?   ;\
+    edit_start_x:   dw ?   ;\
     edit_start_y    dw ?   ; |
     edit_end_x      dw ?   ; |> dont change order
     edit_end_y      dw ?   ; |
@@ -1913,28 +1925,28 @@ run_st_f:
 
     triangles_normals_ptr         dd ?      ;\
     triangles_normals_rotated_ptr dd ?      ;  \
-    points_normals_ptr            dd ?      ;  |
-    points_count_var              dd ?      ;  |
-    triangles_count_var           dd ?      ;  |
-                                            ;  |
-    points_r_ptr                  dd ?      ;  | > dont change order
-    triangles_ptr                 dd ?      ;  | >
-    points_rotated_ptr            dd ?      ;  |
-    points_normals_rotated_ptr    dd ?      ;  |
-    edges_ptr                     dd ?      ;  |
-    edges_count                   dd ?      ;  |
-    edge_s_d_ptr                  dd ?      ;  | ; edge single - bit is zeroed
-    screen_ptr                    dd ?      ;  |
-    Zbuffer_ptr                   dd ?      ;  |
-    slices_counter_ptr            dd ?      ;  |
+    points_normals_ptr            dd ?      ;   |
+    points_count_var:             dd ?      ;   |
+    triangles_count_var           dd ?      ;   |
+                                            ;   |
+    points_r_ptr                  dd ?      ;   | > dont change order
+    triangles_ptr                 dd ?      ;   | >
+    points_rotated_ptr            dd ?      ;   |
+    points_normals_rotated_ptr    dd ?      ;   |
+    edges_ptr                     dd ?      ;   |
+    edges_count                   dd ?      ;   |
+    edge_s_d_ptr                  dd ?      ;   | ; edge single - bit is zeroed
+    screen_ptr                    dd ?      ;   |
+    Zbuffer_ptr                   dd ?      ;   |
+    slices_counter_ptr            dd ?      ;   |
     slices_ptrs_buff_ptr          dd ?      ;  /
     tex_points_f_ptr              dd ?      ;/
 
-    shd_buffer_ptr                dd ?
-    edit_buf_ptr                  dd ?
-    edit_tri_area_ptr             dd ? ; 2 bits for each pixel
-    chunks_desc_ptr               dd ?
-    chunk_desc_Ex_ptr             dd ? ; every chunk 64 bytes
+    shd_buffer_ptr                dd ?                               ; \
+    edit_buf_ptr                  dd ?                               ;  |
+    edit_tri_area_ptr             dd ? ; 2 bits for each pixel       ;   > no xchg order
+    chunks_desc_ptr               dd ?                               ;  |
+    chunk_desc_Ex_ptr             dd ? ; every chunk 64 bytes        ; /
                                        ; first 12 - max vertex
                                        ; + 12  - min vertex
                                        ; + 24  - middle vert
@@ -1944,15 +1956,22 @@ run_st_f:
   ;  shadow_vertices_ptr           dd ?
   ;  derv_rect_ptr                 dd ?
   ;  derv_nodes_ptr                dd ?
-    long_pipe_vert_ptr            dd ?
+
   ;  slices_ptr                    dd ?
     voxels_depth_ptr              dd ?
  ;   tri_normals_48_ptr            dd ?    ; normal vector stored as 24 x 2 fixed points values
  ;   tri_normals_rot_48_ptr        dd ?    ; last bit as sign first bit as integer part
  ;   verts_normals_48_ptr          dd ?    ; inbetween 22 bits of fraction value
  ;   verts_normals_rot_48_ptr      dd ?    ; Stored is only Y and Y coeficient, Z should be calculated
+                                           ; if its needed
     wave_ptr                      dd ?
-    wave_end_ptr                  dd ?                                            ; if its needed
+    wave_end_ptr                  dd ?
+   ; intersections_ptr             dd ?
+    ; CoresCount 1M pages of intersect data
+   ; edges_inter_indices_ptr        dd ?
+    ; every edge 3 byte index to data
+    ; 1st byte is intersections_ptr page next 2 bytes = index in page
+    intersect_counters_ptr  dd ?
   align 16
     matrix           rb 60
     matrix_scaled    rb 60
@@ -1989,7 +2008,7 @@ run_st_f:
   lights_aligned_end:
   end if
     noise_buff     rb 65536 * 2 + 1024
-    bezier3_nodes: rb 65535 
+    bezier3_nodes: rb 65535
     bezier3_tris:  rb 65535
     tspoon_rect:    ;  \
       rw 16*16      ;   |
@@ -2007,12 +2026,15 @@ run_st_f:
       rd 306 * 3    ;   |
     ffd_nodes:      ;   |
       rd 56 * 3     ;  /
+  if 0
  ; fog_seeds        rb (128 * 128 * 64)   + 128
+    ; jpeg
     idct           rb 2048*256 + 16   ; 512
   ;  rd 10
     block          rb 2048*256 + 16   ; 512
   ;  rd 10000
     idc_lookup     rb 2048*256 + 16   ; 512 * 64
+  end if
   ;  rd 10
   ; fog_matrices:  rb 8 * 4 * 10
   ; agregated_fog: rb 8 * 4 + 20
@@ -2028,7 +2050,5 @@ run_st_f:
   align 16
     prompt_screen  rd PROMPTX * PROMPTY
     menu_screen    rd MXRES * MYRES
-    Info_screen:
-                   rd INFOX * INFOY
-    Bbufferv:
-                   rd BXRES*BYRES
+    Info_screen:   rd INFOX * INFOY
+    Bbufferv:      rd BXRES*BYRES

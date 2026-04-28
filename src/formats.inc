@@ -11,6 +11,7 @@
 ;                  edx = ptr to verts list
 ;                  ecx = file size
 ;                  xmm0 = 'b' = big endian
+formats:
 read_lwo_tp:
    ; in:
    ;     esi = ptr to data
@@ -171,9 +172,9 @@ read_lwo:
    mov    cl,'f'
  .en:
    mov    esp,ebp
-;   pop    ebp
-;ret
-   leave
+   pop    ebp
+ret
+;   leave
 ;========================================================
 read_md2_tp:
    ; in:
@@ -831,8 +832,7 @@ read_asc_tp:
     mov    .tc,edx
     mov    ebx,edx
     mov    eax,.pc
-    mov    esp,ebp
-    pop    ebp
+    leave
 ret
 ;=====================================================================
 read_asc:
@@ -849,7 +849,6 @@ read_asc:
    .t_ptr   equ [ebp-12]
    .p_ptr   equ [ebp-16]
 
-;    push     ebx eax edi edx
     mov     .pc,eax
     mov     .tc,ebx
     mov     .t_ptr,edi
@@ -876,7 +875,7 @@ read_asc:
     jb      @b
     cmp     byte[eax],'9'
     ja      @b
-   ;    eax - start ascii number
+    ; eax - start ascii number
   @@:
     inc     eax
     cmp     byte[eax],'0'
@@ -884,7 +883,7 @@ read_asc:
     cmp     byte[eax],'9'
     ja      .convert2
     jmp     @b
-   ;  eax - end ascii number
+    ; eax - end ascii number
   .convert2:
     dec     eax
     mov     ebx,eax
@@ -927,8 +926,6 @@ read_asc:
     stosd
     pop     ecx
     pop     eax
-  ;  movss  [edi],xmm7
-  ;  add    edi,4
 
     pop     ecx
     inc     ecx
@@ -976,16 +973,14 @@ read_asc:
     jb    @b
     cmp   byte[esi],'9'
     ja    @b
-    ;    eax - start ascii number
+    ; eax - start ascii number
   @@:
     inc    esi
     cmp    byte[esi],'0'
     jb     @f
     cmp    byte[esi],'9'
     jna    @b
-  ;  ja    @f
-  ;  jmp   @b
-   ;  eax - end ascii number
+    ; eax - end ascii number
   @@:
     dec   esi
     mov   ebx,esi
@@ -1003,6 +998,5 @@ read_asc:
     inc   edx
     cmp   edx,.tc
     jne   .decode_face
-    mov   esp,ebp
-    pop   ebp
+    leave
 ret

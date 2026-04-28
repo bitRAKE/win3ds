@@ -3,18 +3,18 @@
 ; web    : http://macgub.co.pl
 call_l_pipe:
                 ; calculate long pipe
-                mov      esi,[long_pipe_vert_ptr]
-                mov      ecx,[long_pipe_segs_c]
-                cmp      [lpcurve_tp],0   ; bspline or bezier long pipe ?
+                mov      edi,long_pipe_segs_c
+                movzx    ecx,word [edi] ; [long_pipe_segs_c]
+                mov      esi,[edi+6]    ; [long_pipe_vert_ptr]
+                cmp      [lpcurve_tp],0 ; bspline or bezier long pipe ?
                 je       @f
                 lea      ecx,[ecx*3]
              @@:
-                ; calc long pipe
-                imul     ecx,[long_pipe_one_seg_c]
-                mov      eax,9      ; rotary count per one turn
+                imul     ecx,[edi+2] ; [long_pipe_one_seg_c]
+                mov      eax,9       ; rotary count per one turn
                 movzx    edx,[tolerancy_flag]
                 imul     edx,6
-                cvtsi2ss xmm0,edx   ; radius according approximation tolerancy flag
+                cvtsi2ss xmm0,edx    ; radius according approximation tolerancy flag
                 mov      ebx,[triangles_ptr]
                 mov      edi,[points_r_ptr]
                 ; in:  esi  - ptr to curve vertices - middle points of pipe
@@ -32,6 +32,7 @@ call_l_pipe:
                 call     calc_combo     ; no mem work  !!
 ret
 ;============================================================
+if 0
 init_def_derv:
 ; Attempt for making deformation derives
 ; (using splines) - to easier navigate
@@ -58,6 +59,246 @@ init_def_derv:
     .fact     equ [ebp-40]
     .dl       equ [ebp-32]  ; delta
     .dl2      equ [ebp-48]  ; delta2
+    shl        eax,2
+    mov       .der_cnt,eax
+    mov       .v_cnt,ecx
+    mov       .v_ptr,esi
+    mov       .der_ptr,edi
+    mov       .fact ,dword 10000.0
+    mov       edi,esi    ;.vert_offs
+    mov       eax,'max'  ;only center translate - find max min also !!
+    call      normalize_object
+    ; xm1 = max x y z - if 'max' param
+    ; xm2 = min x y z
+    
+    mov       esi,.v_ptr
+    mov       edx,.v_cnt
+    mov       eax,12
+ ;   int3
+    ; eax=12 - x, y, z floats
+    call      line_regress
+    ; xmm7 = a, b lin equation
+    pcmpeqd   xmm0,xmm0
+    psrld     xmm0,31
+    cvtdq2ps  xmm0,xmm0 
+    movlhps   xmm0,xmm7
+    shufps    xmm0,xmm0,00001000b ; lo -> hi 1.0, a, ...
+    movaps    xmm7,xmm0
+    dpps      xmm0,xmm0,00110011b
+    rsqrtps   xmm0,xmm0
+    mulps     xmm0,xmm7
+    mov       eax,30
+    cvtsi2ss  xmm1,eax
+    shufps    xmm1,xmm1,0
+    xorps     xmm4,xmm4
+    mulps     xmm0,xmm1
+    movlhps   xmm0,xmm4
+  
+    subps     xmm4,xmm0
+    subps     xmm4,xmm0
+     
+    mov       ecx,.der_cnt
+    mov       edi,.der_ptr
+  @@:    
+
+    movups    [edi],xmm4
+    add       edi,12
+    addps     xmm4,xmm0
+    loop      @b
+     
+    add       esp,63
+    pop       ebp
+
+ret
+end if
+;============================================================
+init_def_derv:
+; Attempt for making deformation derives
+; (using splines) - to easier navigate
+; deformation vertices process..
+; I tried at first:
+;  - bend
+;
+    ;  ecx = vertices count
+    ;  esi = vertices begin ptr
+    ;  edi = ptr to result derives
+    ;  eax = derives count
+    push      ebp
+    mov       ebp,esp
+    sub       esp,67
+    and       ebp,-16
+
+    .der_cnt  equ [ebp-4]
+    .v_cnt    equ [ebp-8]
+    .v_ptr    equ [ebp-12]
+    .der_ptr  equ [ebp-16]
+    .list     equ [ebp-20]
+    .list2    equ [ebp-24]
+    .list_en  equ [ebp-36]
+    .fact     equ [ebp-40]
+    .dl       equ [ebp-32]  ; delta
+    .dl2      equ [ebp-48]  ; delta2
+    .whi_coo  equ [ebp-52]
+    mov       .der_cnt,eax
+    mov       .v_cnt,ecx
+    mov       .v_ptr,esi
+    mov       .der_ptr,edi
+    mov       .fact ,dword 10000.0
+    mov       edi,esi    ;.vert_offs
+    mov       eax,'max'  ;only center translate - find max min also !!
+    call      normalize_object
+    ; xm1 = max x y z - if 'max' param
+    ; xm2 = min x y z
+;    movaps    xmm0,xmm1
+    subps     xmm1,xmm2
+    movaps    xmm3,xmm1
+    xor       eax,eax
+    or        edx,-1
+    shufps    xmm3,xmm3,11111101b
+    comiss    xmm3,xmm1
+    cmova     eax,edx
+    mov       .whi_coo,eax
+
+    mulps     xmm1,xmm1
+    sqrtps    xmm1,xmm1  ;abs value
+    xorps     xmm7,xmm7
+    movlhps   xmm1,xmm7
+    shufps    xmm1,xmm1,11111100b
+
+    mov       ecx,.der_cnt
+    shl       ecx,2
+    push      ecx
+    cvtsi2ss  xmm2,ecx
+    shufps    xmm2,xmm2,0
+    rcpps     xmm2,xmm2
+    mulps     xmm2,xmm1
+    movlps    .dl,xmm2   ;.dl = lenght / cnt
+    mov       ecx,0.1
+    movd      xmm1,ecx
+    shufps    xmm1,xmm1,0
+    mulps     xmm1,xmm2
+    movlps    .dl2,xmm2  ;.dl2 = (lenght / cnt) * 0.1
+    ; delta according to "x" position
+    mov       ebx,.v_cnt
+    add       ebx,40
+    shl       ebx,3
+    malloc    ebx
+    mov       .list,eax
+    add       eax,ebx
+    sub       eax,40
+    mov       .list_en,eax
+    malloc     ebx
+    mov       .list2,eax
+
+    movlps    xmm1,.fact
+    shufps    xmm1,xmm1,0
+    mov       eax,.list
+    mov       ecx,.v_cnt
+    mov       esi,.v_ptr
+    xor       ebx,ebx
+  .ll:
+    movlps    xmm0,[esi]
+    addps     xmm0,xmm1
+    cvtps2dq  xmm0,xmm0
+    cmp       .whi_coo,ebx
+    je        @f
+    shufps    xmm0,xmm0,11110001b
+  @@:
+    movlps    [eax],xmm0
+    add       eax,8
+    add       esi,12
+    loop      .ll
+    mov       esi,.list
+    mov       edi,.list2
+    mov       ecx,.v_cnt
+    call      sort_hybrid
+
+    mov       esi,.list
+    mov       edi,.der_ptr
+    pop       ecx
+
+    movlps    xmm1,.fact ;.fact = 10000.0
+    shufps    xmm1,xmm1,0
+    cvtpi2ps  xmm3,[esi]
+
+  .bb1:
+    movaps    xmm7,xmm3
+    movaps    xmm6,xmm3
+    movaps    xmm4,xmm1
+    addps     xmm4,xmm1
+    xorps     xmm5,xmm5
+    subps     xmm5,xmm1  ;xm5 = - .fact
+    subps     xmm6,.dl2
+    addps     xmm7,.dl
+  .bb2:
+    cvtpi2ps  xmm2,[esi]
+    movaps    xmm0,xmm2
+    maxps     xmm5,xmm2
+    minps     xmm4,xmm2
+    cmpleps   xmm2,xmm7
+    cmpleps   xmm0,xmm6
+    xorps     xmm2,xmm0
+    add       esi,8
+    cmp       esi,.list_en
+    ja        .en1
+    movmskps  eax,xmm2
+ ;  and       eax,11b
+    bt        eax,0
+    jc        .bb2
+ ;  or        eax,eax
+ ;  jnz       .bb2
+    ; der ptr =  coords as floats x, y, z 1000 factored
+    subps     xmm5,xmm1
+    subps     xmm4,xmm1
+    xorps     xmm6,xmm6
+    addps     xmm4,xmm5
+    mulps     xmm4,[f05x3]
+    movlhps   xmm4,xmm6
+    cmp       .whi_coo,byte 0
+    je        @f
+    shufps    xmm4,xmm4,11110001b
+  @@:
+    movlps    [edi],xmm4
+    addps     xmm3,.dl
+    add       edi,12
+    loop      .bb1
+  .en1:
+    mfree     .list
+    mfree     .list2
+    add       esp,67
+    pop       ebp
+
+ret
+
+if 0
+;============================================================
+init_def_derv:
+; Attempt for making deformation derives
+; (using splines) - to easier navigate
+; deformation vertices process..
+; I tried at first:
+;  - bend
+;
+    ;  ecx = vertices count
+    ;  esi = vertices begin ptr
+    ;  edi = ptr to result derives
+    ;  eax = derives count
+    push      ebp
+    mov       ebp,esp
+    sub       esp,67
+    and       ebp,-16
+
+    .der_cnt  equ [ebp-4]
+    .v_cnt    equ [ebp-8]
+    .v_ptr    equ [ebp-12]
+    .der_ptr  equ [ebp-16]
+    .list     equ [ebp-20]
+    .list2    equ [ebp-24]
+    .list_en  equ [ebp-36]
+    .fact     equ [ebp-40]
+    .dl       equ [ebp-32]  ; delta
+    .dl2      equ [ebp-48]  ; delta2
+    .whi_coo  equ [ebp-52]
 
     mov       .der_cnt,eax
     mov       .v_cnt,ecx
@@ -69,6 +310,16 @@ init_def_derv:
     call      normalize_object
     ; xm1 = max x y z - if 'max' param
     ; xm2 = min x y z
+    movaps    xmm0,xmm1
+    subps     xmm1,xmm2
+    movaps    xmm3,xmm1
+    xor       eax,eax
+    or        edx,-1
+    shufps    xmm3,xmm3,11111101b
+    comiss    xmm3,xmm1
+    cmova     eax,edx
+    mov       .whi_coo,eax
+        
     subps     xmm1,xmm2
     mulps     xmm1,xmm1
     sqrtps    xmm1,xmm1  ;abs value
@@ -106,14 +357,19 @@ init_def_derv:
     mov       eax,.list
     mov       ecx,.v_cnt
     mov       esi,.v_ptr
-  @@:
+    xor       ebx,ebx
+  .ll:
     movlps    xmm0,[esi]
     addps     xmm0,xmm1
     cvtps2dq  xmm0,xmm0
+    cmp       .whi_coo,ebx
+    je        @f
+    shufps    xmm0,xmm0,11110001b
+  @@:  
     movlps    [eax],xmm0
     add       eax,8
     add       esi,12
-    loop      @b
+    loop      .ll
     mov       esi,.list
     mov       edi,.list2
     mov       ecx,.v_cnt
@@ -167,11 +423,11 @@ init_def_derv:
   .en1:
     mfree     .list
     mfree     .list2
-    add       esp,63
+    add       esp,67
     pop       ebp
 
 ret
-
+end if
 ;=========================================================================
 init_long_pipe_derives:
 ; procedure make circle using all derives vertices
@@ -856,9 +1112,10 @@ draw_long_pipe_derv_lines:
      mov       .width,eax
      mov       .scr,edi
      xor        eax,eax
-     xorps      xmm6,xmm6
-     movd       xmm7,[xres_vard]
-     punpcklwd  xmm7,xmm6
+  ;   xorps      xmm6,xmm6
+  ;   movd       xmm7,[xres_vard]
+  ;   punpcklwd  xmm7,xmm6
+     pmovzxwd    xmm7,[xres_vard]
      movlps     .xres,xmm7
      mov        .tex_ptr,dword 0x0000ff00
      mov        .cnt,eax
@@ -882,9 +1139,9 @@ draw_long_pipe_derv_lines:
      pop        ecx
      add        esi,12
      loop       .aagain
-     mov        esp,ebp
-     pop        ebp
-
+    ; mov        esp,ebp
+    ; pop        ebp
+     leave
 
 ret
 ;======================================================================

@@ -1,16 +1,3 @@
-comrss:
-; esi = ptr
-; ecx = size
- .dest equ [ebp-4]
-
- ;       push    ebp
- ;       mov     ebp,esp
- ;       malloc  40000
- ;       mov     .dest,eax
-
-
-
-
 if 0
 font2binrle:
 ; attempt make fonts 4bit per pixel
@@ -91,8 +78,7 @@ font2binrle:
        mov      ecx,   edi ;   img_txt_size
        call     save_fileA
        mfree    .ptr
-       mov      esp,ebp
-       pop       ebp
+       leave
 ret
 end if
 if 0
@@ -385,11 +371,14 @@ save_wav:
        mulps     xmm1,xmm2
 
 
-       xorps     xmm6,xmm6
-       movlps    xmm0,[NextMxadd]
-       movlps    xmm7,[NextMsub]
-       punpcklwd xmm0,xmm6
-       punpcklwd xmm7,xmm6
+     ;  xorps     xmm6,xmm6
+    ;   movlps    xmm0,[NextMxadd]
+    ;   movlps    xmm7,[NextMsub]
+    ;   punpcklwd xmm0,xmm6
+    ;   punpcklwd xmm7,xmm6
+        pmovzxwd  xmm0,[NextMxadd]
+        pmovzxwd  xmm7,[NextMsub]
+    
        psubd     xmm0,xmm7
        movaps    xmm7,xmm0
        psrldq    xmm0,4
@@ -401,7 +390,6 @@ save_wav:
        cvtsi2ss  xmm3,eax
        mulss     xmm3,.fact3
        movss     .fact3,xmm3
-
        cvtdq2ps  xmm3,xmm7   ; amplitude factor =
                              ;  = X position of blue bar
        mulss     xmm3,.fact4
@@ -409,14 +397,11 @@ save_wav:
        cvtsi2ss  xmm7,eax    ; min / max values
        neg       eax
        cvtsi2ss  xmm6,eax
-   ;    xorps     xmm6,xmm6
-
-
+  ;    xorps     xmm6,xmm6
 ;      mov       ecx,1; 20
 ;      xor       edx,edx
 ;    .l0:
 ;      push      ecx
-     
        mov       esi,[screen_ptr]
        mov       ebx,.xres
        mov       ecx,ebx
@@ -447,15 +432,12 @@ save_wav:
        fsincos
        fstp      dword .sin ; sinus
        movlps    xmm4,.sin
-   
        mulps     xmm4,xmm3  ; amplitude factor of sine
        ; xm4 = sine fact added to base wave
        addps     xmm0,xmm4
-  
        maxps     xmm0,xmm6
        minps     xmm0,xmm7
        cvtss2si  eax,xmm0
-       
        cmp       .bits,byte 8
        je        @f
        stosw
@@ -474,21 +456,18 @@ save_wav:
        loop      .l1
        cmp       byte .bits,8
        je        .endB
-;       pop       ecx
-;       loop      .l0
-
-   ;    dec      ecx 
-   ;    jnz      .l0
-   
-   
- ;      mov      ecx,4  ; repeat data
- ;    .lll:
- ;      push     ecx
- ;      mov      ecx,edx
- ;      mov      esi,.ptr
- ;      rep      movsd
- ;      pop      ecx
- ;      loop     .lll
+;      pop       ecx
+;      loop      .l0
+   ;   dec      ecx
+   ;   jnz      .l0
+  ;     mov      ecx,4  ; repeat data
+  ;   .lll:
+  ;     push     ecx
+  ;     mov      ecx,edx
+  ;     mov      esi,.ptr
+  ;     rep      movsd
+  ;     pop      ecx
+  ;     loop     .lll
 
    ;    cmp       byte .bits,8
    ;    je        .end     ; mod file
@@ -497,11 +476,9 @@ save_wav:
        mov       edx,edi
        sub       edx,.ptr
        mov       edi,.ptr
-
        mov       .file_size,edx
        sub       edx,40
        mov       .data_size,edx
-
        cmp       byte .sav,'d'
        je        .end
        mov       edx,.ptr
@@ -516,8 +493,7 @@ save_wav:
        add       edx,44
        add       edi,.file_size    ; edi = data end
      .endB:
-       mov       esp,ebp
-       pop       ebp
+       leave
 ret
 ;===================================
 save_mod:
@@ -1093,8 +1069,7 @@ save_chunks_file:
        call      save_fileA
      .ff:
        mfree     .buff
-       mov       esp,ebp
-       pop       ebp
+       leave
 ret
 ;===================================================================================
 ;===================================================================================
@@ -1325,8 +1300,7 @@ write_stl:
        mov         edx,.file_buff
        call        save_fileA
        mfree       .file_buff
-       mov         esp,ebp
-       pop         ebp
+       leave
 ret
 ;================================================================
 write_ply:
@@ -1358,7 +1332,7 @@ write_ply:
        stosb
        jmp     @b
      @@:
-       mov     eax,.pccv ;[points_count_var]
+       mov     eax,.pccv
        push    esi
        mov     esi,edi
        call    itoa
@@ -1373,7 +1347,7 @@ write_ply:
        stosb
        jmp     @b
      @@:
-       mov     eax,.tcv  ;[triangles_count_var]
+       mov     eax,.tcv
        push    esi
        mov     esi,edi
        call    itoa
@@ -1389,12 +1363,12 @@ write_ply:
        jmp     @b
      @@:
        mov     esi,[points_r_ptr]
-       mov     ecx,.pccv ;[points_count_var]
+       mov     ecx,.pccv
        lea     ecx,[ecx*3]
        cld
        rep     movsd
        mov     esi,[triangles_ptr]
-       mov     ecx,.tcv  ;[triangles_count_var]
+       mov     ecx,.tcv
        mov     al,3
        @@:
        stosb
@@ -1408,8 +1382,7 @@ write_ply:
        mov     ecx,edi
        call    save_fileA
        mfree   .file_buff
-       mov     esp,ebp
-       pop     ebp
+       leave
 ret
 ;=================================================================================
 write_asc:
@@ -1601,6 +1574,5 @@ write_asc:
        mov    edx,.file_buff
        call   save_fileA
        mfree  .file_buff
-       mov    esp,ebp
-       pop    ebp
+       leave
 ret
